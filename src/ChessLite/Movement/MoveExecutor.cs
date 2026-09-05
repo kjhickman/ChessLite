@@ -6,8 +6,13 @@ namespace ChessLite.Movement;
 
 internal class MoveExecutor
 {
-    private MoveHistory[] _moveHistory = new MoveHistory[256];
+    private MoveHistory[] _moveHistory;
     private int _moveHistoryCount;
+
+    internal MoveExecutor(int historyCapacity = 256)
+    {
+        _moveHistory = new MoveHistory[historyCapacity];
+    }
 
     internal void ClearMoveHistory()
     {
@@ -16,8 +21,7 @@ internal class MoveExecutor
 
     internal MoveExecutor Clone()
     {
-        var clone = new MoveExecutor();
-        clone._moveHistory = new MoveHistory[_moveHistory.Length];
+        var clone = new MoveExecutor(_moveHistory.Length);
         Array.Copy(_moveHistory, clone._moveHistory, _moveHistoryCount);
         clone._moveHistoryCount = _moveHistoryCount;
 
@@ -132,7 +136,8 @@ internal class MoveExecutor
             return;
         }
 
-        Array.Resize(ref _moveHistory, _moveHistory.Length * 2);
+        var newCapacity = _moveHistory.Length == 0 ? 4 : checked(_moveHistory.Length * 2);
+        Array.Resize(ref _moveHistory, newCapacity);
     }
 
     private static void HandleSpecialMove(Position position, Move move)

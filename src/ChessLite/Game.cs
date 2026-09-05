@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
@@ -11,7 +12,7 @@ namespace ChessLite;
 public class Game
 {
     private readonly MoveExecutor _moveExecutor;
-    private readonly ulong[] _repetitionTable;
+    private ulong[] _repetitionTable;
     private int _currentPly;
 
     /// <summary>
@@ -30,11 +31,44 @@ public class Game
         ResetRepetitionTable();
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Game"/> class with the starting position and specified history capacity.
+    /// </summary>
+    /// <param name="historyCapacity">The number of plies to reserve in move and repetition history.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="historyCapacity"/> is negative or too large.</exception>
+    public Game(int historyCapacity)
+        : this(new Position(), historyCapacity)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Game"/> class with the specified position.
+    /// </summary>
+    /// <param name="position">The initial position.</param>
     public Game(Position position)
     {
         Position = position;
         _moveExecutor = new MoveExecutor();
         _repetitionTable = new ulong[512];
+        ResetRepetitionTable();
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Game"/> class with the specified position and history capacity.
+    /// </summary>
+    /// <param name="position">The initial position.</param>
+    /// <param name="historyCapacity">The number of plies to reserve in move and repetition history.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="historyCapacity"/> is negative or too large.</exception>
+    public Game(Position position, int historyCapacity)
+    {
+        if (historyCapacity < 0 || historyCapacity >= Array.MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(historyCapacity));
+        }
+
+        Position = position;
+        _moveExecutor = new MoveExecutor(historyCapacity);
+        _repetitionTable = new ulong[historyCapacity + 1];
         ResetRepetitionTable();
     }
 
@@ -53,7 +87,7 @@ public class Game
     public Game Clone()
     {
         var repetitionTable = new ulong[_repetitionTable.Length];
-        Array.Copy(_repetitionTable, repetitionTable, _repetitionTable.Length);
+        Array.Copy(_repetitionTable, repetitionTable, _currentPly);
         return new Game(Position.Clone(), _moveExecutor.Clone(), repetitionTable, _currentPly);
     }
 
@@ -147,6 +181,7 @@ public class Game
     /// <param name="move">The move to make.</param>
     public void MakeMove(Move move)
     {
+        EnsureRepetitionTableCapacity();
         _moveExecutor.MakeMove(Position, move);
         _repetitionTable[_currentPly++] = Position.ZobristHash;
     }
@@ -157,6 +192,7 @@ public class Game
     /// </summary>
     public void MakeNullMove()
     {
+        EnsureRepetitionTableCapacity();
         _moveExecutor.MakeNullMove(Position);
         _repetitionTable[_currentPly++] = Position.ZobristHash;
     }
@@ -212,6 +248,7 @@ public class Game
     public void ResetPosition(Position position)
     {
         Position = position;
+        _moveExecutor.ClearMoveHistory();
         ResetRepetitionTable();
     }
 
@@ -223,9 +260,19 @@ public class Game
 
     internal void ResetRepetitionTable()
     {
-        Array.Clear(_repetitionTable, 0, _repetitionTable.Length);
         _currentPly = 1;
         _repetitionTable[0] = Position.ZobristHash;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void EnsureRepetitionTableCapacity()
+    {
+        if (_currentPly < _repetitionTable.Length)
+        {
+            return;
+        }
+
+        Array.Resize(ref _repetitionTable, checked(_repetitionTable.Length * 2));
     }
 
     /// <summary>
