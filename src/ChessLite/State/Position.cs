@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -48,14 +49,72 @@ public class Position
     /// <summary>Bitboard representing the position of the black king.</summary>
     public Bitboard BlackKing;
 
+    private bool _whiteToMove = true;
+
     /// <summary>Gets or sets a value indicating whether it is white's turn to move.</summary>
-    public bool WhiteToMove { get; set; }
+    public bool WhiteToMove
+    {
+        get => _whiteToMove;
+        set
+        {
+            _whiteToMove = value;
+            if (_enPassantState >= 0)
+            {
+                UpdateLegalEnPassantTarget();
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetWhiteToMove(bool whiteToMove)
+    {
+        _whiteToMove = whiteToMove;
+    }
 
     /// <summary>Gets or sets the current castling rights for both sides.</summary>
     public CastlingRights CastlingRights { get; set; }
 
-    /// <summary>Gets or sets the en passant target square, or <see cref="Square.None"/> if no en passant is possible.</summary>
-    public Square EnPassantTarget { get; set; }
+    private const int LegalEnPassantFlag = 64;
+    private int _enPassantState = (int)Square.None;
+
+    /// <summary>
+    /// Gets or sets the raw FEN en passant target square, or <see cref="Square.None"/> if no target was recorded.
+    /// The target can be set even when no legal en passant capture is available.
+    /// </summary>
+    public Square EnPassantTarget
+    {
+        get => _enPassantState < 0 ? Square.None : (Square)(_enPassantState & 63);
+        set
+        {
+            SetEnPassantState(value, hasLegalEnPassant: false);
+            if (value != Square.None)
+            {
+                UpdateLegalEnPassantTarget();
+            }
+        }
+    }
+
+    /// <summary>Gets the legal en passant target square, or <see cref="Square.None"/> if no legal en passant capture is possible.</summary>
+    public Square LegalEnPassantTarget => HasLegalEnPassant ? (Square)(_enPassantState & 63) : Square.None;
+
+    /// <summary>Gets a value indicating whether a legal en passant capture is available for the current side to move.</summary>
+    public bool HasLegalEnPassant => _enPassantState >= LegalEnPassantFlag;
+
+    internal int EnPassantState => _enPassantState;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetEnPassantState(Square target, bool hasLegalEnPassant)
+    {
+        _enPassantState = target == Square.None
+            ? (int)Square.None
+            : (int)target | (hasLegalEnPassant ? LegalEnPassantFlag : 0);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetEnPassantState(int state)
+    {
+        _enPassantState = state;
+    }
 
     /// <summary>Gets or sets the halfmove clock, used for the fifty-move rule.</summary>
     public int HalfmoveClock { get; set; }
@@ -259,9 +318,9 @@ public class Position
         BlackRooks = 0;
         BlackQueens = 0;
         BlackKing = 0;
-        WhiteToMove = true;
+        SetWhiteToMove(whiteToMove: true);
         CastlingRights = CastlingRights.None;
-        EnPassantTarget = Square.None;
+        SetEnPassantState(Square.None, hasLegalEnPassant: false);
         HalfmoveClock = 0;
         FullmoveNumber = 1;
         ZobristHash = 0;
@@ -323,6 +382,14 @@ public class Position
     public void UpdatePinnedPieces()
     {
         PinnedPieces = ComputePinnedPieces();
+    }
+
+    /// <summary>
+    /// Recalculates the legal en passant target square for the side to move.
+    /// </summary>
+    public void UpdateLegalEnPassantTarget()
+    {
+        SetEnPassantState(EnPassantTarget, LegalityChecker.HasLegalEnPassant(this));
     }
 
     /// <summary>
@@ -411,9 +478,9 @@ public class Position
             BlackKing = BlackKing,
 
             // Copy state variables
-            WhiteToMove = WhiteToMove,
+            _whiteToMove = _whiteToMove,
             CastlingRights = CastlingRights,
-            EnPassantTarget = EnPassantTarget,
+            _enPassantState = _enPassantState,
             HalfmoveClock = HalfmoveClock,
             FullmoveNumber = FullmoveNumber,
             ZobristHash = ZobristHash,

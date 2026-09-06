@@ -34,7 +34,7 @@ internal class MoveExecutor
         var movedByWhite = position.WhiteToMove;
         var previousHash = position.ZobristHash;
         var previousCastlingRights = position.CastlingRights;
-        var previousEnPassantTarget = position.EnPassantTarget;
+        var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
 
         SaveMoveHistory(position, move);
 
@@ -51,7 +51,11 @@ internal class MoveExecutor
             HandleRegularMove(position, move);
         }
 
-        if (move.SpecialMoveType != SpecialMoveType.DoublePawnPush) position.EnPassantTarget = Square.None;
+        if (move.SpecialMoveType != SpecialMoveType.DoublePawnPush)
+        {
+            position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
+        }
+
         UpdateCastlingRights(position, move);
         UpdateHalfmoveClock(position, move);
         UpdateFullmoveNumber(position);
@@ -62,8 +66,21 @@ internal class MoveExecutor
             position.UpdateAttacks(!movedByWhite);
         }
 
-        position.WhiteToMove = !position.WhiteToMove;
-        position.ZobristHash = UpdateZobristHash(previousHash, move, previousCastlingRights, previousEnPassantTarget, position);
+        position.SetWhiteToMove(!position.WhiteToMove);
+
+        if (move.SpecialMoveType == SpecialMoveType.DoublePawnPush)
+        {
+            var epTarget = position.EnPassantTarget;
+            var candidatePawns = position.WhiteToMove
+                ? AttackTables.BlackPawnAttacks[(int)epTarget] & position.WhitePawns
+                : AttackTables.WhitePawnAttacks[(int)epTarget] & position.BlackPawns;
+
+            var hasLegalEnPassant = candidatePawns.IsNotEmpty()
+                && LegalityChecker.HasLegalEnPassantAfterDoublePawnPush(position, candidatePawns);
+            position.SetEnPassantState(epTarget, hasLegalEnPassant);
+        }
+
+        position.ZobristHash = UpdateZobristHash(previousHash, move, previousCastlingRights, previousLegalEnPassantTarget, position);
     }
 
     private static bool ShouldUpdateOpponentAttacks(Position position, Move move, bool movedByWhite)
@@ -93,15 +110,15 @@ internal class MoveExecutor
     internal void MakeNullMove(Position position)
     {
         var previousHash = position.ZobristHash;
-        var previousEnPassantTarget = position.EnPassantTarget;
+        var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
 
         SaveMoveHistory(position, Move.NullMove);
 
-        position.EnPassantTarget = Square.None;
+        position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
         position.HalfmoveClock++;
         UpdateFullmoveNumber(position);
-        position.WhiteToMove = !position.WhiteToMove;
-        position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousEnPassantTarget);
+        position.SetWhiteToMove(!position.WhiteToMove);
+        position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousLegalEnPassantTarget);
     }
 
     internal IEnumerable<Move> GetMoveHistory()
@@ -119,7 +136,7 @@ internal class MoveExecutor
         ref var moveHistory = ref _moveHistory[_moveHistoryCount++];
         moveHistory.Move = move;
         moveHistory.PreviousCastlingRights = position.CastlingRights;
-        moveHistory.PreviousEnPassantTarget = position.EnPassantTarget;
+        moveHistory.PreviousEnPassantState = position.EnPassantState;
         moveHistory.PreviousHalfmoveClock = position.HalfmoveClock;
         moveHistory.PreviousFullmoveNumber = position.FullmoveNumber;
         moveHistory.PreviousZobristHash = position.ZobristHash;
@@ -170,7 +187,7 @@ internal class MoveExecutor
 
         // Set en passant target
         var offset = move.PieceType == PieceType.WhitePawn ? -8 : 8;
-        position.EnPassantTarget = move.To + offset;
+        position.SetEnPassantState(move.To + offset, hasLegalEnPassant: false);
 
         // Update mailbox
         position.Mailbox[(int)move.From] = PieceType.None;
@@ -436,14 +453,14 @@ internal class MoveExecutor
         ulong previousHash,
         Move move,
         CastlingRights previousCastlingRights,
-        Square previousEnPassantTarget,
+        Square previousLegalEnPassantTarget,
         Position position)
     {
         if (move.SpecialMoveType == SpecialMoveType.None
             && move.PromotedPieceType == PromotedPieceType.None
             && previousCastlingRights == position.CastlingRights
-            && previousEnPassantTarget == Square.None
-            && position.EnPassantTarget == Square.None)
+            && previousLegalEnPassantTarget == Square.None
+            && position.LegalEnPassantTarget == Square.None)
         {
             return UpdateRegularMoveZobristHash(previousHash ^ Zobrist.SideToMoveKey, move);
         }
@@ -456,14 +473,14 @@ internal class MoveExecutor
             hash ^= Zobrist.GetCastlingKey(position.CastlingRights);
         }
 
-        if (previousEnPassantTarget != Square.None)
+        if (previousLegalEnPassantTarget != Square.None)
         {
-            hash ^= Zobrist.GetEnPassantKey(previousEnPassantTarget);
+            hash ^= Zobrist.GetEnPassantKey(previousLegalEnPassantTarget);
         }
 
-        if (position.EnPassantTarget != Square.None)
+        if (position.LegalEnPassantTarget != Square.None)
         {
-            hash ^= Zobrist.GetEnPassantKey(position.EnPassantTarget);
+            hash ^= Zobrist.GetEnPassantKey(position.LegalEnPassantTarget);
         }
 
         hash ^= Zobrist.SideToMoveKey;
@@ -482,13 +499,13 @@ internal class MoveExecutor
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousEnPassantTarget)
+    private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousLegalEnPassantTarget)
     {
         var hash = previousHash;
 
-        if (previousEnPassantTarget != Square.None)
+        if (previousLegalEnPassantTarget != Square.None)
         {
-            hash ^= Zobrist.GetEnPassantKey(previousEnPassantTarget);
+            hash ^= Zobrist.GetEnPassantKey(previousLegalEnPassantTarget);
         }
 
         hash ^= Zobrist.SideToMoveKey;
@@ -604,11 +621,11 @@ internal class MoveExecutor
 
         if (previousMove == Move.NullMove)
         {
-            position.EnPassantTarget = moveHistory.PreviousEnPassantTarget;
+            position.SetEnPassantState(moveHistory.PreviousEnPassantState);
             position.CastlingRights = moveHistory.PreviousCastlingRights;
             position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
             position.FullmoveNumber = moveHistory.PreviousFullmoveNumber;
-            position.WhiteToMove = !position.WhiteToMove;
+            position.SetWhiteToMove(!position.WhiteToMove);
             position.ZobristHash = moveHistory.PreviousZobristHash;
             position.WhiteAttacks = moveHistory.PreviousWhiteAttacks;
             position.WhiteAttacksWithoutBlackKing = moveHistory.PreviousWhiteAttacksWithoutBlackKing;
@@ -630,14 +647,14 @@ internal class MoveExecutor
             UndoRegularMove(position, previousMove);
         }
 
-        position.EnPassantTarget = moveHistory.PreviousEnPassantTarget;
+        position.SetEnPassantState(moveHistory.PreviousEnPassantState);
         position.CastlingRights = moveHistory.PreviousCastlingRights;
         position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
         position.FullmoveNumber = moveHistory.PreviousFullmoveNumber;
 
         UpdateCombinedBitboards(position);
 
-        position.WhiteToMove = !position.WhiteToMove;
+        position.SetWhiteToMove(!position.WhiteToMove);
         position.ZobristHash = moveHistory.PreviousZobristHash;
         position.WhiteAttacks = moveHistory.PreviousWhiteAttacks;
         position.WhiteAttacksWithoutBlackKing = moveHistory.PreviousWhiteAttacksWithoutBlackKing;

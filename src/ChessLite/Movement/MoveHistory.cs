@@ -8,7 +8,7 @@ internal struct MoveHistory
 {
     internal Move Move;
     internal CastlingRights PreviousCastlingRights;
-    internal Square PreviousEnPassantTarget;
+    internal int PreviousEnPassantState;
     internal int PreviousHalfmoveClock;
     internal int PreviousFullmoveNumber;
     internal ulong PreviousZobristHash;

@@ -19,6 +19,12 @@ public class MoveGenerationBenchmarks
         new MoveGenerationScenario(
             "OpenPosition",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
+        new MoveGenerationScenario(
+            "UnavailableEnPassant",
+            "4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1"),
+        new MoveGenerationScenario(
+            "SamePositionWithoutEnPassant",
+            "4k3/8/8/8/4P3/8/8/4K3 b - - 0 1"),
     ];
 
     [ParamsSource(nameof(MoveGenerationScenarios))]

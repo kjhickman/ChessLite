@@ -51,7 +51,7 @@ internal static class MoveGeneration
         var direction = isWhite ? 8 : -8;
         var enemyPieces = isWhite ? position.BlackPieces : position.WhitePieces;
         var allPieces = position.AllPieces;
-        var enPassantTarget = position.EnPassantTarget;
+        var enPassantTarget = position.LegalEnPassantTarget;
 
         var startingRank = isWhite ? Constants.SecondRank : Constants.SeventhRank;
 
@@ -484,15 +484,15 @@ internal static class MoveGeneration
 
         // Special case: if en passant target is set and the checker is a pawn,
         // en passant capture might resolve the check
-        if (position.EnPassantTarget != Square.None)
+        if (position.LegalEnPassantTarget != Square.None)
         {
             var isWhite = position.WhiteToMove;
-            var enPassantCapturedSquare = position.EnPassantTarget + (isWhite ? -8 : 8);
+            var enPassantCapturedSquare = position.LegalEnPassantTarget + (isWhite ? -8 : 8);
             
             // If the checker is the pawn that can be captured en passant
             if (enPassantCapturedSquare == checkerSquare)
             {
-                mask |= Bitboard.Mask(position.EnPassantTarget);
+                mask |= Bitboard.Mask(position.LegalEnPassantTarget);
             }
         }
 
@@ -644,7 +644,7 @@ internal static class MoveGeneration
     /// </summary>
     private static int GenerateNormalMoves(Position position, Span<Move> legalMovesBuffer, PositionState state)
     {
-        return state.PinnedPieces.IsEmpty() && position.EnPassantTarget == Square.None
+        return state.PinnedPieces.IsEmpty() && position.LegalEnPassantTarget == Square.None
             ? GenerateNormalMovesFast(position, legalMovesBuffer)
             : GenerateNormalMovesFiltered(position, legalMovesBuffer, state);
     }

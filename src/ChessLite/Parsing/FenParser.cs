@@ -54,12 +54,12 @@ internal static class FenParser
         // Parse active color (field 1)
         var activeColor = fen[ranges[1]];
         if (activeColor.Length != 1) return false;
-        position.WhiteToMove = activeColor[0] switch
+        position.SetWhiteToMove(activeColor[0] switch
         {
             'w' => true,
             'b' => false,
             _ => false
-        };
+        });
         if (activeColor[0] != 'w' && activeColor[0] != 'b') return false;
 
         // Parse castling rights (field 2)
@@ -82,14 +82,14 @@ internal static class FenParser
         var enPassantSquare = fen[ranges[3]];
         if (enPassantSquare.Length == 1 && enPassantSquare[0] == '-')
         {
-            position.EnPassantTarget = Square.None;
+            position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
         }
         else if (enPassantSquare.Length == 2)
         {
             var file = enPassantSquare[0] - 'a';
             var rank = enPassantSquare[1] - '1';
             if (file < 0 || file > 7 || rank < 0 || rank > 7) return false;
-            position.EnPassantTarget = (Square)(rank * 8 + file);
+            position.SetEnPassantState((Square)(rank * 8 + file), hasLegalEnPassant: false);
         }
         else
         {
@@ -126,6 +126,7 @@ internal static class FenParser
         position.UpdateMailbox();
         position.UpdateAttacks();
         position.UpdatePinnedPieces();
+        position.UpdateLegalEnPassantTarget();
         position.ZobristHash = Zobrist.ComputeHash(position);
 
         return true;

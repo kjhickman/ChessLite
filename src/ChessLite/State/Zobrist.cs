@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using ChessLite.Movement;
 using ChessLite.Primitives;
 
 namespace ChessLite.State;
@@ -61,7 +62,7 @@ internal static class Zobrist
         AddPieceHash(ref hash, pos.BlackKing,     11);
 
         hash ^= CastlingKeys[(byte)pos.CastlingRights];
-        if (pos.EnPassantTarget != Square.None)
+        if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))
             hash ^= EnPassantKeys[(int)pos.EnPassantTarget];
         if (!pos.WhiteToMove)
             hash ^= SideKey;
