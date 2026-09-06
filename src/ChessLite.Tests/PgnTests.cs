@@ -110,6 +110,26 @@ public class PgnTests
     }
 
     [Test]
+    public async Task Format_WhenFiftyMoveDrawIsClaimable_WritesOngoingResult()
+    {
+        var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 100 51"));
+
+        var pgn = Pgn.Format(game);
+
+        await Assert.That(pgn).IsEqualTo("*");
+    }
+
+    [Test]
+    public async Task Format_WhenSeventyFiveMoveDrawIsAutomatic_WritesDrawResult()
+    {
+        var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"));
+
+        var pgn = Pgn.Format(game);
+
+        await Assert.That(pgn).IsEqualTo("1/2-1/2");
+    }
+
+    [Test]
     public async Task Format_Castling_UsesCastleNotation()
     {
         var game = new Game();

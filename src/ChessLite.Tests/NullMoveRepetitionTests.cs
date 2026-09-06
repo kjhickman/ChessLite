@@ -25,7 +25,7 @@ public class NullMoveRepetitionTests
     ];
 
     [Test]
-    public async Task GetDrawState_WhenNullMovesRepeatPosition_DoesNotReportRepetition()
+    public async Task GetCurrentDrawClaims_WhenNullMovesRepeatPosition_DoesNotReportRepetition()
     {
         var game = new Game(Fen.Parse(RepetitionFen));
 
@@ -34,21 +34,35 @@ public class NullMoveRepetitionTests
             game.MakeNullMove();
         }
 
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.Ongoing);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.None);
     }
 
     [Test]
-    public async Task GetDrawState_WhenNullMoveIsUndone_RestoresGameRepetition()
+    public async Task GetCurrentDrawClaims_WhenNullMoveIsUndone_RestoresGameRepetition()
     {
         var game = new Game(Fen.Parse(RepetitionFen));
         MakeCycles(game, cycleCount: 2);
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
 
         game.MakeNullMove();
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.Ongoing);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.None);
 
         game.UndoMove();
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
+    }
+
+    [Test]
+    public async Task GetOutcome_WhenNullMoveIsActive_DoesNotReportHistoryDraw()
+    {
+        var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"));
+        await Assert.That(game.GetOutcome().HasValue).IsTrue();
+
+        game.MakeNullMove();
+
+        await Assert.That(game.GetOutcome()).IsNull();
+
+        game.UndoMove();
+        await Assert.That(game.GetOutcome()!.Value.Termination).IsEqualTo(GameTermination.SeventyFiveMoveRule);
     }
 
     [Test]
@@ -128,7 +142,7 @@ public class NullMoveRepetitionTests
         game.ResetPosition(Fen.Parse(RepetitionFen));
         MakeCycles(game, cycleCount: 2);
 
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
     }
 
     [Test]

@@ -46,6 +46,6 @@ public class GameCloneTests
 
         var clone = original.Clone();
 
-        await Assert.That(clone.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(clone.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
     }
 }

@@ -45,18 +45,18 @@ internal static class PgnWriter
 
     private static string WriteResult(Game game)
     {
-        var state = game.GetState();
-        if (state == GameState.Ongoing)
+        var outcome = game.GetOutcome();
+        if (outcome is null)
         {
             return "*";
         }
 
-        if (state.IsDraw())
+        if (outcome.Value.IsDraw)
         {
             return "1/2-1/2";
         }
 
-        return game.Position.WhiteToMove ? "0-1" : "1-0";
+        return outcome.Value.Winner == PlayerColor.White ? "1-0" : "0-1";
     }
 
     internal static string FormatSan(Position position, Move move)

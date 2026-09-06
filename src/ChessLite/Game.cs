@@ -11,6 +11,12 @@ namespace ChessLite;
 /// </summary>
 public class Game
 {
+    private const int ThreefoldRepetitionCount = 3;
+    private const int FivefoldRepetitionCount = 5;
+    private const int FiftyMoveRuleHalfmoves = 100;
+    private const int SeventyFiveMoveRuleHalfmoves = 150;
+    private const ulong DarkSquares = 0xAA55AA55AA55AA55UL;
+
     private readonly MoveExecutor _moveExecutor;
     private ulong[] _repetitionTable;
     private int _currentPly;
@@ -306,53 +312,147 @@ public class Game
     }
 
     /// <summary>
-    /// Gets the current state of the game (ongoing, checkmate, stalemate, or various draw conditions).
+    /// Gets status information that depends only on the current position.
     /// </summary>
-    /// <returns>The current <see cref="GameState"/> of the game.</returns>
-    public GameState GetState()
+    /// <returns>The current position status.</returns>
+    public PositionStatus GetPositionStatus()
     {
-        var drawState = GetDrawState();
-        if (drawState != GameState.Ongoing)
-        {
-            return drawState;
-        }
-
-        // Check if there are any legal moves
-        Span<Move> moves = stackalloc Move[218];
-        var legalMoveCount = MoveGeneration.GenerateLegalMoves(Position, moves);
-
-        if (legalMoveCount == 0)
-        {
-            // No legal moves - either checkmate or stalemate
-            return IsInCheck() ? GameState.Checkmate : GameState.Stalemate;
-        }
-
-        return GameState.Ongoing;
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        var hasLegalMoves = MoveGeneration.GenerateLegalMoves(Position, moves) > 0;
+        return new PositionStatus(IsInCheck(), hasLegalMoves, IsInsufficientMaterial());
     }
 
     /// <summary>
-    /// Gets the current draw state of the game without generating legal moves.
+    /// Gets the number of occurrences of the current position in the available repetition history.
+    /// The current position is included in the count, and null moves create a history boundary.
     /// </summary>
-    /// <returns>The draw-specific <see cref="GameState"/>, or <see cref="GameState.Ongoing"/> if no draw condition is present.</returns>
-    public GameState GetDrawState()
+    /// <returns>The number of occurrences of the current position.</returns>
+    public int GetRepetitionCount()
     {
-        if (Position.HalfmoveClock >= 100)
+        return CountRepetitions(int.MaxValue);
+    }
+
+    /// <summary>
+    /// Gets the draw claims currently available to the side to move.
+    /// Claimable draws do not automatically end the game.
+    /// </summary>
+    /// <returns>The available draw claims, or <see cref="DrawClaim.None"/>.</returns>
+    public DrawClaim GetCurrentDrawClaims()
+    {
+        if (_moveExecutor.HasActiveNullMove
+            || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
+            || IsInsufficientMaterial())
         {
-            return GameState.DrawByFiftyMoveRule;
+            return DrawClaim.None;
         }
 
-        var hasActiveNullMove = _moveExecutor.PliesFromNull < _currentPly - 1;
-        if (!hasActiveNullMove && IsRepetition(plyFromRoot: 0))
+        var repetitionCount = CountRepetitions(FivefoldRepetitionCount);
+        if (repetitionCount >= FivefoldRepetitionCount)
         {
-            return GameState.DrawByRepetition;
+            return DrawClaim.None;
         }
 
+        var claims = DrawClaim.None;
+        if (repetitionCount >= ThreefoldRepetitionCount)
+        {
+            claims |= DrawClaim.ThreefoldRepetition;
+        }
+        if (Position.HalfmoveClock >= FiftyMoveRuleHalfmoves)
+        {
+            claims |= DrawClaim.FiftyMoveRule;
+        }
+
+        if (claims == DrawClaim.None)
+        {
+            return DrawClaim.None;
+        }
+
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        return MoveGeneration.GenerateLegalMoves(Position, moves) > 0 ? claims : DrawClaim.None;
+    }
+
+    /// <summary>
+    /// Gets the draw claims that would become available after the specified intended move.
+    /// </summary>
+    /// <param name="legalMove">
+    /// A legal move for the current position. The move is trusted and is not validated again.
+    /// </param>
+    /// <returns>The draw claims produced by the intended move, or <see cref="DrawClaim.None"/>.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="legalMove"/> is a null move.</exception>
+    public DrawClaim GetProspectiveDrawClaims(Move legalMove)
+    {
+        if (legalMove == Move.NullMove)
+        {
+            throw new ArgumentException("An intended game move cannot be a null move.", nameof(legalMove));
+        }
+
+        if (_moveExecutor.HasActiveNullMove
+            || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
+            || IsInsufficientMaterial()
+            || CountRepetitions(FivefoldRepetitionCount) >= FivefoldRepetitionCount)
+        {
+            return DrawClaim.None;
+        }
+
+        MakeMove(legalMove);
+        try
+        {
+            var claims = DrawClaim.None;
+            if (CountRepetitions(ThreefoldRepetitionCount) >= ThreefoldRepetitionCount)
+            {
+                claims |= DrawClaim.ThreefoldRepetition;
+            }
+            if (Position.HalfmoveClock >= FiftyMoveRuleHalfmoves)
+            {
+                claims |= DrawClaim.FiftyMoveRule;
+            }
+
+            return claims;
+        }
+        finally
+        {
+            UndoMove();
+        }
+    }
+
+    /// <summary>
+    /// Gets the outcome when the game has ended automatically under the rules of chess.
+    /// Claimable draws are not treated as automatic outcomes.
+    /// </summary>
+    /// <returns>The game outcome, or <see langword="null"/> if the game is ongoing.</returns>
+    public GameOutcome? GetOutcome()
+    {
         if (IsInsufficientMaterial())
         {
-            return GameState.DrawByInsufficientMaterial;
+            return new GameOutcome(winner: null, GameTermination.InsufficientMaterial);
         }
 
-        return GameState.Ongoing;
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        if (MoveGeneration.GenerateLegalMoves(Position, moves) == 0)
+        {
+            if (IsInCheck())
+            {
+                var winner = Position.WhiteToMove ? PlayerColor.Black : PlayerColor.White;
+                return new GameOutcome(winner, GameTermination.Checkmate);
+            }
+
+            return new GameOutcome(winner: null, GameTermination.Stalemate);
+        }
+
+        if (_moveExecutor.HasActiveNullMove)
+        {
+            return null;
+        }
+        if (Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves)
+        {
+            return new GameOutcome(winner: null, GameTermination.SeventyFiveMoveRule);
+        }
+        if (CountRepetitions(FivefoldRepetitionCount) >= FivefoldRepetitionCount)
+        {
+            return new GameOutcome(winner: null, GameTermination.FivefoldRepetition);
+        }
+
+        return null;
     }
 
     private bool IsRepetition(int plyFromRoot)
@@ -377,43 +477,47 @@ public class Game
         return false;
     }
 
+    private int CountRepetitions(int stopAfter)
+    {
+        var maxDistance = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
+        maxDistance = Math.Min(maxDistance, _currentPly - 1);
+        var occurrences = 1;
+
+        for (var distance = 2; distance <= maxDistance; distance += 2)
+        {
+            if (_repetitionTable[_currentPly - distance - 1] != Position.ZobristHash)
+            {
+                continue;
+            }
+
+            occurrences++;
+            if (occurrences >= stopAfter)
+            {
+                break;
+            }
+        }
+
+        return occurrences;
+    }
+
     private bool IsInsufficientMaterial()
     {
-        var whiteMaterial = Position.WhitePieces & ~Position.WhiteKing;
-        var blackMaterial = Position.BlackPieces & ~Position.BlackKing;
-
-        // Both sides have just kings
-        if (whiteMaterial.IsEmpty() && blackMaterial.IsEmpty())
+        if ((Position.WhitePawns | Position.BlackPawns
+            | Position.WhiteRooks | Position.BlackRooks
+            | Position.WhiteQueens | Position.BlackQueens).IsNotEmpty())
         {
-            return true;
+            return false;
         }
 
-        // If white has only its king
-        if (whiteMaterial.IsEmpty())
+        var bishops = Position.WhiteBishops | Position.BlackBishops;
+        var knights = Position.WhiteKnights | Position.BlackKnights;
+        if (knights.IsNotEmpty())
         {
-            // Black has exactly one knight
-            if (blackMaterial == Position.BlackKnights && blackMaterial.Count() == 1)
-            {
-                return true;
-            }
-            // or exactly one bishop
-            if (blackMaterial == Position.BlackBishops && blackMaterial.Count() == 1)
-            {
-                return true;
-            }
+            return bishops.IsEmpty() && knights.Count() == 1;
         }
 
-        // If black has only its king
-        if (blackMaterial.IsEmpty())
-        {
-            // White has exactly one knight
-            if (whiteMaterial == Position.WhiteKnights && whiteMaterial.Count() == 1)
-                return true;
-            // or exactly one bishop
-            if (whiteMaterial == Position.WhiteBishops && whiteMaterial.Count() == 1)
-                return true;
-        }
-
-        return false;
+        return bishops.IsEmpty()
+            || (bishops & DarkSquares).IsEmpty()
+            || (bishops & ~DarkSquares).IsEmpty();
     }
 }

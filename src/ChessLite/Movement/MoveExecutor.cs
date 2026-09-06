@@ -14,6 +14,8 @@ internal class MoveExecutor
         ? _moveHistoryCount
         : _moveHistoryCount - _lastNullMovePly;
 
+    internal bool HasActiveNullMove => _lastNullMovePly >= 0;
+
     internal MoveExecutor(int historyCapacity = 256)
     {
         _moveHistory = new MoveHistory[historyCapacity];

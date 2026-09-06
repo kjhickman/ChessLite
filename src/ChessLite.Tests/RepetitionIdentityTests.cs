@@ -209,7 +209,7 @@ public class RepetitionIdentityTests
     }
 
     [Test]
-    public async Task GetDrawState_WhenInitialRawEnPassantIsNotLegal_DetectsRepetition()
+    public async Task GetCurrentDrawClaims_WhenInitialRawEnPassantIsNotLegal_DetectsRepetition()
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/4P3/8/8/4K1N1 b - e3 0 1"));
 
@@ -221,6 +221,6 @@ public class RepetitionIdentityTests
             game.MakeUciMove("f3g1");
         }
 
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
     }
 }

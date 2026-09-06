@@ -21,12 +21,12 @@ public class GameHistoryTests
     {
         var game = new Game(Fen.Parse(RepetitionFen));
         MakeMoves(game, 8);
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.DrawByRepetition);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
 
         game.ResetPosition(Fen.Parse(RepetitionFen));
 
         await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(0);
-        await Assert.That(game.GetDrawState()).IsEqualTo(GameState.Ongoing);
+        await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.None);
 
         var exception = Assert.Throws<InvalidOperationException>(game.UndoMove);
         await Assert.That(exception).IsNotNull();
