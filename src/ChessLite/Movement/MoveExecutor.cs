@@ -8,6 +8,11 @@ internal class MoveExecutor
 {
     private MoveHistory[] _moveHistory;
     private int _moveHistoryCount;
+    private int _lastNullMovePly = -1;
+
+    internal int PliesFromNull => _lastNullMovePly < 0
+        ? _moveHistoryCount
+        : _moveHistoryCount - _lastNullMovePly;
 
     internal MoveExecutor(int historyCapacity = 256)
     {
@@ -17,6 +22,7 @@ internal class MoveExecutor
     internal void ClearMoveHistory()
     {
         _moveHistoryCount = 0;
+        _lastNullMovePly = -1;
     }
 
     internal MoveExecutor Clone()
@@ -24,6 +30,7 @@ internal class MoveExecutor
         var clone = new MoveExecutor(_moveHistory.Length);
         Array.Copy(_moveHistory, clone._moveHistory, _moveHistoryCount);
         clone._moveHistoryCount = _moveHistoryCount;
+        clone._lastNullMovePly = _lastNullMovePly;
 
         return clone;
     }
@@ -36,7 +43,7 @@ internal class MoveExecutor
         var previousCastlingRights = position.CastlingRights;
         var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
 
-        SaveMoveHistory(position, move);
+        SaveMoveHistory(position, move, position.FullmoveNumber);
 
         if (move.SpecialMoveType != SpecialMoveType.None)
         {
@@ -112,11 +119,10 @@ internal class MoveExecutor
         var previousHash = position.ZobristHash;
         var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
 
-        SaveMoveHistory(position, Move.NullMove);
+        SaveMoveHistory(position, Move.NullMove, _lastNullMovePly);
+        _lastNullMovePly = _moveHistoryCount;
 
         position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
-        position.HalfmoveClock++;
-        UpdateFullmoveNumber(position);
         position.SetWhiteToMove(!position.WhiteToMove);
         position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousLegalEnPassantTarget);
     }
@@ -129,7 +135,7 @@ internal class MoveExecutor
         }
     }
 
-    private void SaveMoveHistory(Position position, Move move)
+    private void SaveMoveHistory(Position position, Move move, int previousFullmoveNumberOrNullMovePly)
     {
         EnsureMoveHistoryCapacity();
 
@@ -138,7 +144,7 @@ internal class MoveExecutor
         moveHistory.PreviousCastlingRights = position.CastlingRights;
         moveHistory.PreviousEnPassantState = position.EnPassantState;
         moveHistory.PreviousHalfmoveClock = position.HalfmoveClock;
-        moveHistory.PreviousFullmoveNumber = position.FullmoveNumber;
+        moveHistory.PreviousFullmoveNumberOrNullMovePly = previousFullmoveNumberOrNullMovePly;
         moveHistory.PreviousZobristHash = position.ZobristHash;
         moveHistory.PreviousWhiteAttacks = position.WhiteAttacks;
         moveHistory.PreviousWhiteAttacksWithoutBlackKing = position.WhiteAttacksWithoutBlackKing;
@@ -621,10 +627,10 @@ internal class MoveExecutor
 
         if (previousMove == Move.NullMove)
         {
+            _lastNullMovePly = moveHistory.PreviousFullmoveNumberOrNullMovePly;
             position.SetEnPassantState(moveHistory.PreviousEnPassantState);
             position.CastlingRights = moveHistory.PreviousCastlingRights;
             position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
-            position.FullmoveNumber = moveHistory.PreviousFullmoveNumber;
             position.SetWhiteToMove(!position.WhiteToMove);
             position.ZobristHash = moveHistory.PreviousZobristHash;
             position.WhiteAttacks = moveHistory.PreviousWhiteAttacks;
@@ -650,7 +656,7 @@ internal class MoveExecutor
         position.SetEnPassantState(moveHistory.PreviousEnPassantState);
         position.CastlingRights = moveHistory.PreviousCastlingRights;
         position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
-        position.FullmoveNumber = moveHistory.PreviousFullmoveNumber;
+        position.FullmoveNumber = moveHistory.PreviousFullmoveNumberOrNullMovePly;
 
         UpdateCombinedBitboards(position);
 

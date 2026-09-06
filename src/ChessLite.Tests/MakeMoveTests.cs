@@ -93,7 +93,7 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_NullMove_UpdatesStateWithoutMovingPieces()
     {
-        const string fen = "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 0 2";
+        const string fen = "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 7 2";
         var position = Fen.Parse(fen);
         var expected = Fen.Parse(fen);
         var originalHash = position.ZobristHash;
@@ -103,8 +103,8 @@ public class MakeMoveTests
 
         await Assert.That(position.WhiteToMove).IsTrue();
         await Assert.That(position.EnPassantTarget).IsEqualTo(Square.None);
-        await Assert.That(position.HalfmoveClock).IsEqualTo(1);
-        await Assert.That(position.FullmoveNumber).IsEqualTo(3);
+        await Assert.That(position.HalfmoveClock).IsEqualTo(7);
+        await Assert.That(position.FullmoveNumber).IsEqualTo(2);
         await Assert.That(position.ZobristHash).IsNotEqualTo(originalHash);
         await Assert.That(position.WhitePieces).IsEqualTo(expected.WhitePieces);
         await Assert.That(position.BlackPieces).IsEqualTo(expected.BlackPieces);

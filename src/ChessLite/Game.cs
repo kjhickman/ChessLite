@@ -198,6 +198,26 @@ public class Game
     }
 
     /// <summary>
+    /// Determines whether the current position is a repetition for search purposes.
+    /// A position repeating once strictly after the search root, or twice before or at the root,
+    /// is considered a search repetition. Null moves create a repetition-history boundary.
+    /// </summary>
+    /// <param name="plyFromRoot">The number of plies from the search root to the current position.</param>
+    /// <returns><c>true</c> if the current position is a search repetition; otherwise, <c>false</c>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="plyFromRoot"/> is negative or exceeds the available history.
+    /// </exception>
+    public bool IsSearchRepetition(int plyFromRoot)
+    {
+        if (plyFromRoot < 0 || plyFromRoot >= _currentPly)
+        {
+            throw new ArgumentOutOfRangeException(nameof(plyFromRoot));
+        }
+
+        return IsRepetition(plyFromRoot);
+    }
+
+    /// <summary>
     /// Parses a move in UCI notation and applies it if it is legal.
     /// </summary>
     /// <param name="uciMove">The UCI move string.</param>
@@ -321,17 +341,10 @@ public class Game
             return GameState.DrawByFiftyMoveRule;
         }
 
-        var repetitionCount = 0;
-        for (var i = 0; i < _currentPly; i++)
+        var hasActiveNullMove = _moveExecutor.PliesFromNull < _currentPly - 1;
+        if (!hasActiveNullMove && IsRepetition(plyFromRoot: 0))
         {
-            if (_repetitionTable[i] == Position.ZobristHash)
-            {
-                repetitionCount++;
-                if (repetitionCount >= 3)
-                {
-                    return GameState.DrawByRepetition;
-                }
-            }
+            return GameState.DrawByRepetition;
         }
 
         if (IsInsufficientMaterial())
@@ -340,6 +353,28 @@ public class Game
         }
 
         return GameState.Ongoing;
+    }
+
+    private bool IsRepetition(int plyFromRoot)
+    {
+        var maxDistance = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
+        maxDistance = Math.Min(maxDistance, _currentPly - 1);
+        var previousMatches = 0;
+
+        for (var distance = 2; distance <= maxDistance; distance += 2)
+        {
+            if (_repetitionTable[_currentPly - distance - 1] != Position.ZobristHash)
+            {
+                continue;
+            }
+
+            if (distance < plyFromRoot || ++previousMatches >= 2)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsInsufficientMaterial()

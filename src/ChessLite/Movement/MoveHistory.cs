@@ -10,7 +10,7 @@ internal struct MoveHistory
     internal CastlingRights PreviousCastlingRights;
     internal int PreviousEnPassantState;
     internal int PreviousHalfmoveClock;
-    internal int PreviousFullmoveNumber;
+    internal int PreviousFullmoveNumberOrNullMovePly;
     internal ulong PreviousZobristHash;
     internal Bitboard PreviousWhiteAttacks;
     internal Bitboard PreviousWhiteAttacksWithoutBlackKing;
