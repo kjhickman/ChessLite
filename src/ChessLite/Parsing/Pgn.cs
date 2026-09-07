@@ -12,8 +12,7 @@ public static class Pgn
     /// <returns>A new <see cref="Game"/> instance with the specified move history.</returns>
     public static Game Parse(ReadOnlySpan<char> pgn)
     {
-        var game = new Game();
-        return PgnParser.Parse(pgn, game);
+        return PgnParser.Parse(pgn);
     }
 
     /// <summary>
@@ -26,8 +25,7 @@ public static class Pgn
     {
         try
         {
-            game = new Game();
-            PgnParser.Parse(pgn, game);
+            game = PgnParser.Parse(pgn);
             return true;
         }
         catch

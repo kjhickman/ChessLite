@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
@@ -12,14 +13,11 @@ public static class Fen
     /// </summary>
     /// <param name="fen">The FEN string representing the chess position.</param>
     /// <returns>A new <see cref="Position"/> instance with the specified position.</returns>
+    /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
+    /// <exception cref="PositionValidationException">Thrown when the parsed setup is not structurally playable.</exception>
     public static Position Parse(ReadOnlySpan<char> fen)
     {
-        var position = new Position(initializeFromFen: false);
-        if (!FenParser.Parse(fen, position))
-        {
-            throw new ArgumentException("Invalid FEN string", nameof(fen));
-        }
-        return position;
+        return ParseSetup(fen).Build();
     }
 
     /// <summary>
@@ -30,22 +28,42 @@ public static class Fen
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
     public static bool TryParse(ReadOnlySpan<char> fen, out Position? position)
     {
-        position = new Position(initializeFromFen: false);
-
-        try
-        {
-            if (!FenParser.Parse(fen, position))
-            {
-                position = null;
-                return false;
-            }
-            return true;
-        }
-        catch
+        if (!TryParseSetup(fen, out var setup))
         {
             position = null;
             return false;
         }
+
+        return setup.TryBuild(out position, out _);
+    }
+
+    /// <summary>
+    /// Parses syntactically valid FEN into editable setup data without requiring a playable position.
+    /// </summary>
+    /// <param name="fen">The FEN string to parse.</param>
+    /// <returns>The parsed position setup.</returns>
+    /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
+    public static PositionSetup ParseSetup(ReadOnlySpan<char> fen)
+    {
+        if (!TryParseSetup(fen, out var setup))
+        {
+            throw new ArgumentException("Invalid FEN string.", nameof(fen));
+        }
+
+        return setup;
+    }
+
+    /// <summary>
+    /// Attempts to parse FEN into editable setup data without requiring a playable position.
+    /// </summary>
+    /// <param name="fen">The FEN string to parse.</param>
+    /// <param name="setup">The parsed setup when successful; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the FEN syntax is valid; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParseSetup(
+        ReadOnlySpan<char> fen,
+        [NotNullWhen(true)] out PositionSetup? setup)
+    {
+        return FenParser.TryParse(fen, out setup);
     }
 
     /// <summary>

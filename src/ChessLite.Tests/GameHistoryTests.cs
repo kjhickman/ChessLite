@@ -32,7 +32,7 @@ public class GameHistoryTests
         await Assert.That(exception).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
 
-        game.MakeMove(RepetitionCycle[0]);
+        game.MakeMoveUnchecked(RepetitionCycle[0]);
         game.UndoMove();
         await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
     }
@@ -107,13 +107,13 @@ public class GameHistoryTests
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), plyCount);
 
-        game.MakeNullMove();
+        game.MakeNullMoveUnchecked();
         game.UndoMove();
 
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < plyCount; i++)
         {
-            game.MakeNullMove();
+            game.MakeNullMoveUnchecked();
         }
         for (var i = 0; i < plyCount; i++)
         {
@@ -140,7 +140,7 @@ public class GameHistoryTests
         var game = new Game(0);
         var initialFen = Fen.Format(game);
 
-        game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight));
+        game.MakeMoveUnchecked(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight));
         game.UndoMove();
 
         await Assert.That(Fen.Format(game)).IsEqualTo(initialFen);
@@ -150,7 +150,7 @@ public class GameHistoryTests
     {
         for (var i = 0; i < plyCount; i++)
         {
-            game.MakeMove(RepetitionCycle[i % RepetitionCycle.Length]);
+            game.MakeMoveUnchecked(RepetitionCycle[i % RepetitionCycle.Length]);
         }
     }
 }

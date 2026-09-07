@@ -8,13 +8,15 @@ internal static class PgnParser
     internal static Game Parse(ReadOnlySpan<char> pgn)
     {
         var game = new Game();
-        return Parse(pgn, game);
+        var parser = new Parser(pgn, game);
+        return parser.Parse();
     }
 
     internal static Game Parse(ReadOnlySpan<char> pgn, Game game)
     {
-        var parser = new Parser(pgn, game);
-        return parser.Parse();
+        var parsed = Parse(pgn);
+        game.Adopt(parsed);
+        return game;
     }
 
     internal static Move MatchSanMove(Position position, ReadOnlySpan<char> san)
@@ -27,25 +29,17 @@ internal static class PgnParser
         private readonly ReadOnlySpan<char> _pgn;
         private int _index;
         private Game _game;
-        private bool _gameInitialized;
 
         internal Parser(ReadOnlySpan<char> pgn, Game game)
         {
             _pgn = pgn;
             _index = 0;
             _game = game;
-            _gameInitialized = false;
         }
 
         internal Game Parse()
         {
-            _game.ResetForParsing();
             ParseTags();
-            if (!_gameInitialized)
-            {
-                InitializeFromFen(Constants.StartingPosition);
-            }
-
             ParseMoveText();
             return _game;
         }
@@ -110,20 +104,8 @@ internal static class PgnParser
 
             if (tagName.Equals("FEN", StringComparison.Ordinal))
             {
-                InitializeFromFen(value);
+                _game.ResetPositionOwned(Fen.Parse(value));
             }
-        }
-
-        private void InitializeFromFen(ReadOnlySpan<char> fen)
-        {
-            _game.Position.Reset();
-            if (!FenParser.Parse(fen, _game.Position))
-            {
-                throw new ArgumentException("Invalid FEN string", nameof(_pgn));
-            }
-
-            _game.ResetRepetitionTable();
-            _gameInitialized = true;
         }
 
         private void ParseMoveText()
@@ -190,7 +172,7 @@ internal static class PgnParser
                 }
 
                 var move = PgnParser.MatchSanMove(_game.Position, token);
-                _game.MakeMove(move);
+                _game.MakeMoveUnchecked(move);
             }
         }
 

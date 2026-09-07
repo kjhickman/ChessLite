@@ -187,7 +187,7 @@ public class NullMoveRepetitionTests
         {
             foreach (var move in repetitionCycle)
             {
-                game.MakeMove(move);
+                game.MakeMoveUnchecked(move);
             }
         }
     }

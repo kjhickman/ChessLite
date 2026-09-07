@@ -18,7 +18,7 @@ public class Perft
         long nodes = 0;
         for (var i = 0; i < moveCount; i++)
         {
-            game.MakeMove(moves[i]);
+            game.MakeMoveUnchecked(moves[i]);
             nodes += CountNodes(game, depth - 1);
             game.UndoMove();
         }

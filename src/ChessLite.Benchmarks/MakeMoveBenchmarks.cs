@@ -47,11 +47,11 @@ public class MakeMoveBenchmarks
     }
 
     [Benchmark]
-    public int MakeMoveAndUndo()
+    public int MakeMoveUncheckedAndUndo()
     {
         for (var i = 0; i < _moveCount; i++)
         {
-            _game.MakeMove(_moves[i]);
+            _game.MakeMoveUnchecked(_moves[i]);
             _game.UndoMove();
         }
 

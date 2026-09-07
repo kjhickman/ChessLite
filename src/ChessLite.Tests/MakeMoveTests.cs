@@ -15,8 +15,8 @@ public class MakeMoveTests
     [Arguments("EnPassantPosition", "8/8/8/8/3pP3/8/8/4K2k b - e3 0 1")]
     public async Task MakeMove_AllLegalMoves_IncrementalZobristMatchesFullRecompute(string _, string fen)
     {
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
         var originalHash = position.ZobristHash;
 
         var moves = new Move[218];
@@ -24,14 +24,16 @@ public class MakeMoveTests
 
         for (var i = 0; i < moveCount; i++)
         {
-            game.MakeMove(moves[i]);
+            game.MakeMoveUnchecked(moves[i]);
 
             await Assert.That(position.ZobristHash).IsEqualTo(Zobrist.ComputeHash(position));
+            await AssertPositionInternalsAreConsistent(position);
 
             game.UndoMove();
 
             await Assert.That(position.ZobristHash).IsEqualTo(originalHash);
             await Assert.That(position.ZobristHash).IsEqualTo(Zobrist.ComputeHash(position));
+            await AssertPositionInternalsAreConsistent(position);
         }
     }
 
@@ -43,8 +45,8 @@ public class MakeMoveTests
     [Arguments("EnPassantPosition", "8/8/8/8/3pP3/8/8/4K2k b - e3 0 1")]
     public async Task MakeMove_AllLegalMoves_MoverAttackCacheMatchesFullRecompute(string _, string fen)
     {
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         var moves = new Move[218];
         var moveCount = game.WriteLegalMoves(moves);
@@ -52,7 +54,7 @@ public class MakeMoveTests
         for (var i = 0; i < moveCount; i++)
         {
             var movedByWhite = position.WhiteToMove;
-            game.MakeMove(moves[i]);
+            game.MakeMoveUnchecked(moves[i]);
 
             var expected = position.Clone();
             expected.UpdateAttacks();
@@ -76,34 +78,36 @@ public class MakeMoveTests
     public async Task MakeNullMove_IncrementalZobristMatchesFullRecompute()
     {
         const string fen = "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 0 2";
-        var position = Fen.Parse(fen);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
         var originalHash = position.ZobristHash;
-        var game = new Game(position);
 
         game.MakeNullMove();
 
         await Assert.That(position.ZobristHash).IsEqualTo(Zobrist.ComputeHash(position));
+        await AssertPositionInternalsAreConsistent(position);
 
         game.UndoMove();
 
         await Assert.That(position.ZobristHash).IsEqualTo(originalHash);
         await Assert.That(position.ZobristHash).IsEqualTo(Zobrist.ComputeHash(position));
+        await AssertPositionInternalsAreConsistent(position);
     }
 
     [Test]
     public async Task MakeMove_NullMove_UpdatesStateWithoutMovingPieces()
     {
-        const string fen = "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 7 2";
-        var position = Fen.Parse(fen);
+        const string fen = "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 0 2";
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
         var expected = Fen.Parse(fen);
         var originalHash = position.ZobristHash;
-        var game = new Game(position);
 
         game.MakeNullMove();
 
         await Assert.That(position.WhiteToMove).IsTrue();
         await Assert.That(position.EnPassantTarget).IsEqualTo(Square.None);
-        await Assert.That(position.HalfmoveClock).IsEqualTo(7);
+        await Assert.That(position.HalfmoveClock).IsEqualTo(0);
         await Assert.That(position.FullmoveNumber).IsEqualTo(2);
         await Assert.That(position.ZobristHash).IsNotEqualTo(originalHash);
         await Assert.That(position.WhitePieces).IsEqualTo(expected.WhitePieces);
@@ -131,8 +135,8 @@ public class MakeMoveTests
     {
         // Set up a position with only the white king on e1 and a white rook on h1
         const string fen = "3k4/8/8/8/8/8/8/4K2R w K - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // White castling kingside (e1→g1)
         game.MakeUciMove("e1g1");
@@ -148,8 +152,8 @@ public class MakeMoveTests
     {
         // Set up a position with the white king on e1 and a white rook on a1
         const string fen = "3k4/8/8/8/8/8/8/R3K3 w Q - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // White queenside castling (e1→c1)
         game.MakeUciMove("e1c1");
@@ -165,8 +169,8 @@ public class MakeMoveTests
     {
         // Set up a position with the black king on e8 and a black rook on h8.
         const string fen = "4k2r/8/8/8/8/8/8/4K3 b k - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // Black kingside castling: e8 -> g8.
         game.MakeUciMove("e8g8");
@@ -182,8 +186,8 @@ public class MakeMoveTests
     {
         // Set up a position with the black king on e8 and a black rook on a8.
         const string fen = "r3k3/8/8/8/8/8/8/4K3 b q - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // Black queenside castling: e8 -> c8.
         game.MakeUciMove("e8c8");
@@ -199,8 +203,8 @@ public class MakeMoveTests
     {
         // Using the standard starting position:
         // A double pawn push from e2 to e4 should set the en passant target to e3.
-        var position = new Position();
-        var game = new Game(position);
+        var game = new Game();
+        var position = game.Position;
         game.MakeUciMove("e2e4");
 
         await Assert.That(position.WhitePawns.Intersects(Square.e2)).IsFalse();
@@ -214,8 +218,8 @@ public class MakeMoveTests
         // In the standard starting position white moves first.
         // After a dummy white move, black pawn from e7 can move to e5.
         // The double pawn push should set the en passant target to e6.
-        var position = new Position();
-        var game = new Game(position);
+        var game = new Game();
+        var position = game.Position;
         game.MakeUciMove("a2a3"); // White makes a non-interfering move.
         game.MakeUciMove("e7e5");
 
@@ -233,8 +237,8 @@ public class MakeMoveTests
     {
         // Create a position with a white pawn on g7 (ready to promote) and a black king.
         const string fen = "3k4/6P1/8/8/8/8/8/3K4 w - - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
         var move = $"g7g8{promo}";
         game.MakeUciMove(move);
 
@@ -267,8 +271,8 @@ public class MakeMoveTests
     {
         // Create a position with a black pawn on a2 (ready to promote) and a white king.
         const string fen = "3k4/8/8/8/8/8/p7/3K4 b - - 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
         var move = $"a2a1{promo}";
         game.MakeUciMove(move);
 
@@ -297,8 +301,8 @@ public class MakeMoveTests
     {
         // Set up a position where a white pawn on d5 can capture en passant a black pawn on e5
         const string fen = "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // White en passant move: d5 -> e6
         game.MakeUciMove("d5e6");
@@ -314,8 +318,8 @@ public class MakeMoveTests
     {
         // Set up a position where a black pawn on d4 can capture en passant a white pawn on e4.
         const string fen = "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1";
-        var position = Fen.Parse(fen);
-        var game = new Game(position);
+        var game = new Game(Fen.Parse(fen));
+        var position = game.Position;
 
         // Black en passant move: d4 -> e3.
         game.MakeUciMove("d4e3");
@@ -329,8 +333,8 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_UpdatesFullmoveNumber()
     {
-        var position = new Position();
-        var game = new Game(position);
+        var game = new Game();
+        var position = game.Position;
 
         game.MakeUciMove("a2a3");
 
@@ -339,5 +343,46 @@ public class MakeMoveTests
         game.MakeUciMove("a7a6");
 
         await Assert.That(position.FullmoveNumber).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task MakeMove_WhenEnPassantDoesNotResolveKnightCheck_DoesNotMarkEnPassantLegal()
+    {
+        var game = new Game(Fen.Parse("7k/5N2/8/8/3p4/8/4P3/K7 w - - 0 1"));
+
+        game.MakeUciMove("e2e4");
+
+        await Assert.That(game.Position.EnPassantTarget).IsEqualTo(Square.e3);
+        await Assert.That(game.Position.LegalEnPassantTarget).IsEqualTo(Square.None);
+        await AssertPositionInternalsAreConsistent(game.Position);
+    }
+
+    [Test]
+    public async Task MakeMove_WhenCountersAreAtMaximum_DoesNotOverflow()
+    {
+        var game = new Game(Fen.Parse("7k/8/8/8/8/8/8/K7 b - - 2147483647 2147483647"));
+
+        game.MakeUciMove("h8g8");
+
+        await Assert.That(game.Position.HalfmoveClock).IsEqualTo(int.MaxValue);
+        await Assert.That(game.Position.FullmoveNumber).IsEqualTo(int.MaxValue);
+    }
+
+    private static async Task AssertPositionInternalsAreConsistent(Position position)
+    {
+        var setup = position.ToSetup();
+        var rebuilt = setup.Build();
+
+        await Assert.That(setup.Validate()).IsEqualTo(PositionValidationError.None);
+        await Assert.That(position.WhitePieces).IsEqualTo(rebuilt.WhitePieces);
+        await Assert.That(position.BlackPieces).IsEqualTo(rebuilt.BlackPieces);
+        await Assert.That(position.AllPieces).IsEqualTo(rebuilt.AllPieces);
+        await Assert.That(position.Mailbox).IsEquivalentTo(rebuilt.Mailbox);
+        await Assert.That(position.WhiteAttacks).IsEqualTo(rebuilt.WhiteAttacks);
+        await Assert.That(position.WhiteAttacksWithoutBlackKing).IsEqualTo(rebuilt.WhiteAttacksWithoutBlackKing);
+        await Assert.That(position.BlackAttacks).IsEqualTo(rebuilt.BlackAttacks);
+        await Assert.That(position.BlackAttacksWithoutWhiteKing).IsEqualTo(rebuilt.BlackAttacksWithoutWhiteKing);
+        await Assert.That(position.EnPassantState).IsEqualTo(rebuilt.EnPassantState);
+        await Assert.That(position.ZobristHash).IsEqualTo(rebuilt.ZobristHash);
     }
 }

@@ -136,4 +136,85 @@ public class GameMoveTests
         await Assert.That(queenMove.PromotedPieceType).IsEqualTo(PromotedPieceType.Queen);
         await Assert.That(foundNoPromotion).IsFalse();
     }
+
+    [Test]
+    public async Task TryMakeMove_WhenMoveIsLegal_MakesCanonicalMove()
+    {
+        var game = new Game();
+        var nonCanonicalMove = Move.CreateQuiet(Square.e2, Square.e4, PieceType.WhitePawn);
+
+        var moved = game.TryMakeMove(nonCanonicalMove);
+
+        await Assert.That(moved).IsTrue();
+        await Assert.That(game.Position.WhitePawns.Intersects(Square.e4)).IsTrue();
+        await Assert.That(game.Position.EnPassantTarget).IsEqualTo(Square.e3);
+    }
+
+    [Test]
+    public async Task TryMakeMove_WhenMoveIsIllegal_LeavesGameUnchanged()
+    {
+        var game = new Game();
+        var fenBefore = Fen.Format(game);
+        var hashBefore = game.Position.ZobristHash;
+        var illegalMove = Move.CreateQuiet(Square.e2, Square.e5, PieceType.WhitePawn);
+
+        var moved = game.TryMakeMove(illegalMove);
+
+        await Assert.That(moved).IsFalse();
+        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
+        await Assert.That(game.Position.ZobristHash).IsEqualTo(hashBefore);
+        await Assert.That(game.GetMoveHistory()).IsEmpty();
+    }
+
+    [Test]
+    public async Task MakeMove_WhenMoveIsIllegal_ThrowsAndLeavesGameUnchanged()
+    {
+        var game = new Game();
+        var fenBefore = Fen.Format(game);
+        var illegalMove = Move.CreateQuiet(Square.e2, Square.e5, PieceType.WhitePawn);
+
+        var exception = Assert.Throws<ArgumentException>(() => game.MakeMove(illegalMove));
+
+        await Assert.That(exception).IsNotNull();
+        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
+        await Assert.That(game.GetMoveHistory()).IsEmpty();
+    }
+
+    [Test]
+    public async Task WriteLegalMoves_WhenKingsAreAdjacent_DoesNotGenerateKingCapture()
+    {
+        var game = new Game(Fen.Parse("8/8/8/8/8/8/4k3/4K3 w - - 0 1"));
+        Span<Move> moves = stackalloc Move[218];
+
+        var moveCount = game.WriteLegalMoves(moves);
+
+        await Assert.That(moves[..moveCount].ToArray()).DoesNotContain(x => x.From == Square.e1 && x.To == Square.e2);
+    }
+
+    [Test]
+    public async Task TryMakeMove_WhenNonMovingKingCanBeCaptured_RejectsMoveWithoutMutation()
+    {
+        var game = new Game(Fen.Parse("4k3/4R3/8/8/8/8/8/4K3 w - - 0 1"));
+        var fenBefore = Fen.Format(game);
+        var kingCapture = Move.CreateCapture(Square.e7, Square.e8, PieceType.WhiteRook, PieceType.BlackKing);
+
+        var moved = game.TryMakeMove(kingCapture);
+
+        await Assert.That(moved).IsFalse();
+        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
+        await Assert.That(game.GetMoveHistory()).IsEmpty();
+    }
+
+    [Test]
+    public async Task MakeNullMove_WhenCurrentSideIsInCheck_ThrowsWithoutMutation()
+    {
+        var game = new Game(Fen.Parse("k3r3/8/8/8/8/8/8/4K3 w - - 0 1"));
+        var fenBefore = Fen.Format(game);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => game.MakeNullMove());
+
+        await Assert.That(exception).IsNotNull();
+        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
+        await Assert.That(game.GetMoveHistory()).IsEmpty();
+    }
 }

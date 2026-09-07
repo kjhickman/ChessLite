@@ -31,7 +31,7 @@ public class MoveHistoryBenchmarks
             var moveCount = _game.WriteLegalMoves(moves);
             if (moveCount > 0)
             {
-                _game.MakeMove(moves[0]);
+                _game.MakeMoveUnchecked(moves[0]);
             }
             else
             {

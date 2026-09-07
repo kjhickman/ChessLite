@@ -1,5 +1,6 @@
 using ChessLite.Movement;
 using ChessLite.Parsing;
+using ChessLite.State;
 
 namespace ChessLite.Tests;
 
@@ -14,7 +15,7 @@ public class AttackGenerationTests
     [Arguments("8/8/8/8/7p/8/8/8 b - - 0 1", false, 1)]
     public async Task CalculatePawnAttacks_ReturnsCorrectAttacks(string fen, bool forWhite, int expected)
     {
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var pawns = forWhite ? position.WhitePawns : position.BlackPawns;
 
         var attackCount = AttackGeneration.CalculatePawnAttacks(pawns, forWhite).Count();
@@ -30,7 +31,7 @@ public class AttackGenerationTests
     public async Task CalculateRookAttacks_ForWhite_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -48,7 +49,7 @@ public class AttackGenerationTests
     public async Task CalculateRookAttacks_ForBlack_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -65,7 +66,7 @@ public class AttackGenerationTests
     public async Task CalculateBishopAttacks_ForWhite_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -82,7 +83,7 @@ public class AttackGenerationTests
     public async Task CalculateBishopAttacks_ForBlack_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -98,7 +99,7 @@ public class AttackGenerationTests
     public async Task CalculateQueenAttacks_ForWhite_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -114,7 +115,7 @@ public class AttackGenerationTests
     public async Task CalculateQueenAttacks_ForBlack_ReturnsCorrectAttacks(string fen, int expected)
     {
         // Arrange
-        var position = Fen.Parse(fen);
+        var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
 
         // Act
@@ -122,5 +123,10 @@ public class AttackGenerationTests
 
         // Assert
         await Assert.That(whiteQueenAttackCount).IsEqualTo(expected);
+    }
+
+    private static Position ParseUnchecked(string fen)
+    {
+        return Fen.ParseSetup(fen).BuildUnchecked();
     }
 }

@@ -1,9 +1,47 @@
 using ChessLite.Parsing;
+using ChessLite.State;
 
 namespace ChessLite.Tests;
 
 public class GameCloneTests
 {
+    [Test]
+    public async Task Constructor_WhenPositionIsSupplied_TakesIndependentCopy()
+    {
+        var supplied = new Position();
+        var game = new Game(supplied);
+
+        game.MakeUciMove("e2e4");
+
+        await Assert.That(Fen.Format(supplied)).IsEqualTo(Constants.StartingPosition);
+        await Assert.That(Fen.Format(game)).IsNotEqualTo(Constants.StartingPosition);
+    }
+
+    [Test]
+    public async Task Constructor_WhenPositionIsShared_GamesRemainIndependent()
+    {
+        var supplied = new Position();
+        var first = new Game(supplied);
+        var second = new Game(supplied);
+
+        first.MakeUciMove("e2e4");
+
+        await Assert.That(Fen.Format(second)).IsEqualTo(Constants.StartingPosition);
+        await Assert.That(second.GetMoveHistory()).IsEmpty();
+    }
+
+    [Test]
+    public async Task ResetPosition_WhenPositionIsSupplied_TakesIndependentCopy()
+    {
+        var supplied = new Position();
+        var game = new Game();
+        game.ResetPosition(supplied);
+
+        game.MakeUciMove("e2e4");
+
+        await Assert.That(Fen.Format(supplied)).IsEqualTo(Constants.StartingPosition);
+    }
+
     [Test]
     public async Task Clone_WhenMoveMadeOnClone_DoesNotMutateOriginal()
     {

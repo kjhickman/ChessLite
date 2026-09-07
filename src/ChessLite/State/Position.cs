@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using ChessLite.Movement;
-using ChessLite.Parsing;
 using ChessLite.Primitives;
 
 namespace ChessLite.State;
@@ -9,61 +8,67 @@ namespace ChessLite.State;
 /// <summary>
 /// Represents a chess position, including piece placement, side to move, castling rights, and other state.
 /// </summary>
-public class Position
+/// <remarks>
+/// Position state is externally read-only so its derived occupancy, attack, mailbox, and hash data remain consistent.
+/// Use <see cref="PositionSetup"/> to edit position source data and build a new playable position.
+/// </remarks>
+public sealed class Position
 {
     #region Fields and Properties
 
-    /// <summary>Bitboard representing the positions of all white pawns.</summary>
-    public Bitboard WhitePawns;
+    private Bitboard _whitePawns;
+    private Bitboard _whiteKnights;
+    private Bitboard _whiteBishops;
+    private Bitboard _whiteRooks;
+    private Bitboard _whiteQueens;
+    private Bitboard _whiteKing;
+    private Bitboard _blackPawns;
+    private Bitboard _blackKnights;
+    private Bitboard _blackBishops;
+    private Bitboard _blackRooks;
+    private Bitboard _blackQueens;
+    private Bitboard _blackKing;
 
-    /// <summary>Bitboard representing the positions of all white knights.</summary>
-    public Bitboard WhiteKnights;
+    /// <summary>Gets the bitboard representing the positions of all white pawns.</summary>
+    public Bitboard WhitePawns { get => _whitePawns; internal set => _whitePawns = value; }
 
-    /// <summary>Bitboard representing the positions of all white bishops.</summary>
-    public Bitboard WhiteBishops;
+    /// <summary>Gets the bitboard representing the positions of all white knights.</summary>
+    public Bitboard WhiteKnights { get => _whiteKnights; internal set => _whiteKnights = value; }
 
-    /// <summary>Bitboard representing the positions of all white rooks.</summary>
-    public Bitboard WhiteRooks;
+    /// <summary>Gets the bitboard representing the positions of all white bishops.</summary>
+    public Bitboard WhiteBishops { get => _whiteBishops; internal set => _whiteBishops = value; }
 
-    /// <summary>Bitboard representing the positions of all white queens.</summary>
-    public Bitboard WhiteQueens;
+    /// <summary>Gets the bitboard representing the positions of all white rooks.</summary>
+    public Bitboard WhiteRooks { get => _whiteRooks; internal set => _whiteRooks = value; }
 
-    /// <summary>Bitboard representing the position of the white king.</summary>
-    public Bitboard WhiteKing;
+    /// <summary>Gets the bitboard representing the positions of all white queens.</summary>
+    public Bitboard WhiteQueens { get => _whiteQueens; internal set => _whiteQueens = value; }
 
-    /// <summary>Bitboard representing the positions of all black pawns.</summary>
-    public Bitboard BlackPawns;
+    /// <summary>Gets the bitboard representing the position of the white king.</summary>
+    public Bitboard WhiteKing { get => _whiteKing; internal set => _whiteKing = value; }
 
-    /// <summary>Bitboard representing the positions of all black knights.</summary>
-    public Bitboard BlackKnights;
+    /// <summary>Gets the bitboard representing the positions of all black pawns.</summary>
+    public Bitboard BlackPawns { get => _blackPawns; internal set => _blackPawns = value; }
 
-    /// <summary>Bitboard representing the positions of all black bishops.</summary>
-    public Bitboard BlackBishops;
+    /// <summary>Gets the bitboard representing the positions of all black knights.</summary>
+    public Bitboard BlackKnights { get => _blackKnights; internal set => _blackKnights = value; }
 
-    /// <summary>Bitboard representing the positions of all black rooks.</summary>
-    public Bitboard BlackRooks;
+    /// <summary>Gets the bitboard representing the positions of all black bishops.</summary>
+    public Bitboard BlackBishops { get => _blackBishops; internal set => _blackBishops = value; }
 
-    /// <summary>Bitboard representing the positions of all black queens.</summary>
-    public Bitboard BlackQueens;
+    /// <summary>Gets the bitboard representing the positions of all black rooks.</summary>
+    public Bitboard BlackRooks { get => _blackRooks; internal set => _blackRooks = value; }
 
-    /// <summary>Bitboard representing the position of the black king.</summary>
-    public Bitboard BlackKing;
+    /// <summary>Gets the bitboard representing the positions of all black queens.</summary>
+    public Bitboard BlackQueens { get => _blackQueens; internal set => _blackQueens = value; }
+
+    /// <summary>Gets the bitboard representing the position of the black king.</summary>
+    public Bitboard BlackKing { get => _blackKing; internal set => _blackKing = value; }
 
     private bool _whiteToMove = true;
 
-    /// <summary>Gets or sets a value indicating whether it is white's turn to move.</summary>
-    public bool WhiteToMove
-    {
-        get => _whiteToMove;
-        set
-        {
-            _whiteToMove = value;
-            if (_enPassantState >= 0)
-            {
-                UpdateLegalEnPassantTarget();
-            }
-        }
-    }
+    /// <summary>Gets a value indicating whether it is White's turn to move.</summary>
+    public bool WhiteToMove => _whiteToMove;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void SetWhiteToMove(bool whiteToMove)
@@ -71,28 +76,17 @@ public class Position
         _whiteToMove = whiteToMove;
     }
 
-    /// <summary>Gets or sets the current castling rights for both sides.</summary>
-    public CastlingRights CastlingRights { get; set; }
+    /// <summary>Gets the current castling rights for both sides.</summary>
+    public CastlingRights CastlingRights { get; internal set; }
 
     private const int LegalEnPassantFlag = 64;
     private int _enPassantState = (int)Square.None;
 
     /// <summary>
-    /// Gets or sets the raw FEN en passant target square, or <see cref="Square.None"/> if no target was recorded.
-    /// The target can be set even when no legal en passant capture is available.
+    /// Gets the raw FEN en passant target square, or <see cref="Square.None"/> if no target was recorded.
+    /// The target can be present even when no legal en passant capture is available.
     /// </summary>
-    public Square EnPassantTarget
-    {
-        get => _enPassantState < 0 ? Square.None : (Square)(_enPassantState & 63);
-        set
-        {
-            SetEnPassantState(value, hasLegalEnPassant: false);
-            if (value != Square.None)
-            {
-                UpdateLegalEnPassantTarget();
-            }
-        }
-    }
+    public Square EnPassantTarget => _enPassantState < 0 ? Square.None : (Square)(_enPassantState & 63);
 
     /// <summary>Gets the legal en passant target square, or <see cref="Square.None"/> if no legal en passant capture is possible.</summary>
     public Square LegalEnPassantTarget => HasLegalEnPassant ? (Square)(_enPassantState & 63) : Square.None;
@@ -116,14 +110,14 @@ public class Position
         _enPassantState = state;
     }
 
-    /// <summary>Gets or sets the halfmove clock, used for the fifty-move rule.</summary>
-    public int HalfmoveClock { get; set; }
+    /// <summary>Gets the halfmove clock, used for the fifty-move rule.</summary>
+    public int HalfmoveClock { get; internal set; }
 
-    /// <summary>Gets or sets the fullmove number, starting at 1 and incrementing after Black's move.</summary>
-    public int FullmoveNumber { get; set; }
+    /// <summary>Gets the fullmove number, starting at 1 and incrementing after Black's move.</summary>
+    public int FullmoveNumber { get; internal set; }
 
-    /// <summary>Gets or sets the Zobrist hash of the current position, used for transposition tables and repetition detection.</summary>
-    public ulong ZobristHash { get; set; }
+    /// <summary>Gets the Zobrist hash of the current position, used for transposition tables and repetition detection.</summary>
+    public ulong ZobristHash { get; internal set; }
 
     #endregion
 
@@ -140,13 +134,13 @@ public class Position
 
     #endregion
 
-    #region Attacks & Pins
+    #region Attacks
 
-    internal Bitboard PinnedPieces;
     internal Bitboard WhiteAttacks;
     internal Bitboard WhiteAttacksWithoutBlackKing;
     internal Bitboard BlackAttacks;
     internal Bitboard BlackAttacksWithoutWhiteKing;
+    internal bool RequiresKingCaptureFiltering;
 
     #endregion
 
@@ -155,7 +149,7 @@ public class Position
     /// <summary>
     /// Array-based board representation mapping each square index (0-63) to the piece type occupying it.
     /// </summary>
-    internal PieceType[] Mailbox = new PieceType[64];
+    internal readonly PieceType[] Mailbox = new PieceType[64];
 
     #endregion
 
@@ -163,22 +157,18 @@ public class Position
     /// Default constructor: sets up the standard starting position.
     /// </summary>
     public Position()
-        : this(initializeFromFen: true)
+        : this(initializeStartingPosition: true)
     {
     }
 
-    internal Position(bool initializeFromFen)
+    internal Position(bool initializeStartingPosition)
     {
-        Mailbox = new PieceType[64];
-        if (!initializeFromFen)
+        if (!initializeStartingPosition)
         {
             return;
         }
 
-        if (!FenParser.Parse(Constants.StartingPosition, this))
-        {
-            throw new InvalidOperationException("Failed to initialize starting position.");
-        }
+        Initialize(PositionSetup.CreateInitial());
     }
 
     /// <summary>
@@ -240,28 +230,33 @@ public class Position
     }
 
     /// <summary>
-    /// Gets a reference to the bitboard for the specified piece type.
+    /// Gets the bitboard for the specified piece type.
     /// </summary>
     /// <param name="pieceType">The piece type to get the bitboard for.</param>
-    /// <returns>A reference to the bitboard containing pieces of the specified type.</returns>
+    /// <returns>The bitboard containing pieces of the specified type.</returns>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="pieceType"/> is <see cref="PieceType.None"/>.</exception>
-    public ref Bitboard GetPieceBitboard(PieceType pieceType)
+    public Bitboard GetPieceBitboard(PieceType pieceType)
+    {
+        return GetMutablePieceBitboard(pieceType);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref Bitboard GetMutablePieceBitboard(PieceType pieceType)
     {
         switch (pieceType)
         {
-            case PieceType.WhitePawn: return ref WhitePawns;
-            case PieceType.WhiteKnight: return ref WhiteKnights;
-            case PieceType.WhiteBishop: return ref WhiteBishops;
-            case PieceType.WhiteRook: return ref WhiteRooks;
-            case PieceType.WhiteQueen: return ref WhiteQueens;
-            case PieceType.WhiteKing: return ref WhiteKing;
-            case PieceType.BlackPawn: return ref BlackPawns;
-            case PieceType.BlackKnight: return ref BlackKnights;
-            case PieceType.BlackBishop: return ref BlackBishops;
-            case PieceType.BlackRook: return ref BlackRooks;
-            case PieceType.BlackQueen: return ref BlackQueens;
-            case PieceType.BlackKing: return ref BlackKing;
-            case PieceType.None:
+            case PieceType.WhitePawn: return ref _whitePawns;
+            case PieceType.WhiteKnight: return ref _whiteKnights;
+            case PieceType.WhiteBishop: return ref _whiteBishops;
+            case PieceType.WhiteRook: return ref _whiteRooks;
+            case PieceType.WhiteQueen: return ref _whiteQueens;
+            case PieceType.WhiteKing: return ref _whiteKing;
+            case PieceType.BlackPawn: return ref _blackPawns;
+            case PieceType.BlackKnight: return ref _blackKnights;
+            case PieceType.BlackBishop: return ref _blackBishops;
+            case PieceType.BlackRook: return ref _blackRooks;
+            case PieceType.BlackQueen: return ref _blackQueens;
+            case PieceType.BlackKing: return ref _blackKing;
             default: throw new InvalidOperationException("No matching piece found for given piece type.");
         }
     }
@@ -304,41 +299,64 @@ public class Position
         }
     }
 
-    internal void Reset()
+    internal void Initialize(PositionSetup setup)
     {
-        WhitePawns = 0;
-        WhiteKnights = 0;
-        WhiteBishops = 0;
-        WhiteRooks = 0;
-        WhiteQueens = 0;
-        WhiteKing = 0;
-        BlackPawns = 0;
-        BlackKnights = 0;
-        BlackBishops = 0;
-        BlackRooks = 0;
-        BlackQueens = 0;
-        BlackKing = 0;
-        SetWhiteToMove(whiteToMove: true);
-        CastlingRights = CastlingRights.None;
-        SetEnPassantState(Square.None, hasLegalEnPassant: false);
-        HalfmoveClock = 0;
-        FullmoveNumber = 1;
-        ZobristHash = 0;
-        WhitePieces = 0;
-        BlackPieces = 0;
-        AllPieces = 0;
-        PinnedPieces = 0;
-        WhiteAttacks = 0;
-        WhiteAttacksWithoutBlackKing = 0;
-        BlackAttacks = 0;
-        BlackAttacksWithoutWhiteKing = 0;
-        Array.Fill(Mailbox, PieceType.None);
+        WhitePawns = setup.WhitePawns;
+        WhiteKnights = setup.WhiteKnights;
+        WhiteBishops = setup.WhiteBishops;
+        WhiteRooks = setup.WhiteRooks;
+        WhiteQueens = setup.WhiteQueens;
+        WhiteKing = setup.WhiteKing;
+        BlackPawns = setup.BlackPawns;
+        BlackKnights = setup.BlackKnights;
+        BlackBishops = setup.BlackBishops;
+        BlackRooks = setup.BlackRooks;
+        BlackQueens = setup.BlackQueens;
+        BlackKing = setup.BlackKing;
+        SetWhiteToMove(setup.WhiteToMove);
+        CastlingRights = setup.CastlingRights;
+        SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
+        HalfmoveClock = setup.HalfmoveClock;
+        FullmoveNumber = setup.FullmoveNumber;
+        UpdateCombinedBitboards();
+        UpdateMailbox();
+        UpdateAttacks();
+        RequiresKingCaptureFiltering = WhiteToMove
+            ? WhiteAttacks.Intersects(BlackKing)
+            : BlackAttacks.Intersects(WhiteKing);
+        UpdateLegalEnPassantTarget();
+        ZobristHash = Zobrist.ComputeHash(this);
+    }
+
+    /// <summary>Creates an editable setup containing this position's source state.</summary>
+    /// <returns>A new position setup.</returns>
+    public PositionSetup ToSetup()
+    {
+        var setup = PositionSetup.CreateEmpty();
+        setup.WhitePawns = WhitePawns;
+        setup.WhiteKnights = WhiteKnights;
+        setup.WhiteBishops = WhiteBishops;
+        setup.WhiteRooks = WhiteRooks;
+        setup.WhiteQueens = WhiteQueens;
+        setup.WhiteKing = WhiteKing;
+        setup.BlackPawns = BlackPawns;
+        setup.BlackKnights = BlackKnights;
+        setup.BlackBishops = BlackBishops;
+        setup.BlackRooks = BlackRooks;
+        setup.BlackQueens = BlackQueens;
+        setup.BlackKing = BlackKing;
+        setup.WhiteToMove = WhiteToMove;
+        setup.CastlingRights = CastlingRights;
+        setup.EnPassantTarget = EnPassantTarget;
+        setup.HalfmoveClock = HalfmoveClock;
+        setup.FullmoveNumber = FullmoveNumber;
+        return setup;
     }
 
     /// <summary>
     /// Recalculates all attack bitboards for both sides based on the current piece positions.
     /// </summary>
-    public void UpdateAttacks()
+    internal void UpdateAttacks()
     {
         UpdateWhiteAttacks();
         UpdateBlackAttacks();
@@ -377,17 +395,9 @@ public class Position
     }
 
     /// <summary>
-    /// Recalculates the bitboard of pinned pieces for the side to move.
-    /// </summary>
-    public void UpdatePinnedPieces()
-    {
-        PinnedPieces = ComputePinnedPieces();
-    }
-
-    /// <summary>
     /// Recalculates the legal en passant target square for the side to move.
     /// </summary>
-    public void UpdateLegalEnPassantTarget()
+    internal void UpdateLegalEnPassantTarget()
     {
         SetEnPassantState(EnPassantTarget, LegalityChecker.HasLegalEnPassant(this));
     }
@@ -395,7 +405,7 @@ public class Position
     /// <summary>
     /// Rebuilds the mailbox array from the current bitboard state.
     /// </summary>
-    public void UpdateMailbox()
+    internal void UpdateMailbox()
     {
         Array.Fill(Mailbox, PieceType.None);
         SetMailboxForPieces(WhitePawns, PieceType.WhitePawn);
@@ -422,46 +432,13 @@ public class Position
         }
     }
 
-    private Bitboard ComputePinnedPieces()
-    {
-        Bitboard pinnedPieces = 0;
-        var king = WhiteToMove ? WhiteKing : BlackKing;
-        if (king.IsEmpty()) return pinnedPieces;
-
-        var kingSquare = king.GetFirstSquare();
-        var friendlyPieces = WhiteToMove ? WhitePieces : BlackPieces;
-        var diagonalPinners = WhiteToMove
-            ? BlackBishops | BlackQueens
-            : WhiteBishops | WhiteQueens;
-        var orthogonalPinners = WhiteToMove
-            ? BlackRooks | BlackQueens
-            : WhiteRooks | WhiteQueens;
-
-        var candidatePinners = (MagicBitboards.GetBishopAttacks(kingSquare, 0) & diagonalPinners)
-            | (MagicBitboards.GetRookAttacks(kingSquare, 0) & orthogonalPinners);
-
-        while (candidatePinners.IsNotEmpty())
-        {
-            var pinnerSquare = candidatePinners.GetFirstSquare();
-            var blockers = AttackTables.RayBetween[(int)kingSquare][(int)pinnerSquare] & AllPieces;
-            if (blockers.Count() == 1 && blockers.Intersects(friendlyPieces))
-            {
-                pinnedPieces |= blockers;
-            }
-
-            candidatePinners &= candidatePinners - 1;
-        }
-
-        return pinnedPieces;
-    }
-
     /// <summary>
     /// Creates a deep copy of the current position.
     /// </summary>
     /// <returns>A new <see cref="Position"/> instance with identical state.</returns>
     public Position Clone()
     {
-        var clone = new Position
+        var clone = new Position(initializeStartingPosition: false)
         {
             // Copy all bitboards
             WhitePawns = WhitePawns,
@@ -490,11 +467,11 @@ public class Position
             BlackPieces = BlackPieces,
             AllPieces = AllPieces,
             // Copy attack bitboards
-            PinnedPieces = PinnedPieces,
             WhiteAttacks = WhiteAttacks,
             WhiteAttacksWithoutBlackKing = WhiteAttacksWithoutBlackKing,
             BlackAttacks = BlackAttacks,
             BlackAttacksWithoutWhiteKing = BlackAttacksWithoutWhiteKing,
+            RequiresKingCaptureFiltering = RequiresKingCaptureFiltering,
         };
 
         // Copy mailbox

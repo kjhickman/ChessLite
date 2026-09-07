@@ -29,18 +29,10 @@ public class FenParsingBenchmarks
     [ParamsSource(nameof(FenScenarios))]
     public FenScenario Scenario { get; set; } = null!;
 
-    public Position Position { get; set; } = null!;
-
-    [IterationSetup]
-    public void Setup()
-    {
-        Position = new Position();
-    }
-
     [Benchmark]
-    public bool ParseFen()
+    public Position ParseFen()
     {
-        return FenParser.Parse(Scenario.Fen, Position);
+        return Fen.Parse(Scenario.Fen);
     }
 
     public class FenScenario(string label, string fen)

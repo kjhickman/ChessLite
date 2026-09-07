@@ -31,7 +31,7 @@ public class NullMoveBenchmarks
     [Benchmark]
     public ulong MakeNullMoveAndUndo()
     {
-        _game.MakeNullMove();
+        _game.MakeNullMoveUnchecked();
         var hash = _game.Position.ZobristHash;
         _game.UndoMove();
         return hash;

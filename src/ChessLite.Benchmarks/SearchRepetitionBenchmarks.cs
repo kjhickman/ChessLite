@@ -28,7 +28,7 @@ public class SearchRepetitionBenchmarks
         {
             foreach (var move in cycle)
             {
-                _game.MakeMove(move);
+                _game.MakeMoveUnchecked(move);
             }
         }
     }

@@ -7,12 +7,46 @@ namespace ChessLite.Movement;
 internal static class MoveGeneration
 {
     public const int MaxLegalMoves = 218; // Maximum legal moves in any chess position
+    internal const int MaxPseudoLegalMoves = 256;
 
     internal static int GenerateLegalMoves(Position position, Span<Move> legalMovesBuffer)
     {
-        // Analyze position state once
         var state = AnalyzePosition(position);
+        if (!position.RequiresKingCaptureFiltering)
+        {
+            return GenerateLegalMovesCore(position, legalMovesBuffer, state);
+        }
 
+        return GenerateLegalMovesWithoutKingCapture(position, legalMovesBuffer, state);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int GenerateLegalMovesWithoutKingCapture(
+        Position position,
+        Span<Move> legalMovesBuffer,
+        PositionState state)
+    {
+        Span<Move> unfilteredMoves = stackalloc Move[MaxPseudoLegalMoves];
+        var unfilteredCount = GenerateLegalMovesCore(position, unfilteredMoves, state);
+        var enemyKing = position.WhiteToMove ? position.BlackKing : position.WhiteKing;
+        var moveCount = 0;
+        for (var i = 0; i < unfilteredCount; i++)
+        {
+            var move = unfilteredMoves[i];
+            if (!enemyKing.Intersects(move.To))
+            {
+                legalMovesBuffer[moveCount++] = move;
+            }
+        }
+
+        return moveCount;
+    }
+
+    private static int GenerateLegalMovesCore(
+        Position position,
+        Span<Move> legalMovesBuffer,
+        PositionState state)
+    {
         // Double check: only king can move
         if (state.CheckCount > 1)
         {
@@ -148,7 +182,7 @@ internal static class MoveGeneration
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PieceType DetermineCapturedPieceType(Position position, Square to)
     {
-        var pieceType = position.PieceAt(to);
+        var pieceType = position.Mailbox[(int)to];
         return pieceType is PieceType.WhiteKing or PieceType.BlackKing ? PieceType.None : pieceType;
     }
 
@@ -315,15 +349,15 @@ internal static class MoveGeneration
         // Use precomputed attack table directly rather than computing offsets
         var attacks = AttackTables.KingAttacks[(int)from] & ~friendlyPieces;
 
-            // Generate captures
-            var captures = attacks & enemyPieces;
-            while (captures != 0)
-            {
-                var to = captures.GetFirstSquare();
-                var capturedPieceType = DetermineCapturedPieceType(position, to);
-                movesBuffer[bufferIndex++] = Move.CreateCapture(from, to, pieceType, capturedPieceType);
-                captures &= captures - 1;
-            }
+        // Generate captures
+        var captures = attacks & enemyPieces;
+        while (captures != 0)
+        {
+            var to = captures.GetFirstSquare();
+            var capturedPieceType = DetermineCapturedPieceType(position, to);
+            movesBuffer[bufferIndex++] = Move.CreateCapture(from, to, pieceType, capturedPieceType);
+            captures &= captures - 1;
+        }
 
         // Generate quiet moves
         var quiets = attacks & ~enemyPieces;
@@ -426,12 +460,14 @@ internal static class MoveGeneration
         var isWhite = position.WhiteToMove;
         var enemyPawns = isWhite ? position.BlackPawns : position.WhitePawns;
         var enemyKnights = isWhite ? position.BlackKnights : position.WhiteKnights;
+        var enemyKing = isWhite ? position.BlackKing : position.WhiteKing;
         var enemyBishopsQueens = isWhite ? position.BlackBishops | position.BlackQueens : position.WhiteBishops | position.WhiteQueens;
         var enemyRooksQueens = isWhite ? position.BlackRooks | position.BlackQueens : position.WhiteRooks | position.WhiteQueens;
         var friendlyPieces = isWhite ? position.WhitePieces : position.BlackPieces;
 
         state.Checkers = (isWhite ? AttackTables.WhitePawnAttacks[(int)state.KingSquare] : AttackTables.BlackPawnAttacks[(int)state.KingSquare]) & enemyPawns;
         state.Checkers |= AttackTables.KnightAttacks[(int)state.KingSquare] & enemyKnights;
+        state.Checkers |= AttackTables.KingAttacks[(int)state.KingSquare] & enemyKing;
 
         var candidatePinners = (MagicBitboards.GetBishopAttacks(state.KingSquare, 0) & enemyBishopsQueens)
             | (MagicBitboards.GetRookAttacks(state.KingSquare, 0) & enemyRooksQueens);
@@ -475,7 +511,7 @@ internal static class MoveGeneration
         var mask = Bitboard.Mask(checkerSquare);
 
         // Can block if it's a sliding piece (bishop, rook, or queen)
-        var checkerPieceType = LegalityChecker.GetPieceTypeAtSquare(position, checkerSquare);
+        var checkerPieceType = position.Mailbox[(int)checkerSquare];
         if (LegalityChecker.IsSlidingPiece(checkerPieceType))
         {
             // Add all squares between king and checker
@@ -488,7 +524,7 @@ internal static class MoveGeneration
         {
             var isWhite = position.WhiteToMove;
             var enPassantCapturedSquare = position.LegalEnPassantTarget + (isWhite ? -8 : 8);
-            
+
             // If the checker is the pawn that can be captured en passant
             if (enPassantCapturedSquare == checkerSquare)
             {
@@ -578,7 +614,7 @@ internal static class MoveGeneration
         var moveCount = 0;
 
         // Generate all pseudo-legal moves
-        Span<Move> pseudoMoves = stackalloc Move[256];
+        Span<Move> pseudoMoves = stackalloc Move[MaxPseudoLegalMoves];
         var pseudoCount = GeneratePseudoLegalMoves(position, pseudoMoves);
 
         // Get enemy attacks (without our king for king move validation)
@@ -683,7 +719,7 @@ internal static class MoveGeneration
         var moveCount = 0;
 
         // Generate all pseudo-legal moves
-        Span<Move> pseudoMoves = stackalloc Move[256];
+        Span<Move> pseudoMoves = stackalloc Move[MaxPseudoLegalMoves];
         var pseudoCount = GeneratePseudoLegalMoves(position, pseudoMoves);
 
         // Get enemy attacks (without our king for king move validation)

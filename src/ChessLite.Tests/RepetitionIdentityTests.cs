@@ -24,12 +24,11 @@ public class RepetitionIdentityTests
     }
 
     [Test]
-    public async Task FenParse_WhenSideToMoveKingIsMissing_DoesNotTreatEnPassantAsLegal()
+    public async Task FenParseSetup_WhenSideToMoveKingIsMissing_ReportsValidationError()
     {
-        var position = Fen.Parse("7k/8/8/3pP3/8/8/8/8 w - d6 0 1");
+        var setup = Fen.ParseSetup("7k/8/8/3pP3/8/8/8/8 w - d6 0 1");
 
-        await Assert.That(position.HasLegalEnPassant).IsFalse();
-        await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.None);
+        await Assert.That(setup.Validate()).IsEqualTo(PositionValidationError.MissingWhiteKing);
     }
 
     [Test]
@@ -88,11 +87,12 @@ public class RepetitionIdentityTests
     }
 
     [Test]
-    public async Task EnPassantTarget_WhenSetDirectly_UpdatesLegalEnPassantState()
+    public async Task PositionSetup_WhenEnPassantTargetIsSet_BuildsLegalEnPassantState()
     {
-        var position = Fen.Parse("7k/8/8/3pP3/8/8/8/7K w - - 0 1");
+        var setup = Fen.Parse("7k/8/8/3pP3/8/8/8/7K w - - 0 1").ToSetup();
 
-        position.EnPassantTarget = Square.d6;
+        setup.EnPassantTarget = Square.d6;
+        var position = setup.Build();
 
         await Assert.That(position.HasLegalEnPassant).IsTrue();
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.d6);
@@ -104,12 +104,13 @@ public class RepetitionIdentityTests
     }
 
     [Test]
-    public async Task WhiteToMove_WhenSetDirectly_UpdatesLegalEnPassantState()
+    public async Task PositionSetup_WhenSideToMoveChanges_BuildsLegalEnPassantState()
     {
-        var position = Fen.Parse("7k/8/8/3pP3/8/8/8/7K b - - 0 1");
-        position.EnPassantTarget = Square.d6;
+        var setup = Fen.Parse("7k/8/8/3pP3/8/8/8/7K b - - 0 1").ToSetup();
+        setup.EnPassantTarget = Square.d6;
 
-        position.WhiteToMove = true;
+        setup.WhiteToMove = true;
+        var position = setup.Build();
 
         await Assert.That(position.HasLegalEnPassant).IsTrue();
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.d6);

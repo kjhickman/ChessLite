@@ -52,6 +52,20 @@ public class PgnTests
     }
 
     [Test]
+    public async Task Parse_IntoExistingGame_WhenMovetextIsInvalid_LeavesGameUnchanged()
+    {
+        var game = new Game();
+        game.MakeUciMove("e2e4");
+        var fenBefore = Fen.Format(game);
+
+        var exception = Assert.Throws<ArgumentException>(() => PgnParser.Parse("1. d4 d5 2. Qz4", game));
+
+        await Assert.That(exception).IsNotNull();
+        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
+        await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Parse_WhenVariantTagProvided_Throws()
     {
         const string pgn = "[Variant \"Chess960\"]\n\n1. e4 e5";

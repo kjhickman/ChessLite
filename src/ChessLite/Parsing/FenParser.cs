@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -5,130 +6,185 @@ namespace ChessLite.Parsing;
 
 internal static class FenParser
 {
-    internal static bool Parse(ReadOnlySpan<char> fen, Position position)
+    internal static bool TryParse(
+        ReadOnlySpan<char> fen,
+        [NotNullWhen(true)] out PositionSetup? setup)
     {
-        // Split FEN into fields
-        Span<Range> ranges = stackalloc Range[6];
-        var fieldCount = fen.Split(ranges, ' ');
-        if (fieldCount < 4) return false; // Need at least 4 fields
-
-        // Parse piece placement (field 0)
-        var piecePlacement = fen[ranges[0]];
-        var square = Square.a8;
-
-        for (var i = 0; i < piecePlacement.Length; i++)
+        fen = fen.Trim();
+        Span<Range> ranges = stackalloc Range[7];
+        var fieldCount = fen.Split(ranges, ' ', StringSplitOptions.RemoveEmptyEntries);
+        if (fieldCount is < 4 or > 6)
         {
-            var c = piecePlacement[i];
-            if (char.IsDigit(c))
-            {
-                square += c - '0'; // Empty squares
-            }
-            else if (c == '/')
-            {
-                square -= 16; // Move to next rank
-            }
-            else
-            {
-                if ((int)square < 0 || (int)square > 63) return false;
+            setup = null;
+            return false;
+        }
 
-                var pieceMask = Bitboard.Mask(square++);
-                switch (c)
+        setup = PositionSetup.CreateEmpty();
+        var parsed = TryParsePiecePlacement(fen[ranges[0]], setup)
+            && TryParseActiveColor(fen[ranges[1]], setup)
+            && TryParseCastlingRights(fen[ranges[2]], setup)
+            && TryParseEnPassantTarget(fen[ranges[3]], setup)
+            && TryParseClocks(fen, ranges, fieldCount, setup);
+        if (!parsed)
+        {
+            setup = null;
+        }
+        return parsed;
+    }
+
+    private static bool TryParsePiecePlacement(ReadOnlySpan<char> placement, PositionSetup setup)
+    {
+        var rank = 7;
+        var file = 0;
+        var previousWasDigit = false;
+
+        foreach (var c in placement)
+        {
+            if (c == '/')
+            {
+                if (file != 8 || rank == 0)
                 {
-                    case 'P': position.WhitePawns |= pieceMask; break;
-                    case 'N': position.WhiteKnights |= pieceMask; break;
-                    case 'B': position.WhiteBishops |= pieceMask; break;
-                    case 'R': position.WhiteRooks |= pieceMask; break;
-                    case 'Q': position.WhiteQueens |= pieceMask; break;
-                    case 'K': position.WhiteKing |= pieceMask; break;
-                    case 'p': position.BlackPawns |= pieceMask; break;
-                    case 'n': position.BlackKnights |= pieceMask; break;
-                    case 'b': position.BlackBishops |= pieceMask; break;
-                    case 'r': position.BlackRooks |= pieceMask; break;
-                    case 'q': position.BlackQueens |= pieceMask; break;
-                    case 'k': position.BlackKing |= pieceMask; break;
-                    default: return false; // Invalid piece character
+                    return false;
                 }
+                rank--;
+                file = 0;
+                previousWasDigit = false;
+                continue;
             }
-        }
 
-        // Parse active color (field 1)
-        var activeColor = fen[ranges[1]];
-        if (activeColor.Length != 1) return false;
-        position.SetWhiteToMove(activeColor[0] switch
-        {
-            'w' => true,
-            'b' => false,
-            _ => false
-        });
-        if (activeColor[0] != 'w' && activeColor[0] != 'b') return false;
-
-        // Parse castling rights (field 2)
-        var castlingRights = fen[ranges[2]];
-        position.CastlingRights = CastlingRights.None;
-        for (var i = 0; i < castlingRights.Length; i++)
-        {
-            switch (castlingRights[i])
+            if (c is >= '1' and <= '8')
             {
-                case 'K': position.CastlingRights |= CastlingRights.WhiteKingside; break;
-                case 'Q': position.CastlingRights |= CastlingRights.WhiteQueenside; break;
-                case 'k': position.CastlingRights |= CastlingRights.BlackKingside; break;
-                case 'q': position.CastlingRights |= CastlingRights.BlackQueenside; break;
-                case '-': break; // No castling rights
-                default: return false; // Invalid character
+                if (previousWasDigit)
+                {
+                    return false;
+                }
+                file += c - '0';
+                if (file > 8)
+                {
+                    return false;
+                }
+                previousWasDigit = true;
+                continue;
             }
+
+            if (file >= 8)
+            {
+                return false;
+            }
+
+            var square = SquareExtensions.FromRankFile(rank, file++);
+            var mask = Bitboard.Mask(square);
+            switch (c)
+            {
+                case 'P': setup.WhitePawns |= mask; break;
+                case 'N': setup.WhiteKnights |= mask; break;
+                case 'B': setup.WhiteBishops |= mask; break;
+                case 'R': setup.WhiteRooks |= mask; break;
+                case 'Q': setup.WhiteQueens |= mask; break;
+                case 'K': setup.WhiteKing |= mask; break;
+                case 'p': setup.BlackPawns |= mask; break;
+                case 'n': setup.BlackKnights |= mask; break;
+                case 'b': setup.BlackBishops |= mask; break;
+                case 'r': setup.BlackRooks |= mask; break;
+                case 'q': setup.BlackQueens |= mask; break;
+                case 'k': setup.BlackKing |= mask; break;
+                default: return false;
+            }
+            previousWasDigit = false;
         }
 
-        // Parse en passant square (field 3)
-        var enPassantSquare = fen[ranges[3]];
-        if (enPassantSquare.Length == 1 && enPassantSquare[0] == '-')
-        {
-            position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
-        }
-        else if (enPassantSquare.Length == 2)
-        {
-            var file = enPassantSquare[0] - 'a';
-            var rank = enPassantSquare[1] - '1';
-            if (file < 0 || file > 7 || rank < 0 || rank > 7) return false;
-            position.SetEnPassantState((Square)(rank * 8 + file), hasLegalEnPassant: false);
-        }
-        else
+        return rank == 0 && file == 8;
+    }
+
+    private static bool TryParseActiveColor(ReadOnlySpan<char> activeColor, PositionSetup setup)
+    {
+        if (activeColor.Length != 1)
         {
             return false;
         }
 
-        // Parse halfmove clock (field 4) - optional
-        if (fieldCount >= 5)
+        switch (activeColor[0])
         {
-            var halfmoveClock = fen[ranges[4]];
-            if (!int.TryParse(halfmoveClock, out var halfmove)) return false;
-            position.HalfmoveClock = halfmove;
+            case 'w': setup.WhiteToMove = true; return true;
+            case 'b': setup.WhiteToMove = false; return true;
+            default: return false;
         }
-        else
+    }
+
+    private static bool TryParseCastlingRights(ReadOnlySpan<char> value, PositionSetup setup)
+    {
+        if (value.SequenceEqual("-"))
         {
-            position.HalfmoveClock = 0;
+            return true;
+        }
+        if (value.IsEmpty || value.Contains('-'))
+        {
+            return false;
         }
 
-        // Parse fullmove number (field 5) - optional
-        if (fieldCount >= 6)
+        var rights = CastlingRights.None;
+        foreach (var c in value)
         {
-            var fullmoveNumber = fen[ranges[5]];
-            if (!int.TryParse(fullmoveNumber, out var fullmove)) return false;
-            if (fullmove < 1) return false;
-            position.FullmoveNumber = fullmove;
-        }
-        else
-        {
-            position.FullmoveNumber = 1;
+            var right = c switch
+            {
+                'K' => CastlingRights.WhiteKingside,
+                'Q' => CastlingRights.WhiteQueenside,
+                'k' => CastlingRights.BlackKingside,
+                'q' => CastlingRights.BlackQueenside,
+                _ => CastlingRights.None,
+            };
+            if (right == CastlingRights.None || rights.Contains(right))
+            {
+                return false;
+            }
+            rights |= right;
         }
 
-        // Update derived state
-        position.UpdateCombinedBitboards();
-        position.UpdateMailbox();
-        position.UpdateAttacks();
-        position.UpdatePinnedPieces();
-        position.UpdateLegalEnPassantTarget();
-        position.ZobristHash = Zobrist.ComputeHash(position);
+        setup.CastlingRights = rights;
+        return true;
+    }
 
+    private static bool TryParseEnPassantTarget(ReadOnlySpan<char> value, PositionSetup setup)
+    {
+        if (value.SequenceEqual("-"))
+        {
+            return true;
+        }
+        if (value.Length != 2)
+        {
+            return false;
+        }
+
+        var file = value[0] - 'a';
+        var rank = value[1] - '1';
+        if (file is < 0 or > 7 || rank is < 0 or > 7)
+        {
+            return false;
+        }
+
+        setup.EnPassantTarget = SquareExtensions.FromRankFile(rank, file);
+        return true;
+    }
+
+    private static bool TryParseClocks(
+        ReadOnlySpan<char> fen,
+        ReadOnlySpan<Range> ranges,
+        int fieldCount,
+        PositionSetup setup)
+    {
+        var halfmoveClock = 0;
+        if (fieldCount >= 5 && !int.TryParse(fen[ranges[4]], out halfmoveClock))
+        {
+            return false;
+        }
+        var fullmoveNumber = 1;
+        if (fieldCount >= 6 && !int.TryParse(fen[ranges[5]], out fullmoveNumber))
+        {
+            return false;
+        }
+
+        setup.HalfmoveClock = halfmoveClock;
+        setup.FullmoveNumber = fullmoveNumber;
         return true;
     }
 }

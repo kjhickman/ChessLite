@@ -190,7 +190,7 @@ internal class MoveExecutor
     private static void HandleDoublePawnPush(Position position, Move move)
     {
         // Move piece
-        ref var pieceBitboard = ref position.GetPieceBitboard(move.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
         pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
 
         // Set en passant target
@@ -205,11 +205,11 @@ internal class MoveExecutor
     private static void HandleEnPassant(Position position, Move move)
     {
         // Move piece
-        ref var pieceBitboard = ref position.GetPieceBitboard(move.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
         pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
 
         // Remove captured piece
-        ref var capturedPiece = ref position.GetPieceBitboard(move.CapturedPieceType);
+        ref var capturedPiece = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
         var offset = move.PieceType == PieceType.WhitePawn ? -8 : 8;
         var capturedPieceSquare = position.EnPassantTarget + offset;
         capturedPiece = capturedPiece.ClearSquare(capturedPieceSquare);
@@ -226,12 +226,12 @@ internal class MoveExecutor
         if (move.PieceType == PieceType.WhiteKing)
         {
             // Move white king
-            ref var whiteKingBitboard = ref position.WhiteKing;
+            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
             whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.E1Mask);
             whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.G1Mask);
 
             // Move white rook
-            ref var whiteRookBitboard = ref position.WhiteRooks;
+            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
             whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.H1Mask);
             whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.F1Mask);
 
@@ -244,12 +244,12 @@ internal class MoveExecutor
         else
         {
             // Move black king
-            ref var blackKingBitboard = ref position.BlackKing;
+            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
             blackKingBitboard = blackKingBitboard.ClearSquares(Constants.E8Mask);
             blackKingBitboard = blackKingBitboard.SetSquares(Constants.G8Mask);
 
             // Move black rook
-            ref var blackRookBitboard = ref position.BlackRooks;
+            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
             blackRookBitboard = blackRookBitboard.ClearSquares(Constants.H8Mask);
             blackRookBitboard = blackRookBitboard.SetSquares(Constants.F8Mask);
 
@@ -267,12 +267,12 @@ internal class MoveExecutor
         if (move.PieceType == PieceType.WhiteKing)
         {
             // Move white king
-            ref var whiteKingBitboard = ref position.WhiteKing;
+            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
             whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.E1Mask);
             whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.C1Mask);
 
             // Move white rook
-            ref var whiteRookBitboard = ref position.WhiteRooks;
+            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
             whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.A1Mask);
             whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.D1Mask);
 
@@ -285,12 +285,12 @@ internal class MoveExecutor
         else
         {
             // Move black king
-            ref var blackKingBitboard = ref position.BlackKing;
+            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
             blackKingBitboard = blackKingBitboard.ClearSquares(Constants.E8Mask);
             blackKingBitboard = blackKingBitboard.SetSquares(Constants.C8Mask);
 
             // Move black rook
-            ref var blackRookBitboard = ref position.BlackRooks;
+            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
             blackRookBitboard = blackRookBitboard.ClearSquares(Constants.A8Mask);
             blackRookBitboard = blackRookBitboard.SetSquares(Constants.D8Mask);
 
@@ -307,12 +307,12 @@ internal class MoveExecutor
         if (move.IsCapture)
         {
             // Remove captured piece
-            ref var capturedPieceType = ref position.GetPieceBitboard(move.CapturedPieceType);
+            ref var capturedPieceType = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
             capturedPieceType = capturedPieceType.ClearSquare(move.To);
         }
 
         // Remove pawn
-        ref var pieceBitboard = ref position.GetPieceBitboard(move.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
         pieceBitboard = pieceBitboard.ClearSquare(move.From);
 
         // Add promoted piece
@@ -340,7 +340,7 @@ internal class MoveExecutor
             };
         }
 
-        ref var promotedPieceBitboard = ref position.GetPieceBitboard(promotedPieceType);
+        ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
         promotedPieceBitboard = promotedPieceBitboard.SetSquare(move.To);
 
         // Update mailbox
@@ -351,13 +351,13 @@ internal class MoveExecutor
     private static void HandleRegularMove(Position position, Move move)
     {
         // Move piece
-        ref var pieceBitboard = ref position.GetPieceBitboard(move.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
         pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
 
         if (move.IsCapture)
         {
             // Remove captured piece
-            ref var capturedPieceType = ref position.GetPieceBitboard(move.CapturedPieceType);
+            ref var capturedPieceType = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
             capturedPieceType = capturedPieceType.ClearSquare(move.To);
         }
 
@@ -435,13 +435,16 @@ internal class MoveExecutor
         }
         else
         {
-            position.HalfmoveClock++;
+            if (position.HalfmoveClock < int.MaxValue)
+            {
+                position.HalfmoveClock++;
+            }
         }
     }
 
     private static void UpdateFullmoveNumber(Position position)
     {
-        if (!position.WhiteToMove)
+        if (!position.WhiteToMove && position.FullmoveNumber < int.MaxValue)
         {
             position.FullmoveNumber++;
         }
@@ -719,17 +722,17 @@ internal class MoveExecutor
             };
         }
 
-        ref var promotedPieceBitboard = ref position.GetPieceBitboard(promotedPieceType);
+        ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
         promotedPieceBitboard = promotedPieceBitboard.ClearSquare(previousMove.To);
 
         // Restore pawn
-        ref var pieceBitboard = ref position.GetPieceBitboard(previousMove.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
         pieceBitboard = pieceBitboard.SetSquare(previousMove.From);
 
         if (previousMove.IsCapture)
         {
             // Restore captured piece
-            ref var capturedPieceType = ref position.GetPieceBitboard(previousMove.CapturedPieceType);
+            ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
             capturedPieceType = capturedPieceType.SetSquare(previousMove.To);
         }
 
@@ -741,13 +744,13 @@ internal class MoveExecutor
     private static void UndoRegularMove(Position position, Move previousMove)
     {
         // Move piece back
-        ref var pieceBitboard = ref position.GetPieceBitboard(previousMove.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
         pieceBitboard = pieceBitboard.MoveSquare(previousMove.To, previousMove.From);
 
         if (previousMove.IsCapture)
         {
             // Restore captured piece
-            ref var capturedPieceType = ref position.GetPieceBitboard(previousMove.CapturedPieceType);
+            ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
             capturedPieceType = capturedPieceType.SetSquare(previousMove.To);
         }
 
@@ -759,11 +762,11 @@ internal class MoveExecutor
     private static void UndoEnPassant(Position position, Move previousMove)
     {
         // Move piece back
-        ref var pieceBitboard = ref position.GetPieceBitboard(previousMove.PieceType);
+        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
         pieceBitboard = pieceBitboard.MoveSquare(previousMove.To, previousMove.From);
 
         // Restore captured piece
-        ref var capturedPieceType = ref position.GetPieceBitboard(previousMove.CapturedPieceType);
+        ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
         var offset = previousMove.PieceType == PieceType.WhitePawn ? -8 : 8;
         var capturedPieceSquare = previousMove.To + offset;
         capturedPieceType = capturedPieceType.SetSquare(capturedPieceSquare);
@@ -779,12 +782,12 @@ internal class MoveExecutor
         if (previousMove.PieceType == PieceType.WhiteKing)
         {
             // Move white king back
-            ref var whiteKingBitboard = ref position.WhiteKing;
+            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
             whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.G1Mask);
             whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.E1Mask);
 
             // Move white rook back
-            ref var whiteRookBitboard = ref position.WhiteRooks;
+            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
             whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.F1Mask);
             whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.H1Mask);
 
@@ -797,12 +800,12 @@ internal class MoveExecutor
         else
         {
             // Move black king back
-            ref var blackKingBitboard = ref position.BlackKing;
+            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
             blackKingBitboard = blackKingBitboard.ClearSquares(Constants.G8Mask);
             blackKingBitboard = blackKingBitboard.SetSquares(Constants.E8Mask);
 
             // Move black rook back
-            ref var blackRookBitboard = ref position.BlackRooks;
+            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
             blackRookBitboard = blackRookBitboard.ClearSquares(Constants.F8Mask);
             blackRookBitboard = blackRookBitboard.SetSquares(Constants.H8Mask);
 
@@ -819,12 +822,12 @@ internal class MoveExecutor
         if (previousMove.PieceType == PieceType.WhiteKing)
         {
             // Move white king back
-            ref var whiteKingBitboard = ref position.WhiteKing;
+            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
             whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.C1Mask);
             whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.E1Mask);
 
             // Move white rook back
-            ref var whiteRookBitboard = ref position.WhiteRooks;
+            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
             whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.D1Mask);
             whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.A1Mask);
 
@@ -837,12 +840,12 @@ internal class MoveExecutor
         else
         {
             // Move black king back
-            ref var blackKingBitboard = ref position.BlackKing;
+            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
             blackKingBitboard = blackKingBitboard.ClearSquares(Constants.C8Mask);
             blackKingBitboard = blackKingBitboard.SetSquares(Constants.E8Mask);
 
             // Move black rook back
-            ref var blackRookBitboard = ref position.BlackRooks;
+            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
             blackRookBitboard = blackRookBitboard.ClearSquares(Constants.D8Mask);
             blackRookBitboard = blackRookBitboard.SetSquares(Constants.A8Mask);
 

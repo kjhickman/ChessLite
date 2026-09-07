@@ -230,7 +230,7 @@ public class GameStatusTests
         MakeCycles(game, cycleCount: 1);
         for (var i = 0; i < 3; i++)
         {
-            game.MakeMove(RepetitionCycle[i]);
+            game.MakeMoveUnchecked(RepetitionCycle[i]);
         }
         var fenBefore = Fen.Format(game);
         var hashBefore = game.Position.ZobristHash;
@@ -299,7 +299,7 @@ public class GameStatusTests
         MakeCycles(game, cycleCount: 1);
         for (var i = 0; i < 3; i++)
         {
-            game.MakeMove(RepetitionCycle[i]);
+            game.MakeMoveUnchecked(RepetitionCycle[i]);
         }
 
         _ = game.GetPositionStatus();
@@ -328,7 +328,7 @@ public class GameStatusTests
         {
             foreach (var move in RepetitionCycle)
             {
-                game.MakeMove(move);
+                game.MakeMoveUnchecked(move);
             }
         }
     }

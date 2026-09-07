@@ -47,7 +47,7 @@ public class EnPassantIdentityBenchmarks
     [Benchmark]
     public ulong MakeDoublePawnPushAndUndo()
     {
-        _game.MakeMove(_move);
+        _game.MakeMoveUnchecked(_move);
         var hash = _game.Position.ZobristHash;
         _game.UndoMove();
         return hash;

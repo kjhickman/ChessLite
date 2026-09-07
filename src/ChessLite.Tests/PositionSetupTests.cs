@@ -1,0 +1,259 @@
+using System.Reflection;
+using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
+
+namespace ChessLite.Tests;
+
+public class PositionSetupTests
+{
+    [Test]
+    public async Task CreateInitial_WhenBuilt_MatchesStartingPosition()
+    {
+        var position = PositionSetup.CreateInitial().Build();
+
+        await Assert.That(Fen.Format(position)).IsEqualTo(Constants.StartingPosition);
+    }
+
+    [Test]
+    public async Task ToSetup_WhenEdited_DoesNotMutateSourcePosition()
+    {
+        var position = new Position();
+        var setup = position.ToSetup();
+
+        setup.SetPiece(Square.e2, PieceType.None);
+        setup.SetPiece(Square.e4, PieceType.WhitePawn);
+
+        await Assert.That(position.PieceAt(Square.e2)).IsEqualTo(PieceType.WhitePawn);
+        await Assert.That(position.PieceAt(Square.e4)).IsEqualTo(PieceType.None);
+    }
+
+    [Test]
+    public async Task SetPiece_WhenSquareIsOccupied_ReplacesExistingPiece()
+    {
+        var setup = PositionSetup.CreateInitial();
+
+        setup.SetPiece(Square.e2, PieceType.BlackQueen);
+
+        await Assert.That(setup.PieceAt(Square.e2)).IsEqualTo(PieceType.BlackQueen);
+        await Assert.That(setup.WhitePawns.Intersects(Square.e2)).IsFalse();
+        await Assert.That(setup.BlackQueens.Intersects(Square.e2)).IsTrue();
+    }
+
+    [Test]
+    public async Task Validate_WhenKingsAreMissing_ReturnsBothErrors()
+    {
+        var setup = PositionSetup.CreateEmpty();
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(
+            PositionValidationError.MissingWhiteKing | PositionValidationError.MissingBlackKing);
+    }
+
+    [Test]
+    public async Task Validate_WhenThereAreMultipleKings_ReturnsBothErrors()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.WhiteKing |= Bitboard.Mask(Square.d1);
+        setup.BlackKing |= Bitboard.Mask(Square.d8);
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(
+            PositionValidationError.MultipleWhiteKings | PositionValidationError.MultipleBlackKings);
+    }
+
+    [Test]
+    public async Task Validate_WhenPiecesOverlap_ReturnsOverlappingPieces()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.WhiteQueens = Bitboard.Mask(Square.a1);
+        setup.BlackQueens = Bitboard.Mask(Square.a1);
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.OverlappingPieces);
+    }
+
+    [Test]
+    public async Task Validate_WhenPawnIsOnBackRank_ReturnsPawnsOnBackRank()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.WhitePawns = Bitboard.Mask(Square.a8);
+        setup.BlackPawns = Bitboard.Mask(Square.h1);
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.PawnsOnBackRank);
+    }
+
+    [Test]
+    public async Task Validate_WhenMaterialNeedsTooManyPromotions_ReturnsInvalidPieceCounts()
+    {
+        var setup = Fen.ParseSetup("3k4/1Q4QQ/4Q3/2Q4Q/Q4Q2/2Q4Q/4Q3/KQ4QQ w - - 0 1");
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidPieceCounts);
+    }
+
+    [Test]
+    public async Task TryBuild_WhenPositionHasTooManyLegalMoves_ReturnsCapacityError()
+    {
+        var setup = Fen.ParseSetup("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1");
+
+        var built = setup.TryBuild(out var position, out var errors);
+
+        await Assert.That(built).IsFalse();
+        await Assert.That(position).IsNull();
+        await Assert.That(errors).IsEqualTo(PositionValidationError.TooManyLegalMoves);
+    }
+
+    [Test]
+    public async Task Validate_WhenCastlingFlagIsUnknown_ReturnsInvalidCastlingRights()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.CastlingRights = (CastlingRights)16;
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+    }
+
+    [Test]
+    public async Task Validate_WhenCastlingRookIsMissing_ReturnsInvalidCastlingRights()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.CastlingRights = CastlingRights.WhiteKingside;
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+    }
+
+    [Test]
+    [Arguments("4k3/8/8/8/3p4/8/8/4K3 w - d3 0 1")]
+    [Arguments("4k3/8/3N4/3p4/8/8/8/4K3 w - d6 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w - d6 0 1")]
+    [Arguments("4k3/3N4/8/3p4/8/8/8/4K3 w - d6 0 1")]
+    [Arguments("4k3/8/8/3p4/8/8/8/4K3 w - d6 1 1")]
+    public async Task Validate_WhenEnPassantStateIsInvalid_ReturnsInvalidEnPassantTarget(string fen)
+    {
+        var setup = Fen.ParseSetup(fen);
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidEnPassantTarget);
+    }
+
+    [Test]
+    public async Task Build_WhenRawEnPassantHasNoCandidate_PreservesRawTarget()
+    {
+        var setup = Fen.ParseSetup("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1");
+
+        var position = setup.Build();
+
+        await Assert.That(position.EnPassantTarget).IsEqualTo(Square.e3);
+        await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.None);
+    }
+
+    [Test]
+    public async Task Build_WhenKingsAreAdjacent_DoesNotRequireLegalHistory()
+    {
+        var setup = Fen.ParseSetup("8/8/8/8/8/8/4k3/4K3 w - - 0 1");
+
+        var position = setup.Build();
+
+        await Assert.That(position.WhiteKing.Intersects(Square.e1)).IsTrue();
+        await Assert.That(position.BlackKing.Intersects(Square.e2)).IsTrue();
+    }
+
+    [Test]
+    public async Task Build_WhenNonMovingSideIsInCheck_DoesNotRequireLegalHistory()
+    {
+        var setup = Fen.ParseSetup("4k3/4R3/8/8/8/8/8/4K3 w - - 0 1");
+
+        var position = setup.Build();
+
+        await Assert.That(position.BlackKing.Intersects(Square.e8)).IsTrue();
+    }
+
+    [Test]
+    public async Task Validate_WhenCountersAreInvalid_ReturnsBothErrors()
+    {
+        var setup = CreateMinimalValidSetup();
+        setup.HalfmoveClock = -1;
+        setup.FullmoveNumber = 0;
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(
+            PositionValidationError.InvalidHalfmoveClock | PositionValidationError.InvalidFullmoveNumber);
+    }
+
+    [Test]
+    public async Task TryBuild_WhenSetupIsInvalid_ReturnsErrorsWithoutPosition()
+    {
+        var setup = PositionSetup.CreateEmpty();
+
+        var built = setup.TryBuild(out var position, out var errors);
+
+        await Assert.That(built).IsFalse();
+        await Assert.That(position).IsNull();
+        await Assert.That(errors).IsEqualTo(
+            PositionValidationError.MissingWhiteKing | PositionValidationError.MissingBlackKing);
+    }
+
+    [Test]
+    public async Task Build_WhenSetupIsInvalid_ThrowsWithAllErrors()
+    {
+        var setup = PositionSetup.CreateEmpty();
+
+        var exception = Assert.Throws<PositionValidationException>(() => setup.Build());
+
+        await Assert.That(exception).IsNotNull();
+        await Assert.That(exception!.Errors).IsEqualTo(
+            PositionValidationError.MissingWhiteKing | PositionValidationError.MissingBlackKing);
+    }
+
+    [Test]
+    public async Task Validate_WhenWarmed_DoesNotAllocate()
+    {
+        var setup = PositionSetup.CreateInitial();
+        _ = setup.Validate();
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1_000; i++)
+        {
+            _ = setup.Validate();
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Position_PublicStateCannotBeMutatedDirectly()
+    {
+        var publicFields = typeof(Position).GetFields(BindingFlags.Public | BindingFlags.Instance);
+        var publicSetters = typeof(Position)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.SetMethod?.IsPublic == true)
+            .ToArray();
+        var getPieceBitboard = typeof(Position).GetMethod(nameof(Position.GetPieceBitboard));
+
+        await Assert.That(publicFields).IsEmpty();
+        await Assert.That(publicSetters).IsEmpty();
+        await Assert.That(getPieceBitboard).IsNotNull();
+        await Assert.That(getPieceBitboard!.ReturnType.IsByRef).IsFalse();
+    }
+
+    private static PositionSetup CreateMinimalValidSetup()
+    {
+        var setup = PositionSetup.CreateEmpty();
+        setup.SetPiece(Square.e1, PieceType.WhiteKing);
+        setup.SetPiece(Square.e8, PieceType.BlackKing);
+        return setup;
+    }
+}

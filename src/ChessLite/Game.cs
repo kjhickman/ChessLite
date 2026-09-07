@@ -17,13 +17,14 @@ public class Game
     private const int SeventyFiveMoveRuleHalfmoves = 150;
     private const ulong DarkSquares = 0xAA55AA55AA55AA55UL;
 
-    private readonly MoveExecutor _moveExecutor;
+    private MoveExecutor _moveExecutor;
     private ulong[] _repetitionTable;
     private int _currentPly;
 
     /// <summary>
-    /// Gets the current position of the chess game.
+    /// Gets the live, externally read-only position of the chess game.
     /// </summary>
+    /// <remarks>Call <see cref="Position.Clone"/> to retain a snapshot that will not change with the game.</remarks>
     public Position Position { get; private set; }
 
     /// <summary>
@@ -43,36 +44,48 @@ public class Game
     /// <param name="historyCapacity">The number of plies to reserve in move and repetition history.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="historyCapacity"/> is negative or too large.</exception>
     public Game(int historyCapacity)
-        : this(new Position(), historyCapacity)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Game"/> class with the specified position.
-    /// </summary>
-    /// <param name="position">The initial position.</param>
-    public Game(Position position)
-    {
-        Position = position;
-        _moveExecutor = new MoveExecutor();
-        _repetitionTable = new ulong[512];
-        ResetRepetitionTable();
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Game"/> class with the specified position and history capacity.
-    /// </summary>
-    /// <param name="position">The initial position.</param>
-    /// <param name="historyCapacity">The number of plies to reserve in move and repetition history.</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="historyCapacity"/> is negative or too large.</exception>
-    public Game(Position position, int historyCapacity)
     {
         if (historyCapacity < 0 || historyCapacity >= Array.MaxLength)
         {
             throw new ArgumentOutOfRangeException(nameof(historyCapacity));
         }
 
-        Position = position;
+        Position = new Position();
+        _moveExecutor = new MoveExecutor(historyCapacity);
+        _repetitionTable = new ulong[historyCapacity + 1];
+        ResetRepetitionTable();
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Game"/> class with a copy of the specified position.
+    /// </summary>
+    /// <param name="position">The initial position.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="position"/> is <see langword="null"/>.</exception>
+    public Game(Position position)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        Position = position.Clone();
+        _moveExecutor = new MoveExecutor();
+        _repetitionTable = new ulong[512];
+        ResetRepetitionTable();
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Game"/> class with a copy of the specified position and history capacity.
+    /// </summary>
+    /// <param name="position">The initial position.</param>
+    /// <param name="historyCapacity">The number of plies to reserve in move and repetition history.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="position"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="historyCapacity"/> is negative or too large.</exception>
+    public Game(Position position, int historyCapacity)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        if (historyCapacity < 0 || historyCapacity >= Array.MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(historyCapacity));
+        }
+
+        Position = position.Clone();
         _moveExecutor = new MoveExecutor(historyCapacity);
         _repetitionTable = new ulong[historyCapacity + 1];
         ResetRepetitionTable();
@@ -182,21 +195,70 @@ public class Game
     }
 
     /// <summary>
-    /// Makes a move on the board and updates the position.
+    /// Validates and makes a move on the board.
     /// </summary>
     /// <param name="move">The move to make.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="move"/> is not legal in the current position.</exception>
     public void MakeMove(Move move)
     {
+        if (!TryMakeMove(move))
+        {
+            throw new ArgumentException("Move is not legal in the current position.", nameof(move));
+        }
+    }
+
+    /// <summary>
+    /// Attempts to validate and make a move on the board.
+    /// </summary>
+    /// <param name="move">The move to make.</param>
+    /// <returns><see langword="true"/> when the move was legal and made; otherwise, <see langword="false"/>.</returns>
+    public bool TryMakeMove(Move move)
+    {
+        if (move == Move.NullMove
+            || !TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out var legalMove))
+        {
+            return false;
+        }
+
+        MakeMoveUnchecked(legalMove);
+        return true;
+    }
+
+    /// <summary>
+    /// Makes a trusted legal move without validating it again.
+    /// </summary>
+    /// <param name="legalMove">A legal move generated for the current position.</param>
+    /// <remarks>
+    /// This method is intended for search code. Passing an illegal, stale, or malformed move can corrupt game state.
+    /// </remarks>
+    public void MakeMoveUnchecked(Move legalMove)
+    {
         EnsureRepetitionTableCapacity();
-        _moveExecutor.MakeMove(Position, move);
+        _moveExecutor.MakeMove(Position, legalMove);
         _repetitionTable[_currentPly++] = Position.ZobristHash;
     }
 
     /// <summary>
-    /// Makes a null move, passing the turn without moving a piece.
-    /// Intended for search algorithms and not for legal game play.
+    /// Makes a null move, passing the turn without moving a piece, when the current side is not in check.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when the current side is in check.</exception>
     public void MakeNullMove()
+    {
+        if (IsInCheck())
+        {
+            throw new InvalidOperationException("A null move cannot be made while the current side is in check.");
+        }
+
+        MakeNullMoveUnchecked();
+    }
+
+    /// <summary>
+    /// Makes a trusted null move without checking whether the current side is in check.
+    /// </summary>
+    /// <remarks>
+    /// This method is intended for search code that has already established that the current side is not in check.
+    /// </remarks>
+    public void MakeNullMoveUnchecked()
     {
         EnsureRepetitionTableCapacity();
         _moveExecutor.MakeNullMove(Position);
@@ -231,20 +293,7 @@ public class Game
     public void MakeUciMove(ReadOnlySpan<char> uciMove)
     {
         var parsedMove = UciParser.MoveFromUci(Position, uciMove);
-
-        Span<Move> legalMoves = stackalloc Move[218];
-        var count = MoveGeneration.GenerateLegalMoves(Position, legalMoves);
-
-        for (var i = 0; i < count; i++)
-        {
-            if (legalMoves[i] == parsedMove)
-            {
-                MakeMove(legalMoves[i]);
-                return;
-            }
-        }
-
-        throw new ArgumentException("Move is not legal in the current position.", nameof(uciMove));
+        MakeMove(parsedMove);
     }
 
     /// <summary>
@@ -255,7 +304,7 @@ public class Game
     public void MakeSanMove(ReadOnlySpan<char> sanMove)
     {
         var move = PgnParser.MatchSanMove(Position, sanMove);
-        MakeMove(move);
+        MakeMoveUnchecked(move);
     }
 
     /// <summary>
@@ -268,20 +317,29 @@ public class Game
     }
 
     /// <summary>
-    /// Resets the game to a new position, clearing the move history and repetition table.
+    /// Resets the game to a copy of a new position, clearing the move history and repetition table.
     /// </summary>
     /// <param name="position">The new position to set.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="position"/> is <see langword="null"/>.</exception>
     public void ResetPosition(Position position)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        ResetPositionOwned(position.Clone());
+    }
+
+    internal void ResetPositionOwned(Position position)
     {
         Position = position;
         _moveExecutor.ClearMoveHistory();
         ResetRepetitionTable();
     }
 
-    internal void ResetForParsing()
+    internal void Adopt(Game source)
     {
-        _moveExecutor.ClearMoveHistory();
-        ResetRepetitionTable();
+        Position = source.Position;
+        _moveExecutor = source._moveExecutor;
+        _repetitionTable = source._repetitionTable;
+        _currentPly = source._currentPly;
     }
 
     internal void ResetRepetitionTable()
@@ -394,7 +452,7 @@ public class Game
             return DrawClaim.None;
         }
 
-        MakeMove(legalMove);
+        MakeMoveUnchecked(legalMove);
         try
         {
             var claims = DrawClaim.None;
