@@ -334,14 +334,6 @@ public class Game
         ResetRepetitionTable();
     }
 
-    internal void Adopt(Game source)
-    {
-        Position = source.Position;
-        _moveExecutor = source._moveExecutor;
-        _repetitionTable = source._repetitionTable;
-        _currentPly = source._currentPly;
-    }
-
     internal void ResetRepetitionTable()
     {
         _currentPly = 1;

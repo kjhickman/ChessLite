@@ -7,17 +7,98 @@ namespace ChessLite.Parsing;
 
 internal static class PgnWriter
 {
-    internal static string Format(Game game)
+    private static readonly string[] SevenTagRoster =
+    [
+        "Event",
+        "Site",
+        "Date",
+        "Round",
+        "White",
+        "Black",
+    ];
+
+    internal static string Format(PgnRecord record)
     {
-        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(record);
 
         var builder = new StringBuilder();
-        var position = new Position();
+        AppendHeaders(builder, record);
+        AppendMovetext(
+            builder,
+            record.InitialPosition.Clone(),
+            record.Mainline,
+            PgnResultCodec.Format(record.Result));
+        return builder.ToString();
+    }
+
+    private static void AppendHeaders(StringBuilder builder, PgnRecord record)
+    {
+        foreach (var name in SevenTagRoster)
+        {
+            if (record.Headers.TryGetValue(name, out var value))
+            {
+                AppendHeader(builder, name, value);
+            }
+        }
+
+        AppendHeader(builder, "Result", record.Headers["Result"]);
+
+        foreach (var header in record.Headers)
+        {
+            if (IsCanonicalHeader(header.Key))
+            {
+                continue;
+            }
+
+            AppendHeader(builder, header.Key, header.Value);
+        }
+
+        if (record.Headers.TryGetValue("SetUp", out var setUp))
+        {
+            AppendHeader(builder, "SetUp", setUp);
+        }
+        if (record.Headers.TryGetValue("FEN", out var fen))
+        {
+            AppendHeader(builder, "FEN", fen);
+        }
+
+        builder.Append('\n');
+    }
+
+    private static void AppendHeader(StringBuilder builder, string name, string value)
+    {
+        builder.Append('[');
+        builder.Append(name);
+        builder.Append(" \"");
+        foreach (var character in value)
+        {
+            if (character is '\\' or '"')
+            {
+                builder.Append('\\');
+            }
+
+            builder.Append(character);
+        }
+        builder.Append("\"]\n");
+    }
+
+    private static bool IsCanonicalHeader(string name)
+    {
+        return name is "Event" or "Site" or "Date" or "Round" or "White" or "Black"
+            or "Result" or "SetUp" or "FEN";
+    }
+
+    private static void AppendMovetext(
+        StringBuilder builder,
+        Position position,
+        IReadOnlyList<Move> moves,
+        string result)
+    {
         var executor = new MoveExecutor();
 
-        var moveIndex = 0;
-        foreach (var move in game.GetMoveHistory())
+        for (var moveIndex = 0; moveIndex < moves.Count; moveIndex++)
         {
+            var move = moves[moveIndex];
             if (moveIndex > 0)
             {
                 builder.Append(' ');
@@ -28,35 +109,22 @@ internal static class PgnWriter
                 builder.Append(position.FullmoveNumber);
                 builder.Append(". ");
             }
+            else if (moveIndex == 0)
+            {
+                builder.Append(position.FullmoveNumber);
+                builder.Append("... ");
+            }
 
             builder.Append(FormatSan(position, move, executor));
             executor.MakeMove(position, move);
-            moveIndex++;
         }
 
-        if (moveIndex > 0)
+        if (moves.Count > 0)
         {
             builder.Append(' ');
         }
 
-        builder.Append(WriteResult(game));
-        return builder.ToString();
-    }
-
-    private static string WriteResult(Game game)
-    {
-        var outcome = game.GetOutcome();
-        if (outcome is null)
-        {
-            return "*";
-        }
-
-        if (outcome.Value.IsDraw)
-        {
-            return "1/2-1/2";
-        }
-
-        return outcome.Value.Winner == PlayerColor.White ? "1-0" : "0-1";
+        builder.Append(result);
     }
 
     internal static string FormatSan(Position position, Move move)

@@ -1,3 +1,5 @@
+using ChessLite.Movement;
+
 namespace ChessLite.Parsing;
 
 /// <summary>
@@ -6,42 +8,167 @@ namespace ChessLite.Parsing;
 public static class Pgn
 {
     /// <summary>
-    /// Creates a <see cref="Game"/> from a PGN (Portable Game Notation) string.
+    /// Creates a <see cref="PgnRecord"/> from a PGN (Portable Game Notation) string.
     /// </summary>
     /// <param name="pgn">The PGN string representing the game.</param>
-    /// <returns>A new <see cref="Game"/> instance with the specified move history.</returns>
-    public static Game Parse(ReadOnlySpan<char> pgn)
+    /// <returns>A new <see cref="PgnRecord"/> containing the parsed mainline.</returns>
+    public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
         return PgnParser.Parse(pgn);
     }
 
     /// <summary>
-    /// Attempts to parse a PGN (Portable Game Notation) string into a <see cref="Game"/>.
+    /// Attempts to parse a PGN (Portable Game Notation) string into a <see cref="PgnRecord"/>.
     /// </summary>
     /// <param name="pgn">The PGN string representing the game.</param>
-    /// <param name="game">The parsed game if successful, otherwise <c>null</c>.</param>
+    /// <param name="record">The parsed record if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
-    public static bool TryParse(ReadOnlySpan<char> pgn, out Game? game)
+    public static bool TryParse(ReadOnlySpan<char> pgn, out PgnRecord? record)
     {
         try
         {
-            game = PgnParser.Parse(pgn);
+            record = PgnParser.Parse(pgn);
             return true;
         }
         catch
         {
-            game = null;
+            record = null;
             return false;
         }
     }
 
     /// <summary>
-    /// Formats the game movetext in PGN format, including the final result token.
+    /// Creates an immutable PGN record from a mutable game.
     /// </summary>
-    /// <param name="game">The game to serialize.</param>
-    /// <returns>The PGN movetext describing the game.</returns>
-    public static string Format(Game game)
+    /// <param name="game">The game to snapshot.</param>
+    /// <param name="result">
+    /// The recorded result, or <see langword="null"/> to infer an automatic result from the game state.
+    /// </param>
+    /// <param name="headers">Optional PGN headers. Structural headers are normalized from the game and result.</param>
+    /// <returns>An immutable snapshot of the game record.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when the game contains a null move or duplicate header.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="result"/> is undefined.</exception>
+    /// <exception cref="NotSupportedException">Thrown when the headers specify an unsupported chess variant.</exception>
+    public static PgnRecord FromGame(
+        Game game,
+        PgnResult? result = null,
+        IEnumerable<KeyValuePair<string, string>>? headers = null)
     {
-        return PgnWriter.Format(game);
+        ArgumentNullException.ThrowIfNull(game);
+
+        var mainline = game.GetMoveHistory().ToArray();
+        if (Array.IndexOf(mainline, Move.NullMove) >= 0)
+        {
+            throw new ArgumentException("PGN records cannot contain null moves.", nameof(game));
+        }
+
+        var initialGame = game.Clone();
+        for (var i = 0; i < mainline.Length; i++)
+        {
+            initialGame.UndoMove();
+        }
+
+        var normalizedHeaders = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (headers is not null)
+        {
+            foreach (var header in headers)
+            {
+                PgnHeader.Validate(header.Key, header.Value);
+                if (!normalizedHeaders.TryAdd(header.Key, header.Value))
+                {
+                    throw new ArgumentException($"Duplicate PGN header '{header.Key}'.", nameof(headers));
+                }
+            }
+        }
+
+        var recordedResult = result ?? InferResult(game);
+        normalizedHeaders["Result"] = PgnResultCodec.Format(recordedResult);
+
+        var initialPosition = initialGame.Position;
+        var initialFen = Fen.Format(initialPosition);
+        if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
+        {
+            normalizedHeaders.Remove("SetUp");
+            normalizedHeaders.Remove("FEN");
+        }
+        else
+        {
+            normalizedHeaders["SetUp"] = "1";
+            normalizedHeaders["FEN"] = initialFen;
+        }
+
+        return new PgnRecord(
+            initialPosition,
+            game.Position.Clone(),
+            mainline,
+            normalizedHeaders,
+            recordedResult);
+    }
+
+    /// <summary>
+    /// Formats a complete PGN game record, including headers and the final result token.
+    /// </summary>
+    /// <param name="record">The record to serialize.</param>
+    /// <returns>The complete PGN representation of the record.</returns>
+    public static string Format(PgnRecord record)
+    {
+        return PgnWriter.Format(record);
+    }
+
+    private static PgnResult InferResult(Game game)
+    {
+        var outcome = game.GetOutcome();
+        if (outcome is null)
+        {
+            return PgnResult.Unknown;
+        }
+
+        if (outcome.Value.IsDraw)
+        {
+            return PgnResult.Draw;
+        }
+
+        return outcome.Value.Winner == PlayerColor.White
+            ? PgnResult.WhiteWins
+            : PgnResult.BlackWins;
+    }
+}
+
+internal static class PgnHeader
+{
+    internal static void Validate(string? name, string? value)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            throw new ArgumentException("PGN header names cannot be empty.");
+        }
+
+        foreach (var character in name)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character != '_')
+            {
+                throw new ArgumentException($"Invalid PGN header name '{name}'.");
+            }
+        }
+
+        if (value is null)
+        {
+            throw new ArgumentException($"PGN header '{name}' cannot have a null value.");
+        }
+
+        foreach (var character in value)
+        {
+            if (char.IsControl(character))
+            {
+                throw new ArgumentException($"PGN header '{name}' contains a control character.");
+            }
+        }
+
+        if (name.Equals("Variant", StringComparison.Ordinal)
+            && !value.Equals("Standard", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotSupportedException($"PGN variant '{value}' is not supported.");
+        }
     }
 }

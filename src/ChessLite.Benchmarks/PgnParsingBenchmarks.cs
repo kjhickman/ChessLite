@@ -25,18 +25,10 @@ public class PgnParsingBenchmarks
     [ParamsSource(nameof(PgnScenarios))]
     public PgnScenario Scenario { get; set; } = null!;
 
-    public Game Game { get; set; } = null!;
-
-    [GlobalSetup]
-    public void Setup()
-    {
-        Game = new Game();
-    }
-
     [Benchmark]
-    public Game ParsePgn()
+    public PgnRecord ParsePgn()
     {
-        return PgnParser.Parse(Scenario.Pgn, Game);
+        return Pgn.Parse(Scenario.Pgn);
     }
 
     public class PgnScenario(string label, string pgn)

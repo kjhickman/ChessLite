@@ -1,3 +1,4 @@
+using System.Text;
 using ChessLite.Movement;
 using ChessLite.State;
 
@@ -5,18 +6,10 @@ namespace ChessLite.Parsing;
 
 internal static class PgnParser
 {
-    internal static Game Parse(ReadOnlySpan<char> pgn)
+    internal static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
-        var game = new Game();
-        var parser = new Parser(pgn, game);
+        var parser = new Parser(pgn);
         return parser.Parse();
-    }
-
-    internal static Game Parse(ReadOnlySpan<char> pgn, Game game)
-    {
-        var parsed = Parse(pgn);
-        game.Adopt(parsed);
-        return game;
     }
 
     internal static Move MatchSanMove(Position position, ReadOnlySpan<char> san)
@@ -27,21 +20,31 @@ internal static class PgnParser
     private ref struct Parser
     {
         private readonly ReadOnlySpan<char> _pgn;
+        private readonly Dictionary<string, string> _headers;
+        private readonly Game _game;
         private int _index;
-        private Game _game;
 
-        internal Parser(ReadOnlySpan<char> pgn, Game game)
+        internal Parser(ReadOnlySpan<char> pgn)
         {
             _pgn = pgn;
+            _headers = new Dictionary<string, string>(StringComparer.Ordinal);
+            _game = new Game();
             _index = 0;
-            _game = game;
         }
 
-        internal Game Parse()
+        internal PgnRecord Parse()
         {
             ParseTags();
-            ParseMoveText();
-            return _game;
+            var initialPosition = _game.Position.Clone();
+            NormalizeSetup(initialPosition);
+            var movetextResult = ParseMoveText();
+            var result = NormalizeResult(movetextResult);
+            return new PgnRecord(
+                initialPosition,
+                _game.Position.Clone(),
+                _game.GetMoveHistory().ToArray(),
+                _headers,
+                result);
         }
 
         private void ParseTags()
@@ -57,49 +60,68 @@ internal static class PgnParser
         private void ParseTag()
         {
             _index++;
-            var closeIndex = _pgn[_index..].IndexOf(']');
-            if (closeIndex < 0)
+            var nameStart = _index;
+            while (_index < _pgn.Length && !char.IsWhiteSpace(_pgn[_index]) && _pgn[_index] != ']')
+            {
+                _index++;
+            }
+
+            if (_index == nameStart)
+            {
+                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
+            }
+
+            var tagName = _pgn[nameStart.._index].ToString();
+            SkipWhitespace();
+            if (_index >= _pgn.Length || _pgn[_index] != '"')
+            {
+                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
+            }
+
+            _index++;
+            var valueBuilder = new StringBuilder();
+            var terminated = false;
+            while (_index < _pgn.Length)
+            {
+                var current = _pgn[_index++];
+                if (current == '"')
+                {
+                    terminated = true;
+                    break;
+                }
+
+                if (current != '\\')
+                {
+                    valueBuilder.Append(current);
+                    continue;
+                }
+
+                if (_index >= _pgn.Length || _pgn[_index] is not ('\\' or '"'))
+                {
+                    throw new ArgumentException("Invalid PGN tag escape.", nameof(_pgn));
+                }
+
+                valueBuilder.Append(_pgn[_index++]);
+            }
+
+            if (!terminated)
             {
                 throw new ArgumentException("Unterminated PGN tag.", nameof(_pgn));
             }
 
-            var content = _pgn.Slice(_index, closeIndex).Trim();
-            _index += closeIndex + 1;
-
-            if (content.IsEmpty)
+            SkipWhitespace();
+            if (_index >= _pgn.Length || _pgn[_index] != ']')
             {
                 throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
             }
+            _index++;
 
-            var spaceIndex = content.IndexOf(' ');
-            if (spaceIndex <= 0)
-            {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
+            var value = valueBuilder.ToString();
+            PgnHeader.Validate(tagName, value);
 
-            var tagName = content[..spaceIndex];
-            var valuePart = content[(spaceIndex + 1)..].Trim();
-            if (valuePart.IsEmpty || valuePart[0] != '"')
+            if (!_headers.TryAdd(tagName, value))
             {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
-
-            var lastQuoteIndex = valuePart.LastIndexOf('"');
-            if (lastQuoteIndex <= 0)
-            {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
-
-            var trailing = valuePart[(lastQuoteIndex + 1)..].Trim();
-            if (!trailing.IsEmpty)
-            {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
-
-            var value = valuePart.Slice(1, lastQuoteIndex - 1);
-            if (tagName.Equals("Variant", StringComparison.Ordinal) || tagName.Equals("ECO", StringComparison.Ordinal))
-            {
-                throw new NotSupportedException($"PGN tag '{tagName.ToString()}' is not supported.");
+                throw new ArgumentException($"Duplicate PGN tag '{tagName}'.", nameof(_pgn));
             }
 
             if (tagName.Equals("FEN", StringComparison.Ordinal))
@@ -108,14 +130,14 @@ internal static class PgnParser
             }
         }
 
-        private void ParseMoveText()
+        private PgnResult? ParseMoveText()
         {
             while (_index < _pgn.Length)
             {
                 SkipWhitespace();
                 if (_index >= _pgn.Length)
                 {
-                    return;
+                    return null;
                 }
 
                 var current = _pgn[_index];
@@ -154,9 +176,10 @@ internal static class PgnParser
                     continue;
                 }
 
-                if (IsResultToken(token))
+                if (PgnResultCodec.TryParse(token, out var result))
                 {
-                    return;
+                    ValidateEndOfRecord();
+                    return result;
                 }
 
                 token = StripMoveNumber(token);
@@ -174,6 +197,34 @@ internal static class PgnParser
                 var move = PgnParser.MatchSanMove(_game.Position, token);
                 _game.MakeMoveUnchecked(move);
             }
+
+            return null;
+        }
+
+        private void ValidateEndOfRecord()
+        {
+            while (_index < _pgn.Length)
+            {
+                SkipWhitespace();
+                if (_index >= _pgn.Length)
+                {
+                    return;
+                }
+
+                if (_pgn[_index] == '{')
+                {
+                    SkipBraceComment();
+                    continue;
+                }
+
+                if (_pgn[_index] == ';')
+                {
+                    SkipLineComment();
+                    continue;
+                }
+
+                throw new ArgumentException("Unexpected content after PGN result.", nameof(_pgn));
+            }
         }
 
         private ReadOnlySpan<char> ReadToken()
@@ -182,7 +233,7 @@ internal static class PgnParser
             while (_index < _pgn.Length)
             {
                 var current = _pgn[_index];
-                if (char.IsWhiteSpace(current) || current == '{' || current == '(' || current == ';')
+                if (char.IsWhiteSpace(current) || current is '{' or '(' or ';' or '$')
                 {
                     break;
                 }
@@ -300,12 +351,40 @@ internal static class PgnParser
             }
         }
 
-        private static bool IsResultToken(ReadOnlySpan<char> token)
+        private PgnResult NormalizeResult(PgnResult? movetextResult)
         {
-            return token.Equals("1-0", StringComparison.Ordinal) ||
-                   token.Equals("0-1", StringComparison.Ordinal) ||
-                   token.Equals("1/2-1/2", StringComparison.Ordinal) ||
-                   token.Equals("*", StringComparison.Ordinal);
+            if (_headers.TryGetValue("Result", out var headerValue))
+            {
+                if (!PgnResultCodec.TryParse(headerValue, out var headerResult))
+                {
+                    throw new ArgumentException("Invalid PGN result.", nameof(_pgn));
+                }
+
+                if (movetextResult is not null && headerResult != movetextResult)
+                {
+                    throw new ArgumentException("PGN Result tag does not match the movetext result.", nameof(_pgn));
+                }
+
+                return headerResult;
+            }
+
+            var result = movetextResult ?? PgnResult.Unknown;
+            _headers.Add("Result", PgnResultCodec.Format(result));
+            return result;
+        }
+
+        private void NormalizeSetup(Position initialPosition)
+        {
+            var initialFen = Fen.Format(initialPosition);
+            if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
+            {
+                _headers.Remove("SetUp");
+                _headers.Remove("FEN");
+                return;
+            }
+
+            _headers["SetUp"] = "1";
+            _headers["FEN"] = initialFen;
         }
 
         private static ReadOnlySpan<char> StripMoveNumber(ReadOnlySpan<char> token)

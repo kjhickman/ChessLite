@@ -5,14 +5,16 @@ namespace ChessLite.Tests;
 public class PgnTests
 {
     [Test]
-    public async Task Parse_Mainline_ReturnsGameWithHistory()
+    public async Task Parse_Mainline_ReturnsRecordWithInitialAndFinalPositions()
     {
-        const string pgn = "1. e4 e5 2. Nf3 Nc6";
+        const string pgn = "1. e4 e5 2. Nf3 Nc6 *";
 
-        var game = Pgn.Parse(pgn);
+        var record = Pgn.Parse(pgn);
 
-        await Assert.That(Fen.Format(game)).IsEqualTo("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
-        await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(4);
+        await Assert.That(Fen.Format(record.InitialPosition)).IsEqualTo(Constants.StartingPosition);
+        await Assert.That(Fen.Format(record.FinalPosition)).IsEqualTo("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
+        await Assert.That(record.Mainline.Count).IsEqualTo(4);
+        await Assert.That(Fen.Format(record.CreateGame())).IsEqualTo(Fen.Format(record.FinalPosition));
     }
 
     [Test]
@@ -20,9 +22,17 @@ public class PgnTests
     {
         const string pgn = "1. e4! {comment} (1. d4 d5) e5 $1 2. Nf3?! Nc6 1/2-1/2";
 
-        var game = Pgn.Parse(pgn);
+        var record = Pgn.Parse(pgn);
 
-        await Assert.That(Fen.Format(game)).IsEqualTo("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
+        await Assert.That(Fen.Format(record.FinalPosition)).IsEqualTo("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
+    }
+
+    [Test]
+    public async Task Parse_WithAttachedNag_IgnoresNag()
+    {
+        var record = Pgn.Parse("1. e4$1 e5 *");
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(2);
     }
 
     [Test]
@@ -30,39 +40,21 @@ public class PgnTests
     {
         const string pgn = "[FEN \"8/8/8/8/8/8/4K3/7k w - - 0 1\"]\n\n1. Kf2 *";
 
-        var game = Pgn.Parse(pgn);
+        var record = Pgn.Parse(pgn);
 
-        await Assert.That(Fen.Format(game)).IsEqualTo("8/8/8/8/8/8/5K2/7k b - - 1 1");
-        await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(1);
+        await Assert.That(Fen.Format(record.FinalPosition)).IsEqualTo("8/8/8/8/8/8/5K2/7k b - - 1 1");
+        await Assert.That(record.Mainline.Count).IsEqualTo(1);
+        await Assert.That(record.Headers["SetUp"]).IsEqualTo("1");
+        await Assert.That(record.Headers["FEN"]).IsEqualTo("8/8/8/8/8/8/4K3/7k w - - 0 1");
     }
 
     [Test]
-    public async Task Parse_IntoExistingGame_ResetsHistoryAndPosition()
+    public async Task TryParse_WhenMovetextIsInvalid_ReturnsFalseAndNull()
     {
-        var game = new Game();
-        game.MakeUciMove("e2e4");
+        var success = Pgn.TryParse("1. d4 d5 2. Qz4", out var record);
 
-        const string pgn = "1. d4 d5";
-
-        var parsed = PgnParser.Parse(pgn, game);
-
-        await Assert.That(ReferenceEquals(game, parsed)).IsTrue();
-        await Assert.That(Fen.Format(game)).IsEqualTo("rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2");
-        await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(2);
-    }
-
-    [Test]
-    public async Task Parse_IntoExistingGame_WhenMovetextIsInvalid_LeavesGameUnchanged()
-    {
-        var game = new Game();
-        game.MakeUciMove("e2e4");
-        var fenBefore = Fen.Format(game);
-
-        var exception = Assert.Throws<ArgumentException>(() => PgnParser.Parse("1. d4 d5 2. Qz4", game));
-
-        await Assert.That(exception).IsNotNull();
-        await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
-        await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(1);
+        await Assert.That(success).IsFalse();
+        await Assert.That(record).IsNull();
     }
 
     [Test]
@@ -76,19 +68,107 @@ public class PgnTests
     }
 
     [Test]
-    public async Task Parse_WhenEcoTagProvided_Throws()
+    public async Task Parse_WithHeadersAndRecordedResult_PreservesMetadata()
     {
-        const string pgn = "[ECO \"C20\"]\n\n1. e4 e5";
+        const string pgn = """
+            [Event "Casual Game"]
+            [ECO "C20"]
+            [Result "1-0"]
 
-        var exception = Assert.Throws<NotSupportedException>(() => Pgn.Parse(pgn));
+            1. e4 e5 1-0
+            """;
 
-        await Assert.That(exception).IsNotNull();
+        var record = Pgn.Parse(pgn);
+
+        await Assert.That(record.Headers["Event"]).IsEqualTo("Casual Game");
+        await Assert.That(record.Headers["ECO"]).IsEqualTo("C20");
+        await Assert.That(record.Headers["Result"]).IsEqualTo("1-0");
+        await Assert.That(record.Result).IsEqualTo(PgnResult.WhiteWins);
+        await Assert.That(record.CreateGame().GetOutcome()).IsNull();
+    }
+
+    [Test]
+    public async Task Parse_HeaderWithEscapesAndBracket_RoundTripsValue()
+    {
+        const string pgn = """
+            [Event "A \\ path with \"quote\" and ] bracket"]
+
+            *
+            """;
+
+        var record = Pgn.Parse(pgn);
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(record.Headers["Event"]).IsEqualTo("A \\ path with \"quote\" and ] bracket");
+        await Assert.That(reparsed.Headers["Event"]).IsEqualTo(record.Headers["Event"]);
     }
 
     [Test]
     public async Task Parse_WhenMoveIsInvalid_Throws()
     {
         const string pgn = "1. Qz4";
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task Parse_WhenResultHeaderDoesNotMatchMovetext_Throws()
+    {
+        const string pgn = "[Result \"1-0\"]\n\n1. e4 e5 0-1";
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task Parse_WhenMovetextContinuesAfterResult_Throws()
+    {
+        const string pgn = "1. e4 1-0 1... e5";
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task Parse_WhenCommentAfterResultIsUnterminated_Throws()
+    {
+        const string pgn = "1. e4 * {unterminated";
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task Parse_WithCommentsAfterResult_AllowsTrailingComments()
+    {
+        const string pgn = "1. e4 * {source comment}\n; line comment";
+
+        var record = Pgn.Parse(pgn);
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(1);
+        await Assert.That(record.Result).IsEqualTo(PgnResult.Unknown);
+    }
+
+    [Test]
+    public async Task Parse_WithStandardVariant_PreservesHeader()
+    {
+        const string pgn = "[Variant \"Standard\"]\n\n*";
+
+        var record = Pgn.Parse(pgn);
+
+        await Assert.That(record.Headers["Variant"]).IsEqualTo("Standard");
+    }
+
+    [Test]
+    public async Task Parse_WhenHeaderNameContainsInvalidCharacter_Throws()
+    {
+        const string pgn = "[Bad-Name \"value\"]\n\n*";
 
         var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
 
@@ -104,9 +184,112 @@ public class PgnTests
         game.MakeUciMove("g1f3");
         game.MakeUciMove("b8c6");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. e4 e5 2. Nf3 Nc6 *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 *");
+    }
+
+    [Test]
+    public async Task Format_CustomFenWithBlackToMove_RoundTripsRecord()
+    {
+        const string input = """
+            [FEN "8/8/8/8/8/8/4K3/7k b - - 0 17"]
+            [Result "*"]
+
+            17... Kg1 *
+            """;
+        var record = Pgn.Parse(input);
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(formatted).IsEqualTo("""
+            [Result "*"]
+            [SetUp "1"]
+            [FEN "8/8/8/8/8/8/4K3/7k b - - 0 17"]
+
+            17... Kg1 *
+            """);
+        await Assert.That(Fen.Format(reparsed.InitialPosition)).IsEqualTo(Fen.Format(record.InitialPosition));
+        await Assert.That(Fen.Format(reparsed.FinalPosition)).IsEqualTo(Fen.Format(record.FinalPosition));
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline);
+    }
+
+    [Test]
+    public async Task FromGame_CustomStart_CreatesIndependentRecord()
+    {
+        const string initialFen = "8/8/8/8/8/8/4K3/7k b - - 0 17";
+        var game = new Game(Fen.Parse(initialFen));
+        game.MakeSanMove("Kg1");
+
+        var record = Pgn.FromGame(
+            game,
+            PgnResult.WhiteWins,
+            [new KeyValuePair<string, string>("Event", "Example")]);
+        game.UndoMove();
+
+        await Assert.That(Fen.Format(record.InitialPosition)).IsEqualTo(initialFen);
+        await Assert.That(Fen.Format(record.FinalPosition)).IsEqualTo("8/8/8/8/8/8/4K3/6k1 w - - 1 18");
+        await Assert.That(record.Mainline.Count).IsEqualTo(1);
+        await Assert.That(record.Headers["Event"]).IsEqualTo("Example");
+        await Assert.That(record.Headers["SetUp"]).IsEqualTo("1");
+        await Assert.That(record.Headers["FEN"]).IsEqualTo(initialFen);
+        await Assert.That(record.Headers["Result"]).IsEqualTo("1-0");
+        await Assert.That(record.Result).IsEqualTo(PgnResult.WhiteWins);
+    }
+
+    [Test]
+    public async Task FromGame_WhenHistoryContainsNullMove_Throws()
+    {
+        var game = new Game();
+        game.MakeNullMove();
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task FromGame_WhenUnsupportedVariantHeaderProvided_Throws()
+    {
+        var game = new Game();
+        var headers = new[] { new KeyValuePair<string, string>("Variant", "Chess960") };
+
+        var exception = Assert.Throws<NotSupportedException>(() => Pgn.FromGame(game, headers: headers));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task FromGame_WhenResultIsUndefined_Throws()
+    {
+        var game = new Game();
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => Pgn.FromGame(game, (PgnResult)99));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task FromGame_WhenHeaderNameContainsInvalidCharacter_Throws()
+    {
+        var game = new Game();
+        var headers = new[] { new KeyValuePair<string, string>("Bad Name", "value") };
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, headers: headers));
+
+        await Assert.That(exception).IsNotNull();
+    }
+
+    [Test]
+    public async Task FromGame_WhenHeaderValueContainsControlCharacter_Throws()
+    {
+        var game = new Game();
+        var headers = new[] { new KeyValuePair<string, string>("Event", "First line\nSecond line") };
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, headers: headers));
+
+        await Assert.That(exception).IsNotNull();
     }
 
     [Test]
@@ -118,9 +301,9 @@ public class PgnTests
         game.MakeUciMove("g2g4");
         game.MakeUciMove("d8h4");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. f3 e5 2. g4 Qh4# 0-1");
+        await Assert.That(pgn).IsEqualTo("[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1");
     }
 
     [Test]
@@ -128,9 +311,15 @@ public class PgnTests
     {
         var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 100 51"));
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("*");
+        await Assert.That(pgn).IsEqualTo("""
+            [Result "*"]
+            [SetUp "1"]
+            [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 100 51"]
+
+            *
+            """);
     }
 
     [Test]
@@ -138,9 +327,15 @@ public class PgnTests
     {
         var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"));
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1/2-1/2");
+        await Assert.That(pgn).IsEqualTo("""
+            [Result "1/2-1/2"]
+            [SetUp "1"]
+            [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"]
+
+            1/2-1/2
+            """);
     }
 
     [Test]
@@ -155,9 +350,9 @@ public class PgnTests
         game.MakeUciMove("f8g7");
         game.MakeUciMove("e1g1");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O *");
     }
 
     [Test]
@@ -170,9 +365,9 @@ public class PgnTests
         game.MakeUciMove("d7d5");
         game.MakeUciMove("e5d6");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. e4 a6 2. e5 d5 3. exd6 *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 a6 2. e5 d5 3. exd6 *");
     }
 
     [Test]
@@ -189,9 +384,9 @@ public class PgnTests
         game.MakeUciMove("h3g2");
         game.MakeUciMove("b7a8q");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q *");
     }
 
     [Test]
@@ -204,9 +399,9 @@ public class PgnTests
         game.MakeUciMove("b8c6");
         game.MakeUciMove("h5f7");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. e4 e5 2. Qh5 Nc6 3. Qxf7+ *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Qxf7+ *");
     }
 
     [Test]
@@ -231,9 +426,9 @@ public class PgnTests
         game.MakeUciMove("a4a3");
         game.MakeUciMove("a1e1");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *");
     }
 
     [Test]
@@ -248,8 +443,8 @@ public class PgnTests
         game.MakeUciMove("h7h6");
         game.MakeUciMove("b1c3");
 
-        var pgn = Pgn.Format(game);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo("1. Nf3 a6 2. Nd4 a5 3. Nb5 h6 4. N1c3 *");
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. Nf3 a6 2. Nd4 a5 3. Nb5 h6 4. N1c3 *");
     }
 }

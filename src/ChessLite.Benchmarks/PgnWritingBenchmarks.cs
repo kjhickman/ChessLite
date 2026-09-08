@@ -29,22 +29,24 @@ public class PgnWritingBenchmarks
     [ParamsSource(nameof(PgnWriteScenarios))]
     public PgnWriteScenario Scenario { get; set; } = null!;
 
-    public Game Game { get; set; } = null!;
+    public PgnRecord Record { get; set; } = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
-        Game = new Game();
+        var game = new Game();
         foreach (var move in Scenario.UciMoves)
         {
-            Game.MakeUciMove(move);
+            game.MakeUciMove(move);
         }
+
+        Record = Pgn.FromGame(game);
     }
 
     [Benchmark]
     public string WritePgn()
     {
-        return Pgn.Format(Game);
+        return Pgn.Format(Record);
     }
 
     public class PgnWriteScenario(string label, string[] uciMoves)
