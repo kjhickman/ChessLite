@@ -37,54 +37,124 @@ internal class MoveExecutor
         return clone;
     }
 
-    // TODO: pass properties in to avoid recalculating masks
     internal void MakeMove(Position position, Move move)
     {
-        var movedByWhite = position.WhiteToMove;
-        var previousHash = position.ZobristHash;
-        var previousCastlingRights = position.CastlingRights;
-        var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
-
         SaveMoveHistory(position, move, position.FullmoveNumber);
 
-        if (move.SpecialMoveType != SpecialMoveType.None)
+        var from = move.From;
+        var to = move.To;
+        var piece = move.PieceType;
+        var special = move.SpecialMoveType;
+        var promotion = move.PromotionPieceType;
+        var placed = promotion == PieceType.None ? piece : promotion;
+        var movedByWhite = position.WhiteToMove;
+        var mailbox = position.Mailbox;
+        var hash = position.ZobristHash ^ Zobrist.SideToMoveKey;
+        Bitboard enemy = 0;
+
+        if (move.IsCapture)
         {
-            HandleSpecialMove(position, move);
+            var captured = move.CapturedPieceType;
+            var capturedSquare = special == SpecialMoveType.EnPassant ? (Square)((int)to ^ 8) : to;
+            enemy = Bitboard.Mask(capturedSquare);
+            position.GetMutablePieceBitboard(captured) ^= enemy;
+            mailbox[(int)capturedSquare] = PieceType.None;
+            hash ^= Zobrist.GetPieceKey(captured, capturedSquare);
         }
-        else if (move.PromotionPieceType != PieceType.None)
+
+        var fromMask = Bitboard.Mask(from);
+        var toMask = Bitboard.Mask(to);
+        var own = fromMask | toMask;
+        if (promotion == PieceType.None)
         {
-            HandlePromotionMove(position, move);
+            position.GetMutablePieceBitboard(piece) ^= own;
         }
         else
         {
-            HandleRegularMove(position, move);
+            position.GetMutablePieceBitboard(piece) ^= fromMask;
+            position.GetMutablePieceBitboard(placed) ^= toMask;
         }
 
-        if (move.SpecialMoveType != SpecialMoveType.DoublePawnPush)
+        mailbox[(int)from] = PieceType.None;
+        mailbox[(int)to] = placed;
+        hash ^= Zobrist.GetPieceKey(piece, from) ^ Zobrist.GetPieceKey(placed, to);
+
+        if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
         {
-            position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
+            var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
+            var rookFrom = special == SpecialMoveType.ShortCastle ? from + 3 : from - 4;
+            var rookTo = special == SpecialMoveType.ShortCastle ? from + 1 : from - 1;
+            var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
+            position.GetMutablePieceBitboard(rook) ^= rookMask;
+            own |= rookMask;
+            mailbox[(int)rookFrom] = PieceType.None;
+            mailbox[(int)rookTo] = rook;
+            hash ^= Zobrist.GetPieceKey(rook, rookFrom) ^ Zobrist.GetPieceKey(rook, rookTo);
         }
 
-        UpdateCastlingRights(position, move);
-        UpdateHalfmoveClock(position, move);
-        UpdateFullmoveNumber(position);
-        ToggleOccupancy(position, move, movedByWhite);
-
-        position.SetWhiteToMove(!position.WhiteToMove);
-
-        if (move.SpecialMoveType == SpecialMoveType.DoublePawnPush)
+        if (movedByWhite)
         {
-            var epTarget = position.EnPassantTarget;
-            var candidatePawns = position.WhiteToMove
-                ? AttackTables.BlackPawnAttacks[(int)epTarget] & position.WhitePawns
-                : AttackTables.WhitePawnAttacks[(int)epTarget] & position.BlackPawns;
-
-            var hasLegalEnPassant = candidatePawns.IsNotEmpty()
-                && LegalityChecker.HasLegalEnPassantAfterDoublePawnPush(position, candidatePawns);
-            position.SetEnPassantState(epTarget, hasLegalEnPassant);
+            position.WhitePieces ^= own;
+            position.BlackPieces ^= enemy;
+        }
+        else
+        {
+            position.BlackPieces ^= own;
+            position.WhitePieces ^= enemy;
         }
 
-        position.ZobristHash = UpdateZobristHash(previousHash, move, previousCastlingRights, previousLegalEnPassantTarget, position);
+        position.AllPieces ^= own ^ enemy;
+
+        var previousRights = position.CastlingRights;
+        var rights = previousRights & (CastlingRights)(CastlingRightsMask[(int)from] & CastlingRightsMask[(int)to]);
+        if (rights != previousRights)
+        {
+            hash ^= Zobrist.GetCastlingKey(previousRights) ^ Zobrist.GetCastlingKey(rights);
+            position.CastlingRights = rights;
+        }
+
+        if (position.HasLegalEnPassant)
+        {
+            hash ^= Zobrist.GetEnPassantKey(position.LegalEnPassantTarget);
+        }
+
+        if (piece is PieceType.WhitePawn or PieceType.BlackPawn || move.IsCapture)
+        {
+            position.HalfmoveClock = 0;
+        }
+        else if (position.HalfmoveClock < int.MaxValue)
+        {
+            position.HalfmoveClock++;
+        }
+
+        if (!movedByWhite && position.FullmoveNumber < int.MaxValue)
+        {
+            position.FullmoveNumber++;
+        }
+
+        position.SetWhiteToMove(!movedByWhite);
+
+        if (special == SpecialMoveType.DoublePawnPush)
+        {
+            var epTarget = (Square)(((int)from + (int)to) >> 1);
+            position.SetEnPassantState(epTarget, hasLegalEnPassant: false);
+            var candidatePawns = movedByWhite
+                ? AttackTables.WhitePawnAttacks[(int)epTarget] & position.BlackPawns
+                : AttackTables.BlackPawnAttacks[(int)epTarget] & position.WhitePawns;
+
+            if (candidatePawns.IsNotEmpty()
+                && LegalityChecker.HasLegalEnPassantAfterDoublePawnPush(position, candidatePawns))
+            {
+                position.SetEnPassantState(epTarget, hasLegalEnPassant: true);
+                hash ^= Zobrist.GetEnPassantKey(epTarget);
+            }
+        }
+        else
+        {
+            position.SetEnPassantState((int)Square.None);
+        }
+
+        position.ZobristHash = hash;
     }
 
     internal void MakeNullMove(Position position)
@@ -132,184 +202,6 @@ internal class MoveExecutor
         Array.Resize(ref _moveHistory, newCapacity);
     }
 
-    private static void HandleSpecialMove(Position position, Move move)
-    {
-        switch (move.SpecialMoveType)
-        {
-            case SpecialMoveType.DoublePawnPush:
-                HandleDoublePawnPush(position, move);
-                break;
-            case SpecialMoveType.EnPassant:
-                HandleEnPassant(position, move);
-                break;
-            case SpecialMoveType.ShortCastle:
-                HandleShortCastle(position, move);
-                break;
-            case SpecialMoveType.LongCastle:
-                HandleLongCastle(position, move);
-                break;
-            case SpecialMoveType.None:
-            default:
-                throw new ArgumentOutOfRangeException();
-        }
-    }
-
-    private static void HandleDoublePawnPush(Position position, Move move)
-    {
-        // Move piece
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
-        pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
-
-        // Set en passant target
-        var offset = move.PieceType == PieceType.WhitePawn ? -8 : 8;
-        position.SetEnPassantState(move.To + offset, hasLegalEnPassant: false);
-
-        // Update mailbox
-        position.Mailbox[(int)move.From] = PieceType.None;
-        position.Mailbox[(int)move.To] = move.PieceType;
-    }
-
-    private static void HandleEnPassant(Position position, Move move)
-    {
-        // Move piece
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
-        pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
-
-        // Remove captured piece
-        ref var capturedPiece = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
-        var offset = move.PieceType == PieceType.WhitePawn ? -8 : 8;
-        var capturedPieceSquare = position.EnPassantTarget + offset;
-        capturedPiece = capturedPiece.ClearSquare(capturedPieceSquare);
-
-        // Update mailbox
-        position.Mailbox[(int)move.From] = PieceType.None;
-        position.Mailbox[(int)move.To] = move.PieceType;
-        position.Mailbox[(int)capturedPieceSquare] = PieceType.None;
-    }
-
-    private static void HandleShortCastle(Position position, Move move)
-    {
-        // TODO: use constants for these known bitboard masks
-        if (move.PieceType == PieceType.WhiteKing)
-        {
-            // Move white king
-            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
-            whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.E1Mask);
-            whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.G1Mask);
-
-            // Move white rook
-            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
-            whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.H1Mask);
-            whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.F1Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.e1] = PieceType.None;
-            position.Mailbox[(int)Square.g1] = PieceType.WhiteKing;
-            position.Mailbox[(int)Square.h1] = PieceType.None;
-            position.Mailbox[(int)Square.f1] = PieceType.WhiteRook;
-        }
-        else
-        {
-            // Move black king
-            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
-            blackKingBitboard = blackKingBitboard.ClearSquares(Constants.E8Mask);
-            blackKingBitboard = blackKingBitboard.SetSquares(Constants.G8Mask);
-
-            // Move black rook
-            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
-            blackRookBitboard = blackRookBitboard.ClearSquares(Constants.H8Mask);
-            blackRookBitboard = blackRookBitboard.SetSquares(Constants.F8Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.e8] = PieceType.None;
-            position.Mailbox[(int)Square.g8] = PieceType.BlackKing;
-            position.Mailbox[(int)Square.h8] = PieceType.None;
-            position.Mailbox[(int)Square.f8] = PieceType.BlackRook;
-        }
-    }
-
-    private static void HandleLongCastle(Position position, Move move)
-    {
-        // TODO: use constants for these known bitboard masks
-        if (move.PieceType == PieceType.WhiteKing)
-        {
-            // Move white king
-            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
-            whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.E1Mask);
-            whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.C1Mask);
-
-            // Move white rook
-            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
-            whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.A1Mask);
-            whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.D1Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.e1] = PieceType.None;
-            position.Mailbox[(int)Square.c1] = PieceType.WhiteKing;
-            position.Mailbox[(int)Square.a1] = PieceType.None;
-            position.Mailbox[(int)Square.d1] = PieceType.WhiteRook;
-        }
-        else
-        {
-            // Move black king
-            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
-            blackKingBitboard = blackKingBitboard.ClearSquares(Constants.E8Mask);
-            blackKingBitboard = blackKingBitboard.SetSquares(Constants.C8Mask);
-
-            // Move black rook
-            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
-            blackRookBitboard = blackRookBitboard.ClearSquares(Constants.A8Mask);
-            blackRookBitboard = blackRookBitboard.SetSquares(Constants.D8Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.e8] = PieceType.None;
-            position.Mailbox[(int)Square.c8] = PieceType.BlackKing;
-            position.Mailbox[(int)Square.a8] = PieceType.None;
-            position.Mailbox[(int)Square.d8] = PieceType.BlackRook;
-        }
-    }
-
-    private static void HandlePromotionMove(Position position, Move move)
-    {
-        if (move.IsCapture)
-        {
-            // Remove captured piece
-            ref var capturedPieceType = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
-            capturedPieceType = capturedPieceType.ClearSquare(move.To);
-        }
-
-        // Remove pawn
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
-        pieceBitboard = pieceBitboard.ClearSquare(move.From);
-
-        // Add promoted piece
-        var promotedPieceType = move.PromotionPieceType;
-        ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
-        promotedPieceBitboard = promotedPieceBitboard.SetSquare(move.To);
-
-        // Update mailbox
-        position.Mailbox[(int)move.From] = PieceType.None;
-        position.Mailbox[(int)move.To] = promotedPieceType;
-    }
-
-    private static void HandleRegularMove(Position position, Move move)
-    {
-        // Move piece
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(move.PieceType);
-        pieceBitboard = pieceBitboard.MoveSquare(move.From, move.To);
-
-        if (move.IsCapture)
-        {
-            // Remove captured piece
-            ref var capturedPieceType = ref position.GetMutablePieceBitboard(move.CapturedPieceType);
-            capturedPieceType = capturedPieceType.ClearSquare(move.To);
-        }
-
-        // Update mailbox
-        position.Mailbox[(int)move.From] = PieceType.None;
-        position.Mailbox[(int)move.To] = move.PieceType;
-    }
-
     // Castling rights kept when a move touches each square: a1/h1/a8/h8 drop one side, e1/e8 drop both.
     private static ReadOnlySpan<byte> CastlingRightsMask =>
     [
@@ -322,35 +214,6 @@ internal class MoveExecutor
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0xF7, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFB,
     ];
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void UpdateCastlingRights(Position position, Move move)
-    {
-        position.CastlingRights &= (CastlingRights)(CastlingRightsMask[(int)move.From] & CastlingRightsMask[(int)move.To]);
-    }
-
-    private static void UpdateHalfmoveClock(Position position, Move move)
-    {
-        if (move.PieceType == PieceType.WhitePawn || move.PieceType == PieceType.BlackPawn || move.IsCapture)
-        {
-            position.HalfmoveClock = 0;
-        }
-        else
-        {
-            if (position.HalfmoveClock < int.MaxValue)
-            {
-                position.HalfmoveClock++;
-            }
-        }
-    }
-
-    private static void UpdateFullmoveNumber(Position position)
-    {
-        if (!position.WhiteToMove && position.FullmoveNumber < int.MaxValue)
-        {
-            position.FullmoveNumber++;
-        }
-    }
 
     /// <summary>
     /// Flips the squares a move touches in the combined occupancy bitboards. The same toggle makes and undoes the move.
@@ -395,56 +258,6 @@ internal class MoveExecutor
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateZobristHash(
-        ulong previousHash,
-        Move move,
-        CastlingRights previousCastlingRights,
-        Square previousLegalEnPassantTarget,
-        Position position)
-    {
-        if (move.SpecialMoveType == SpecialMoveType.None
-            && move.PromotionPieceType == PieceType.None
-            && previousCastlingRights == position.CastlingRights
-            && previousLegalEnPassantTarget == Square.None
-            && position.LegalEnPassantTarget == Square.None)
-        {
-            return UpdateRegularMoveZobristHash(previousHash ^ Zobrist.SideToMoveKey, move);
-        }
-
-        var hash = previousHash;
-
-        if (previousCastlingRights != position.CastlingRights)
-        {
-            hash ^= Zobrist.GetCastlingKey(previousCastlingRights);
-            hash ^= Zobrist.GetCastlingKey(position.CastlingRights);
-        }
-
-        if (previousLegalEnPassantTarget != Square.None)
-        {
-            hash ^= Zobrist.GetEnPassantKey(previousLegalEnPassantTarget);
-        }
-
-        if (position.LegalEnPassantTarget != Square.None)
-        {
-            hash ^= Zobrist.GetEnPassantKey(position.LegalEnPassantTarget);
-        }
-
-        hash ^= Zobrist.SideToMoveKey;
-
-        if (move.PromotionPieceType != PieceType.None)
-        {
-            return UpdatePromotionZobristHash(hash, move);
-        }
-
-        if (move.SpecialMoveType != SpecialMoveType.None)
-        {
-            return UpdateSpecialMoveZobristHash(hash, move);
-        }
-
-        return UpdateRegularMoveZobristHash(hash, move);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousLegalEnPassantTarget)
     {
         var hash = previousHash;
@@ -455,81 +268,6 @@ internal class MoveExecutor
         }
 
         hash ^= Zobrist.SideToMoveKey;
-        return hash;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateRegularMoveZobristHash(ulong hash, Move move)
-    {
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.From);
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.To);
-
-        if (move.IsCapture)
-        {
-            hash ^= Zobrist.GetPieceKey(move.CapturedPieceType, move.To);
-        }
-
-        return hash;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdatePromotionZobristHash(ulong hash, Move move)
-    {
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.From);
-        hash ^= Zobrist.GetPieceKey(move.PromotionPieceType, move.To);
-
-        if (move.IsCapture)
-        {
-            hash ^= Zobrist.GetPieceKey(move.CapturedPieceType, move.To);
-        }
-
-        return hash;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateSpecialMoveZobristHash(ulong hash, Move move)
-    {
-        return move.SpecialMoveType switch
-        {
-            SpecialMoveType.DoublePawnPush => UpdateRegularMoveZobristHash(hash, move),
-            SpecialMoveType.EnPassant => UpdateEnPassantZobristHash(hash, move),
-            SpecialMoveType.ShortCastle => UpdateCastleZobristHash(hash, move, isShortCastle: true),
-            SpecialMoveType.LongCastle => UpdateCastleZobristHash(hash, move, isShortCastle: false),
-            SpecialMoveType.None => hash,
-            _ => throw new ArgumentOutOfRangeException(),
-        };
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateEnPassantZobristHash(ulong hash, Move move)
-    {
-        var capturedSquare = move.PieceType == PieceType.WhitePawn
-            ? move.To - 8
-            : move.To + 8;
-
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.From);
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.To);
-        hash ^= Zobrist.GetPieceKey(move.CapturedPieceType, capturedSquare);
-        return hash;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateCastleZobristHash(ulong hash, Move move, bool isShortCastle)
-    {
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.From);
-        hash ^= Zobrist.GetPieceKey(move.PieceType, move.To);
-
-        var isWhite = move.PieceType == PieceType.WhiteKing;
-        var rookPieceType = isWhite ? PieceType.WhiteRook : PieceType.BlackRook;
-        var rookFrom = isWhite
-            ? isShortCastle ? Square.h1 : Square.a1
-            : isShortCastle ? Square.h8 : Square.a8;
-        var rookTo = isWhite
-            ? isShortCastle ? Square.f1 : Square.d1
-            : isShortCastle ? Square.f8 : Square.d8;
-
-        hash ^= Zobrist.GetPieceKey(rookPieceType, rookFrom);
-        hash ^= Zobrist.GetPieceKey(rookPieceType, rookTo);
         return hash;
     }
 
