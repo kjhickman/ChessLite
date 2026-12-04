@@ -51,7 +51,7 @@ internal class MoveExecutor
         {
             HandleSpecialMove(position, move);
         }
-        else if (move.PromotedPieceType != PromotedPieceType.None)
+        else if (move.PromotionPieceType != PieceType.None)
         {
             HandlePromotionMove(position, move);
         }
@@ -283,30 +283,7 @@ internal class MoveExecutor
         pieceBitboard = pieceBitboard.ClearSquare(move.From);
 
         // Add promoted piece
-        PieceType promotedPieceType; // todo: make 'PromotedPieceType' include color, shouldn't need to use flags
-        if (move.PieceType == PieceType.WhitePawn)
-        {
-            promotedPieceType = move.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.WhiteQueen,
-                PromotedPieceType.Rook => PieceType.WhiteRook,
-                PromotedPieceType.Bishop => PieceType.WhiteBishop,
-                PromotedPieceType.Knight => PieceType.WhiteKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            };
-        }
-        else
-        {
-            promotedPieceType = move.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.BlackQueen,
-                PromotedPieceType.Rook => PieceType.BlackRook,
-                PromotedPieceType.Bishop => PieceType.BlackBishop,
-                PromotedPieceType.Knight => PieceType.BlackKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            };
-        }
-
+        var promotedPieceType = move.PromotionPieceType;
         ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
         promotedPieceBitboard = promotedPieceBitboard.SetSquare(move.To);
 
@@ -426,7 +403,7 @@ internal class MoveExecutor
         Position position)
     {
         if (move.SpecialMoveType == SpecialMoveType.None
-            && move.PromotedPieceType == PromotedPieceType.None
+            && move.PromotionPieceType == PieceType.None
             && previousCastlingRights == position.CastlingRights
             && previousLegalEnPassantTarget == Square.None
             && position.LegalEnPassantTarget == Square.None)
@@ -454,7 +431,7 @@ internal class MoveExecutor
 
         hash ^= Zobrist.SideToMoveKey;
 
-        if (move.PromotedPieceType != PromotedPieceType.None)
+        if (move.PromotionPieceType != PieceType.None)
         {
             return UpdatePromotionZobristHash(hash, move);
         }
@@ -499,7 +476,7 @@ internal class MoveExecutor
     private static ulong UpdatePromotionZobristHash(ulong hash, Move move)
     {
         hash ^= Zobrist.GetPieceKey(move.PieceType, move.From);
-        hash ^= Zobrist.GetPieceKey(GetPromotedPieceType(move), move.To);
+        hash ^= Zobrist.GetPieceKey(move.PromotionPieceType, move.To);
 
         if (move.IsCapture)
         {
@@ -556,28 +533,6 @@ internal class MoveExecutor
         return hash;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static PieceType GetPromotedPieceType(Move move)
-    {
-        return move.PieceType == PieceType.WhitePawn
-            ? move.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.WhiteQueen,
-                PromotedPieceType.Rook => PieceType.WhiteRook,
-                PromotedPieceType.Bishop => PieceType.WhiteBishop,
-                PromotedPieceType.Knight => PieceType.WhiteKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            }
-            : move.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.BlackQueen,
-                PromotedPieceType.Rook => PieceType.BlackRook,
-                PromotedPieceType.Bishop => PieceType.BlackBishop,
-                PromotedPieceType.Knight => PieceType.BlackKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            };
-    }
-
     internal void UndoMove(Position position)
     {
         if (_moveHistoryCount == 0)
@@ -603,7 +558,7 @@ internal class MoveExecutor
         {
             UndoSpecialMove(position, previousMove);
         }
-        else if (previousMove.PromotedPieceType != PromotedPieceType.None)
+        else if (previousMove.PromotionPieceType != PieceType.None)
         {
             UndoPromotionMove(position, previousMove);
         }
@@ -648,30 +603,7 @@ internal class MoveExecutor
     private static void UndoPromotionMove(Position position, Move previousMove)
     {
         // Remove promoted piece
-        PieceType promotedPieceType;
-        if (previousMove.PieceType == PieceType.WhitePawn)
-        {
-            promotedPieceType = previousMove.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.WhiteQueen,
-                PromotedPieceType.Rook => PieceType.WhiteRook,
-                PromotedPieceType.Bishop => PieceType.WhiteBishop,
-                PromotedPieceType.Knight => PieceType.WhiteKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            };
-        }
-        else
-        {
-            promotedPieceType = previousMove.PromotedPieceType switch
-            {
-                PromotedPieceType.Queen => PieceType.BlackQueen,
-                PromotedPieceType.Rook => PieceType.BlackRook,
-                PromotedPieceType.Bishop => PieceType.BlackBishop,
-                PromotedPieceType.Knight => PieceType.BlackKnight,
-                _ => throw new ArgumentOutOfRangeException(),
-            };
-        }
-
+        var promotedPieceType = previousMove.PromotionPieceType;
         ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
         promotedPieceBitboard = promotedPieceBitboard.ClearSquare(previousMove.To);
 

@@ -3,21 +3,21 @@ namespace ChessLite.Primitives;
 /// <summary>
 /// Represents the piece type a pawn can be promoted to.
 /// </summary>
-[Flags]
+/// <remarks>Values match the white <see cref="PieceType"/> of the same piece.</remarks>
 public enum PromotedPieceType : byte
 {
     /// <summary>No promotion.</summary>
     None = 0,
 
     /// <summary>Promote to knight.</summary>
-    Knight = 1,
+    Knight = PieceType.WhiteKnight,
 
     /// <summary>Promote to bishop.</summary>
-    Bishop = 2,
+    Bishop = PieceType.WhiteBishop,
 
     /// <summary>Promote to rook.</summary>
-    Rook = 4,
+    Rook = PieceType.WhiteRook,
 
     /// <summary>Promote to queen.</summary>
-    Queen = 8,
+    Queen = PieceType.WhiteQueen,
 }

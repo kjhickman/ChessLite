@@ -17,7 +17,7 @@ public readonly struct Move : IEquatable<Move>
     /// Bit layout (from least-significant to most-significant bits):
     /// - Bits 0-5:   Source square index (0 to 63)
     /// - Bits 6-11:  Target square index (0 to 63)
-    /// - Bits 12-15: Promoted piece type (4 bit flags, representing the piece type)
+    /// - Bits 12-15: Promoted piece type, colored (0 when not a promotion)
     /// - Bits 16-19: Piece type (0-11)
     /// - Bits 20-23: Captured piece type (0-11)
     /// - Bit 24:     Is capture
@@ -45,7 +45,19 @@ public readonly struct Move : IEquatable<Move>
     /// <summary>
     /// Gets the piece type that a pawn promotes to. Returns <see cref="Primitives.PromotedPieceType.None"/> if not a promotion.
     /// </summary>
-    public PromotedPieceType PromotedPieceType => (PromotedPieceType)((_packed >> PromotedPieceTypeOffset) & 0xF);
+    public PromotedPieceType PromotedPieceType
+    {
+        get
+        {
+            var promotion = (_packed >> PromotedPieceTypeOffset) & 0xF;
+            return (PromotedPieceType)(promotion > (int)PieceType.WhiteKing ? promotion - 6 : promotion);
+        }
+    }
+
+    /// <summary>
+    /// Gets the colored piece type a pawn promotes to, or <see cref="Primitives.PieceType.None"/> if not a promotion.
+    /// </summary>
+    internal PieceType PromotionPieceType => (PieceType)((_packed >> PromotedPieceTypeOffset) & 0xF);
 
     /// <summary>
     /// Gets the type of piece being moved.
@@ -80,7 +92,10 @@ public readonly struct Move : IEquatable<Move>
     public Move(Square from, Square to, PromotedPieceType promotedPieceType, PieceType pieceType,
         PieceType capturedPieceType, bool isCapture, SpecialMoveType moveType)
     {
-        _packed = (int)from | ((int)to << TargetSquareOffset) | ((int)promotedPieceType << PromotedPieceTypeOffset) |
+        var promotion = promotedPieceType == PromotedPieceType.None
+            ? 0
+            : (int)promotedPieceType + (pieceType > PieceType.WhiteKing ? 6 : 0);
+        _packed = (int)from | ((int)to << TargetSquareOffset) | (promotion << PromotedPieceTypeOffset) |
                   ((int)pieceType << PieceTypeOffset) | ((int)capturedPieceType << CapturedPieceTypeOffset) |
                   (isCapture ? 1 << IsCaptureOffset : 0) | ((int)moveType << MoveTypeOffset);
     }
