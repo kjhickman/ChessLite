@@ -9,7 +9,7 @@ namespace ChessLite.State;
 /// Represents a chess position, including piece placement, side to move, castling rights, and other state.
 /// </summary>
 /// <remarks>
-/// Position state is externally read-only so its derived occupancy, attack, mailbox, and hash data remain consistent.
+/// Position state is externally read-only so its derived occupancy, mailbox, and hash data remain consistent.
 /// Use <see cref="PositionSetup"/> to edit position source data and build a new playable position.
 /// </remarks>
 public sealed class Position
@@ -131,15 +131,6 @@ public sealed class Position
 
     /// <summary>Gets a bitboard representing all occupied squares.</summary>
     public Bitboard AllPieces { get; internal set; }
-
-    #endregion
-
-    #region Attacks
-
-    internal Bitboard WhiteAttacks;
-    internal Bitboard WhiteAttacksWithoutBlackKing;
-    internal Bitboard BlackAttacks;
-    internal Bitboard BlackAttacksWithoutWhiteKing;
 
     #endregion
 
@@ -319,7 +310,6 @@ public sealed class Position
         FullmoveNumber = setup.FullmoveNumber;
         UpdateCombinedBitboards();
         UpdateMailbox();
-        UpdateAttacks();
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);
     }
@@ -347,47 +337,6 @@ public sealed class Position
         setup.HalfmoveClock = HalfmoveClock;
         setup.FullmoveNumber = FullmoveNumber;
         return setup;
-    }
-
-    /// <summary>
-    /// Recalculates all attack bitboards for both sides based on the current piece positions.
-    /// </summary>
-    internal void UpdateAttacks()
-    {
-        UpdateWhiteAttacks();
-        UpdateBlackAttacks();
-    }
-
-    internal void UpdateAttacks(bool forWhite)
-    {
-        if (forWhite)
-        {
-            UpdateWhiteAttacks();
-        }
-        else
-        {
-            UpdateBlackAttacks();
-        }
-    }
-
-    private void UpdateWhiteAttacks()
-    {
-        var whitePawnAttacks = AttackGeneration.CalculatePawnAttacks(WhitePawns, forWhite: true);
-        var whiteKnightAttacks = AttackGeneration.CalculateKnightAttacks(WhiteKnights);
-        var whiteKingAttacks = AttackGeneration.CalculateKingAttacks(WhiteKing);
-        var whiteSliderAttacks = AttackGeneration.CalculateSliderAttacks(WhiteBishops, WhiteRooks, WhiteQueens, AllPieces, BlackKing);
-        WhiteAttacks = whitePawnAttacks | whiteKnightAttacks | whiteKingAttacks | whiteSliderAttacks.Attacks;
-        WhiteAttacksWithoutBlackKing = whitePawnAttacks | whiteKnightAttacks | whiteKingAttacks | whiteSliderAttacks.AttacksWithoutKing;
-    }
-
-    private void UpdateBlackAttacks()
-    {
-        var blackPawnAttacks = AttackGeneration.CalculatePawnAttacks(BlackPawns, forWhite: false);
-        var blackKnightAttacks = AttackGeneration.CalculateKnightAttacks(BlackKnights);
-        var blackKingAttacks = AttackGeneration.CalculateKingAttacks(BlackKing);
-        var blackSliderAttacks = AttackGeneration.CalculateSliderAttacks(BlackBishops, BlackRooks, BlackQueens, AllPieces, WhiteKing);
-        BlackAttacks = blackPawnAttacks | blackKnightAttacks | blackKingAttacks | blackSliderAttacks.Attacks;
-        BlackAttacksWithoutWhiteKing = blackPawnAttacks | blackKnightAttacks | blackKingAttacks | blackSliderAttacks.AttacksWithoutKing;
     }
 
     /// <summary>
@@ -462,11 +411,6 @@ public sealed class Position
             WhitePieces = WhitePieces,
             BlackPieces = BlackPieces,
             AllPieces = AllPieces,
-            // Copy attack bitboards
-            WhiteAttacks = WhiteAttacks,
-            WhiteAttacksWithoutBlackKing = WhiteAttacksWithoutBlackKing,
-            BlackAttacks = BlackAttacks,
-            BlackAttacksWithoutWhiteKing = BlackAttacksWithoutWhiteKing,
         };
 
         // Copy mailbox

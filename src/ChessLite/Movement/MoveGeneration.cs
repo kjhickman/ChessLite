@@ -23,7 +23,7 @@ internal static class MoveGeneration
         var occupied = position.AllPieces;
         var kingSquare = (isWhite ? position.WhiteKing : position.BlackKing).GetFirstSquare();
         var checkers = ComputeCheckersAndPins(position, kingSquare, isWhite, out var pinned);
-        var kingDanger = isWhite ? position.BlackAttacksWithoutWhiteKing : position.WhiteAttacksWithoutBlackKing;
+        var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite);
 
         // A setup position may leave the enemy king attacked; it is never a capture target.
         var notOurs = ~(us | enemyKing);
@@ -330,11 +330,21 @@ internal static class MoveGeneration
         }
     }
 
+    /// <summary>
+    /// Determines whether <paramref name="square"/> is attacked by the given side, from the attackers' point of view.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsSquareAttacked(Position position, Square square, bool byWhite)
     {
-        var enemyAttacks = byWhite ? position.WhiteAttacks : position.BlackAttacks;
-        return enemyAttacks.Intersects(square);
+        var occupied = position.AllPieces;
+        var pawnAttacks = byWhite ? AttackTables.BlackPawnAttacks : AttackTables.WhitePawnAttacks;
+        return (pawnAttacks[(int)square] & (byWhite ? position.WhitePawns : position.BlackPawns)).IsNotEmpty()
+            || (AttackTables.KnightAttacks[(int)square] & (byWhite ? position.WhiteKnights : position.BlackKnights)).IsNotEmpty()
+            || (AttackTables.KingAttacks[(int)square] & (byWhite ? position.WhiteKing : position.BlackKing)).IsNotEmpty()
+            || (MagicBitboards.GetBishopAttacks(square, occupied)
+                & (byWhite ? position.WhiteBishops | position.WhiteQueens : position.BlackBishops | position.BlackQueens)).IsNotEmpty()
+            || (MagicBitboards.GetRookAttacks(square, occupied)
+                & (byWhite ? position.WhiteRooks | position.WhiteQueens : position.BlackRooks | position.BlackQueens)).IsNotEmpty();
     }
 
     /// <summary>

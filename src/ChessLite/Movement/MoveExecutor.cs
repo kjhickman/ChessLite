@@ -40,7 +40,6 @@ internal class MoveExecutor
     // TODO: pass properties in to avoid recalculating masks
     internal void MakeMove(Position position, Move move)
     {
-        var movedByWhite = position.WhiteToMove;
         var previousHash = position.ZobristHash;
         var previousCastlingRights = position.CastlingRights;
         var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
@@ -69,11 +68,6 @@ internal class MoveExecutor
         UpdateHalfmoveClock(position, move);
         UpdateFullmoveNumber(position);
         UpdateCombinedBitboards(position);
-        position.UpdateAttacks(movedByWhite);
-        if (ShouldUpdateOpponentAttacks(position, move, movedByWhite))
-        {
-            position.UpdateAttacks(!movedByWhite);
-        }
 
         position.SetWhiteToMove(!position.WhiteToMove);
 
@@ -90,30 +84,6 @@ internal class MoveExecutor
         }
 
         position.ZobristHash = UpdateZobristHash(previousHash, move, previousCastlingRights, previousLegalEnPassantTarget, position);
-    }
-
-    private static bool ShouldUpdateOpponentAttacks(Position position, Move move, bool movedByWhite)
-    {
-        if (move.IsCapture || move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
-        {
-            return true;
-        }
-
-        var diagonalSliders = movedByWhite
-            ? position.BlackBishops | position.BlackQueens
-            : position.WhiteBishops | position.WhiteQueens;
-        var orthogonalSliders = movedByWhite
-            ? position.BlackRooks | position.BlackQueens
-            : position.WhiteRooks | position.WhiteQueens;
-
-        return SquareMayAffectSliderAttacks(move.From, diagonalSliders, orthogonalSliders)
-            || SquareMayAffectSliderAttacks(move.To, diagonalSliders, orthogonalSliders);
-    }
-
-    private static bool SquareMayAffectSliderAttacks(Square square, Bitboard diagonalSliders, Bitboard orthogonalSliders)
-    {
-        return (diagonalSliders.IsNotEmpty() && MagicBitboards.GetBishopAttacks(square, 0).Intersects(diagonalSliders))
-            || (orthogonalSliders.IsNotEmpty() && MagicBitboards.GetRookAttacks(square, 0).Intersects(orthogonalSliders));
     }
 
     internal void MakeNullMove(Position position)
@@ -148,10 +118,6 @@ internal class MoveExecutor
         moveHistory.PreviousHalfmoveClock = position.HalfmoveClock;
         moveHistory.PreviousFullmoveNumberOrNullMovePly = previousFullmoveNumberOrNullMovePly;
         moveHistory.PreviousZobristHash = position.ZobristHash;
-        moveHistory.PreviousWhiteAttacks = position.WhiteAttacks;
-        moveHistory.PreviousWhiteAttacksWithoutBlackKing = position.WhiteAttacksWithoutBlackKing;
-        moveHistory.PreviousBlackAttacks = position.BlackAttacks;
-        moveHistory.PreviousBlackAttacksWithoutWhiteKing = position.BlackAttacksWithoutWhiteKing;
     }
 
     private void EnsureMoveHistoryCapacity()
@@ -638,10 +604,6 @@ internal class MoveExecutor
             position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
             position.SetWhiteToMove(!position.WhiteToMove);
             position.ZobristHash = moveHistory.PreviousZobristHash;
-            position.WhiteAttacks = moveHistory.PreviousWhiteAttacks;
-            position.WhiteAttacksWithoutBlackKing = moveHistory.PreviousWhiteAttacksWithoutBlackKing;
-            position.BlackAttacks = moveHistory.PreviousBlackAttacks;
-            position.BlackAttacksWithoutWhiteKing = moveHistory.PreviousBlackAttacksWithoutWhiteKing;
             return;
         }
 
@@ -667,10 +629,6 @@ internal class MoveExecutor
 
         position.SetWhiteToMove(!position.WhiteToMove);
         position.ZobristHash = moveHistory.PreviousZobristHash;
-        position.WhiteAttacks = moveHistory.PreviousWhiteAttacks;
-        position.WhiteAttacksWithoutBlackKing = moveHistory.PreviousWhiteAttacksWithoutBlackKing;
-        position.BlackAttacks = moveHistory.PreviousBlackAttacks;
-        position.BlackAttacksWithoutWhiteKing = moveHistory.PreviousBlackAttacksWithoutWhiteKing;
     }
 
     private static void UndoSpecialMove(Position position, Move move)

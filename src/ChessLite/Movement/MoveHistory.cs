@@ -12,8 +12,4 @@ internal struct MoveHistory
     internal int PreviousHalfmoveClock;
     internal int PreviousFullmoveNumberOrNullMovePly;
     internal ulong PreviousZobristHash;
-    internal Bitboard PreviousWhiteAttacks;
-    internal Bitboard PreviousWhiteAttacksWithoutBlackKing;
-    internal Bitboard PreviousBlackAttacks;
-    internal Bitboard PreviousBlackAttacksWithoutWhiteKing;
 }
