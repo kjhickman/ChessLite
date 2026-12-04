@@ -17,31 +17,35 @@ internal static class Zobrist
     private static readonly ulong[] EnPassantKeys = new ulong[64];
     private static readonly ulong SideKey;
 
+    // Fixed seed so keys, and therefore hashes, are identical in every process.
+    private const ulong Seed = 0x1F2E3D4C5B6A7988UL;
+
     static Zobrist()
     {
-        var rng = new Random();
+        var rng = Seed;
         for (var piece = 0; piece < 12; piece++)
         {
             for (var square = 0; square < 64; square++)
             {
-                PieceKeys[piece, square] = NextULong(rng);
+                PieceKeys[piece, square] = SplitMix64(ref rng);
             }
         }
 
         for (var i = 0; i < 16; i++)
-            CastlingKeys[i] = NextULong(rng);
+            CastlingKeys[i] = SplitMix64(ref rng);
 
         for (var square = 0; square < 64; square++)
-            EnPassantKeys[square] = NextULong(rng);
+            EnPassantKeys[square] = SplitMix64(ref rng);
 
-        SideKey = NextULong(rng);
+        SideKey = SplitMix64(ref rng);
     }
 
-    private static ulong NextULong(Random rng)
+    private static ulong SplitMix64(ref ulong state)
     {
-        var buffer = new byte[8];
-        rng.NextBytes(buffer);
-        return BitConverter.ToUInt64(buffer, 0);
+        var z = state += 0x9E3779B97F4A7C15UL;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        return z ^ (z >> 31);
     }
 
     internal static ulong ComputeHash(Position pos)
