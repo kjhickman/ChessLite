@@ -40,6 +40,7 @@ internal class MoveExecutor
     // TODO: pass properties in to avoid recalculating masks
     internal void MakeMove(Position position, Move move)
     {
+        var movedByWhite = position.WhiteToMove;
         var previousHash = position.ZobristHash;
         var previousCastlingRights = position.CastlingRights;
         var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
@@ -67,7 +68,7 @@ internal class MoveExecutor
         UpdateCastlingRights(position, move);
         UpdateHalfmoveClock(position, move);
         UpdateFullmoveNumber(position);
-        UpdateCombinedBitboards(position);
+        ToggleOccupancy(position, move, movedByWhite);
 
         position.SetWhiteToMove(!position.WhiteToMove);
 
@@ -416,13 +417,46 @@ internal class MoveExecutor
         }
     }
 
-    private static void UpdateCombinedBitboards(Position position)
+    /// <summary>
+    /// Flips the squares a move touches in the combined occupancy bitboards. The same toggle makes and undoes the move.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ToggleOccupancy(Position position, Move move, bool moverIsWhite)
     {
-        position.WhitePieces = position.WhitePawns | position.WhiteKnights | position.WhiteBishops |
-                               position.WhiteRooks | position.WhiteQueens | position.WhiteKing;
-        position.BlackPieces = position.BlackPawns | position.BlackKnights | position.BlackBishops |
-                               position.BlackRooks | position.BlackQueens | position.BlackKing;
-        position.AllPieces = position.WhitePieces | position.BlackPieces;
+        var to = Bitboard.Mask(move.To);
+        var mover = Bitboard.Mask(move.From) | to;
+        Bitboard captured = 0;
+        switch (move.SpecialMoveType)
+        {
+            case SpecialMoveType.ShortCastle:
+                mover |= moverIsWhite ? Constants.H1Mask | Constants.F1Mask : Constants.H8Mask | Constants.F8Mask;
+                break;
+            case SpecialMoveType.LongCastle:
+                mover |= moverIsWhite ? Constants.A1Mask | Constants.D1Mask : Constants.A8Mask | Constants.D8Mask;
+                break;
+            case SpecialMoveType.EnPassant:
+                captured = moverIsWhite ? (ulong)to >> 8 : (ulong)to << 8;
+                break;
+            default:
+                if (move.IsCapture)
+                {
+                    captured = to;
+                }
+                break;
+        }
+
+        if (moverIsWhite)
+        {
+            position.WhitePieces ^= mover;
+            position.BlackPieces ^= captured;
+        }
+        else
+        {
+            position.BlackPieces ^= mover;
+            position.WhitePieces ^= captured;
+        }
+
+        position.AllPieces ^= mover ^ captured;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -625,7 +659,7 @@ internal class MoveExecutor
         position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
         position.FullmoveNumber = moveHistory.PreviousFullmoveNumberOrNullMovePly;
 
-        UpdateCombinedBitboards(position);
+        ToggleOccupancy(position, previousMove, !position.WhiteToMove);
 
         position.SetWhiteToMove(!position.WhiteToMove);
         position.ZobristHash = moveHistory.PreviousZobristHash;
