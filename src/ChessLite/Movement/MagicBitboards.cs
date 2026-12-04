@@ -46,7 +46,6 @@ internal static class MagicBitboards
         0x00A9000800900205UL, 0x0019000234001841UL, 0x0040121088011004UL, 0x0420202444008106UL,
     ];
 
-    // Bits needed for the index in the attack table
     private static readonly byte[] BishopIndexBits =
     [
         6, 5, 5, 5, 5, 5, 5, 6,
@@ -158,7 +157,7 @@ internal static class MagicBitboards
         for (var i = 0; i < bits; i++)
         {
             var square = mask.GetFirstSquare();
-            mask &= mask - 1; // Clear the least significant bit
+            mask &= mask - 1;
 
             if ((index & (1 << i)) != 0)
             {
@@ -174,10 +173,10 @@ internal static class MagicBitboards
         var rank = square.GetRank();
         var file = square.GetFile();
 
-        mask |= GenerateDiagonalRay(rank, file, 1, 1); // Northeast
-        mask |= GenerateDiagonalRay(rank, file, 1, -1); // Northwest
-        mask |= GenerateDiagonalRay(rank, file, -1, 1); // Southeast
-        mask |= GenerateDiagonalRay(rank, file, -1, -1); // Southwest
+        mask |= GenerateDiagonalRay(rank, file, 1, 1);
+        mask |= GenerateDiagonalRay(rank, file, 1, -1);
+        mask |= GenerateDiagonalRay(rank, file, -1, 1);
+        mask |= GenerateDiagonalRay(rank, file, -1, -1);
 
         return mask;
     }
@@ -188,7 +187,6 @@ internal static class MagicBitboards
         var rank = startRank + rankDir;
         var file = startFile + fileDir;
 
-        // Stop one square before the edge
         while (rank is > 0 and < 7 && file is > 0 and < 7)
         {
             ray = ray.SetSquare(SquareExtensions.FromRankFile(rank, file));
@@ -205,10 +203,10 @@ internal static class MagicBitboards
         var file = square.GetFile();
 
         Bitboard mask = 0;
-        mask |= GenerateOrthogonalRay(rank, file, 1, 0);  // North
-        mask |= GenerateOrthogonalRay(rank, file, -1, 0); // South
-        mask |= GenerateOrthogonalRay(rank, file, 0, 1);  // East
-        mask |= GenerateOrthogonalRay(rank, file, 0, -1); // West
+        mask |= GenerateOrthogonalRay(rank, file, 1, 0);
+        mask |= GenerateOrthogonalRay(rank, file, -1, 0);
+        mask |= GenerateOrthogonalRay(rank, file, 0, 1);
+        mask |= GenerateOrthogonalRay(rank, file, 0, -1);
 
         return mask;
     }
@@ -221,7 +219,6 @@ internal static class MagicBitboards
 
         while (true)
         {
-            // Check if we're out of bounds
             if (rankDelta != 0 && rank is <= 0 or >= 7) break;
             if (fileDelta != 0 && file is <= 0 or >= 7) break;
 
@@ -240,11 +237,10 @@ internal static class MagicBitboards
 
         Bitboard attacks = 0;
 
-        // Generate attacks in all four diagonal directions
-        attacks |= GenerateAttackRay(startRank, startFile, 1, 1, blockers);   // Northeast
-        attacks |= GenerateAttackRay(startRank, startFile, 1, -1, blockers);  // Northwest
-        attacks |= GenerateAttackRay(startRank, startFile, -1, 1, blockers);  // Southeast
-        attacks |= GenerateAttackRay(startRank, startFile, -1, -1, blockers); // Southwest
+        attacks |= GenerateAttackRay(startRank, startFile, 1, 1, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, 1, -1, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, -1, 1, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, -1, -1, blockers);
 
         return attacks;
     }
@@ -256,11 +252,10 @@ internal static class MagicBitboards
 
         Bitboard attacks = 0;
 
-        // Generate attacks in all four orthogonal directions
-        attacks |= GenerateAttackRay(startRank, startFile, 1, 0, blockers);   // North
-        attacks |= GenerateAttackRay(startRank, startFile, -1, 0, blockers);  // South
-        attacks |= GenerateAttackRay(startRank, startFile, 0, 1, blockers);   // East
-        attacks |= GenerateAttackRay(startRank, startFile, 0, -1, blockers);  // West
+        attacks |= GenerateAttackRay(startRank, startFile, 1, 0, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, -1, 0, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, 0, 1, blockers);
+        attacks |= GenerateAttackRay(startRank, startFile, 0, -1, blockers);
 
         return attacks;
     }
@@ -276,7 +271,6 @@ internal static class MagicBitboards
             var square = SquareExtensions.FromRankFile(rank, file).ToMask();
             attacks |= square;
 
-            // Stop ray when hitting a blocker
             if (blockers.Intersects(square))
             {
                 break;

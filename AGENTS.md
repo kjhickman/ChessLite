@@ -55,6 +55,7 @@ just bench  # or: dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchm
 - **Allocations**: Move generation must be allocation-free. Use `stackalloc Move[218]` (218 = max legal moves in any position)
 **Formatting**: Enforced by `.editorconfig` (4 spaces, LF line endings, UTF-8). Let the editor handle it.
 **Documentation**: XML comments required for all public APIs. See `src/ChessLite/State/Position.cs` for examples.
+**Comments**: Do not write `//` or `/* */` comments; make the code clear through names and structure instead. Any comment that remains must be approved by the user. XML doc comments on public APIs are the exception.
 **Commits**: Conventional Commits subject line only (e.g. `fix: deterministic zobrist keys`). Aim for 50 characters, 72 at most. No body.
 
 ### Important Technical Details

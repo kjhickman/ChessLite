@@ -4,13 +4,11 @@ internal static class Constants
 {
     #region Bitboard / Masks
 
-    // Ranks & Files
     internal const ulong SecondRank = 0xFF00;
     internal const ulong SeventhRank = 0xFF000000000000;
     internal const ulong FileA = 0x0101010101010101;
     internal const ulong FileH = 0x8080808080808080;
 
-    // Castling Squares
     internal const ulong A1Mask = 1;
     internal const ulong B1Mask = 2;
     internal const ulong C1Mask = 4;

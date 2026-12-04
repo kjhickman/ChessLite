@@ -60,7 +60,6 @@ internal static class AttackTables
 
     private static void InitializeKnightAttacks()
     {
-        // Knight offsets
         Span<int> knightOffsets = [17, 15, 10, 6, -6, -10, -15, -17];
 
         for (var i = 0; i < 64; i++)
@@ -75,12 +74,11 @@ internal static class AttackTables
                 var toSquare = square + knightOffsets[j];
 
                 if (!toSquare.IsValid())
-                    continue; // Out of board
+                    continue;
 
                 var toFile = toSquare.GetFile();
                 var toRank = toSquare.GetRank();
 
-                // Check for wraparound
                 if (Math.Abs(toFile - fromFile) > 2 || Math.Abs(toRank - fromRank) > 2)
                     continue;
 
@@ -105,13 +103,13 @@ internal static class AttackTables
                 for (var rankOffset = -1; rankOffset <= 1; rankOffset++)
                 {
                     if (fileOffset == 0 && rankOffset == 0)
-                        continue; // Skip the king's position
+                        continue;
 
                     var toFile = fromFile + fileOffset;
                     var toRank = fromRank + rankOffset;
 
                     if (toFile < 0 || toFile > 7 || toRank < 0 || toRank > 7)
-                        continue; // Out of board
+                        continue;
 
                     var toSquare = (Square)(toRank * 8 + toFile);
                     attacks |= Bitboard.Mask(toSquare);
@@ -131,24 +129,24 @@ internal static class AttackTables
             var fromRank = square.GetRank();
 
             Bitboard whiteAttacks = 0;
-            if (fromRank < 7) // Not on 8th rank
+            if (fromRank < 7)
             {
-                if (fromFile > 0) // Not on a-file
-                    whiteAttacks |= Bitboard.Mask(square + 7); // Up-left
+                if (fromFile > 0)
+                    whiteAttacks |= Bitboard.Mask(square + 7);
 
-                if (fromFile < 7) // Not on h-file
-                    whiteAttacks |= Bitboard.Mask(square + 9); // Up-right
+                if (fromFile < 7)
+                    whiteAttacks |= Bitboard.Mask(square + 9);
             }
             WhitePawnAttacks[i] = whiteAttacks;
 
             Bitboard blackAttacks = 0;
-            if (fromRank > 0) // Not on 1st rank
+            if (fromRank > 0)
             {
-                if (fromFile > 0) // Not on a-file
-                    blackAttacks |= Bitboard.Mask(square - 9); // Down-left
+                if (fromFile > 0)
+                    blackAttacks |= Bitboard.Mask(square - 9);
 
-                if (fromFile < 7) // Not on h-file
-                    blackAttacks |= Bitboard.Mask(square - 7); // Down-right
+                if (fromFile < 7)
+                    blackAttacks |= Bitboard.Mask(square - 7);
             }
             BlackPawnAttacks[i] = blackAttacks;
         }
@@ -175,7 +173,6 @@ internal static class AttackTables
                 var fileDelta = toFile - fromFile;
                 var rankDelta = toRank - fromRank;
 
-                // Check if squares are aligned (same rank, file, or diagonal)
                 var isOrthogonal = fileDelta == 0 || rankDelta == 0;
                 var isDiagonal = Math.Abs(fileDelta) == Math.Abs(rankDelta);
 
@@ -185,12 +182,10 @@ internal static class AttackTables
                     continue;
                 }
 
-                // Calculate direction
                 var fileStep = fileDelta == 0 ? 0 : fileDelta > 0 ? 1 : -1;
                 var rankStep = rankDelta == 0 ? 0 : rankDelta > 0 ? 1 : -1;
                 var squareStep = rankStep * 8 + fileStep;
 
-                // Build the ray between (exclusive of endpoints)
                 Bitboard ray = 0;
                 var current = from + squareStep;
                 while (current != to)

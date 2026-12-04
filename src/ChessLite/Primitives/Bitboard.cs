@@ -12,11 +12,9 @@ public readonly struct Bitboard : IEquatable<Bitboard>
 
     private Bitboard(ulong value) => _value = value;
 
-    // Implicit conversions for ease of use
     public static implicit operator ulong(Bitboard b) => b._value;
     public static implicit operator Bitboard(ulong value) => new(value);
 
-    // Operator overloads
     public static Bitboard operator |(Bitboard a, Bitboard b) => new(a._value | b._value);
     public static Bitboard operator &(Bitboard a, Bitboard b) => new(a._value & b._value);
     public static Bitboard operator ^(Bitboard a, Bitboard b) => new(a._value ^ b._value);

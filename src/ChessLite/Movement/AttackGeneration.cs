@@ -72,7 +72,7 @@ internal static class AttackGeneration
         {
             var square = currentKnights.GetFirstSquare();
             attacks |= AttackTables.KnightAttacks[(int)square];
-            currentKnights &= currentKnights - 1; // Clear the least significant bit
+            currentKnights &= currentKnights - 1;
         }
 
         return attacks;
@@ -94,7 +94,7 @@ internal static class AttackGeneration
         {
             var square = currentBishops.GetFirstSquare();
             attacks |= MagicBitboards.GetBishopAttacks(square, allPieces);
-            currentBishops &= currentBishops - 1; // Clear the least significant bit
+            currentBishops &= currentBishops - 1;
         }
 
         return attacks;
@@ -109,7 +109,7 @@ internal static class AttackGeneration
         {
             var square = currentRooks.GetFirstSquare();
             attacks |= MagicBitboards.GetRookAttacks(square, allPieces);
-            currentRooks &= currentRooks - 1; // Clear the least significant bit
+            currentRooks &= currentRooks - 1;
         }
 
         return attacks;
@@ -124,7 +124,7 @@ internal static class AttackGeneration
         {
             var square = currentQueens.GetFirstSquare();
             attacks |= MagicBitboards.GetQueenAttacks(square, allPieces);
-            currentQueens &= currentQueens - 1; // Clear the least significant bit
+            currentQueens &= currentQueens - 1;
         }
 
         return attacks;

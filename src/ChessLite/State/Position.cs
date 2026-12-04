@@ -169,11 +169,9 @@ public sealed class Position
     {
         Span<char> boardArray = stackalloc char[64];
 
-        // Fill with empty squares.
         for (var i = 0; i < 64; i++)
             boardArray[i] = '.';
 
-        // Place white pieces.
         PlacePieces(WhitePawns, 'P', ref boardArray);
         PlacePieces(WhiteKnights, 'N', ref boardArray);
         PlacePieces(WhiteBishops, 'B', ref boardArray);
@@ -181,7 +179,6 @@ public sealed class Position
         PlacePieces(WhiteQueens, 'Q', ref boardArray);
         PlacePieces(WhiteKing, 'K', ref boardArray);
 
-        // Place black pieces.
         PlacePieces(BlackPawns, 'p', ref boardArray);
         PlacePieces(BlackKnights, 'n', ref boardArray);
         PlacePieces(BlackBishops, 'b', ref boardArray);
@@ -189,11 +186,10 @@ public sealed class Position
         PlacePieces(BlackQueens, 'q', ref boardArray);
         PlacePieces(BlackKing, 'k', ref boardArray);
 
-        // Build board string.
         var sb = new StringBuilder();
         sb.AppendLine("  a b c d e f g h");
         sb.AppendLine("  ----------------");
-        for (var rank = 7; rank >= 0; rank--)  // Top-down rendering.
+        for (var rank = 7; rank >= 0; rank--)
         {
             sb.Append($"{rank + 1}| ");
             for (var file = 0; file < 8; file++)
@@ -206,7 +202,6 @@ public sealed class Position
         sb.AppendLine("  ----------------");
         return sb.ToString();
 
-        // Local function to place pieces based on bitboard.
         void PlacePieces(Bitboard bitboard, char pieceChar, ref Span<char> boardArray)
         {
             for (var i = 0; i < 64; i++)
@@ -385,7 +380,6 @@ public sealed class Position
     {
         var clone = new Position(initializeStartingPosition: false)
         {
-            // Copy all bitboards
             WhitePawns = WhitePawns,
             WhiteKnights = WhiteKnights,
             WhiteBishops = WhiteBishops,
@@ -399,7 +393,6 @@ public sealed class Position
             BlackQueens = BlackQueens,
             BlackKing = BlackKing,
 
-            // Copy state variables
             _whiteToMove = _whiteToMove,
             CastlingRights = CastlingRights,
             _enPassantState = _enPassantState,
@@ -407,13 +400,11 @@ public sealed class Position
             FullmoveNumber = FullmoveNumber,
             ZobristHash = ZobristHash,
 
-            // Copy derived bitboards
             WhitePieces = WhitePieces,
             BlackPieces = BlackPieces,
             AllPieces = AllPieces,
         };
 
-        // Copy mailbox
         Array.Copy(Mailbox, clone.Mailbox, 64);
 
         return clone;

@@ -21,7 +21,6 @@ jobs:
 
       - name: Pack
         run: |
-          # Extract version from tag (e.g., v0.1.0-alpha -> 0.1.0-alpha)
           VERSION_FROM_TAG=${GITHUB_REF_NAME#v}
           dotnet pack src/ChessLite/ChessLite.csproj -c Release -p:PackageVersion=$VERSION_FROM_TAG -o ./dist
       

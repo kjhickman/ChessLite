@@ -7,11 +7,6 @@ namespace ChessLite.State;
 
 internal static class Zobrist
 {
-    // We map the 12 piece types in this order:
-    // 0: White Pawn, 1: White Knight, 2: White Bishop,
-    // 3: White Rook, 4: White Queen, 5: White King,
-    // 6: Black Pawn, 7: Black Knight, 8: Black Bishop,
-    // 9: Black Rook, 10: Black Queen, 11: Black King.
     private static readonly ulong[,] PieceKeys = new ulong[12, 64];
     private static readonly ulong[] CastlingKeys = new ulong[16];
     private static readonly ulong[] EnPassantKeys = new ulong[64];
@@ -51,7 +46,6 @@ internal static class Zobrist
     internal static ulong ComputeHash(Position pos)
     {
         ulong hash = 0;
-        // For each piece type, iterate over its bitboard
         AddPieceHash(ref hash, pos.WhitePawns,   0);
         AddPieceHash(ref hash, pos.WhiteKnights,  1);
         AddPieceHash(ref hash, pos.WhiteBishops,  2);

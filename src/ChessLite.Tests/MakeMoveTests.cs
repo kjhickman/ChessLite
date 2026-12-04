@@ -96,15 +96,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_CastlingKingsideWhite_UpdatesKingAndRookPositions()
     {
-        // Set up a position with only the white king on e1 and a white rook on h1
         const string fen = "3k4/8/8/8/8/8/8/4K2R w K - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // White castling kingside (e1→g1)
         game.MakeUciMove("e1g1");
 
-        // After castling, the king should be on g1 and the rook on f1
         await Assert.That(position.WhiteKing.GetFirstSquare()).IsEqualTo(Square.g1);
         await Assert.That(position.WhiteRooks).IsEqualTo(Bitboard.Mask(Square.f1));
         await Assert.That(position.CastlingRights).IsEqualTo(CastlingRights.None);
@@ -113,15 +110,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_CastlingQueensideWhite_UpdatesKingAndRookPositions()
     {
-        // Set up a position with the white king on e1 and a white rook on a1
         const string fen = "3k4/8/8/8/8/8/8/R3K3 w Q - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // White queenside castling (e1→c1)
         game.MakeUciMove("e1c1");
 
-        // After castling, the king should be on c1 and the rook should move from a1 to d1
         await Assert.That(position.WhiteKing.GetFirstSquare()).IsEqualTo(Square.c1);
         await Assert.That(position.WhiteRooks).IsEqualTo(Bitboard.Mask(Square.d1));
         await Assert.That(position.CastlingRights).IsEqualTo(CastlingRights.None);
@@ -130,15 +124,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_CastlingKingsideBlack_UpdatesKingAndRookPositions()
     {
-        // Set up a position with the black king on e8 and a black rook on h8.
         const string fen = "4k2r/8/8/8/8/8/8/4K3 b k - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // Black kingside castling: e8 -> g8.
         game.MakeUciMove("e8g8");
 
-        // After castling, the king should be on g8 and the rook on f8.
         await Assert.That(position.BlackKing.GetFirstSquare()).IsEqualTo(Square.g8);
         await Assert.That(position.BlackRooks).IsEqualTo(Bitboard.Mask(Square.f8));
         await Assert.That(position.CastlingRights).IsEqualTo(CastlingRights.None);
@@ -147,15 +138,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_CastlingQueensideBlack_UpdatesKingAndRookPositions()
     {
-        // Set up a position with the black king on e8 and a black rook on a8.
         const string fen = "r3k3/8/8/8/8/8/8/4K3 b q - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // Black queenside castling: e8 -> c8.
         game.MakeUciMove("e8c8");
 
-        // After castling, the king should be on c8 and the rook on d8.
         await Assert.That(position.BlackKing).IsEqualTo(Bitboard.Mask(Square.c8));
         await Assert.That(position.BlackRooks).IsEqualTo(Bitboard.Mask(Square.d8));
         await Assert.That(position.CastlingRights).IsEqualTo(CastlingRights.None);
@@ -164,8 +152,6 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_DoublePawnPushWhite_SetsEnPassantTarget()
     {
-        // Using the standard starting position:
-        // A double pawn push from e2 to e4 should set the en passant target to e3.
         var game = new Game();
         var position = game.Position;
         game.MakeUciMove("e2e4");
@@ -178,12 +164,9 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_DoublePawnPushBlack_SetsEnPassantTarget()
     {
-        // In the standard starting position white moves first.
-        // After a dummy white move, black pawn from e7 can move to e5.
-        // The double pawn push should set the en passant target to e6.
         var game = new Game();
         var position = game.Position;
-        game.MakeUciMove("a2a3"); // White makes a non-interfering move.
+        game.MakeUciMove("a2a3");
         game.MakeUciMove("e7e5");
 
         await Assert.That(position.BlackPawns.Intersects(Square.e7)).IsFalse();
@@ -198,14 +181,12 @@ public class MakeMoveTests
     [Arguments("n", PromotedPieceType.Knight)]
     public async Task MakeMove_PromotionWhite_UpdatesPiece(string promo, PromotedPieceType expectedType)
     {
-        // Create a position with a white pawn on g7 (ready to promote) and a black king.
         const string fen = "3k4/6P1/8/8/8/8/8/3K4 w - - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
         var move = $"g7g8{promo}";
         game.MakeUciMove(move);
 
-        // The pawn should be removed from g7 and the promoted piece placed on g8.
         await Assert.That(position.WhitePawns.Intersects(Square.g7)).IsFalse();
 
         switch (expectedType)
@@ -232,14 +213,12 @@ public class MakeMoveTests
     [Arguments("n", PromotedPieceType.Knight)]
     public async Task MakeMove_PromotionBlack_UpdatesPiece(string promo, PromotedPieceType expectedType)
     {
-        // Create a position with a black pawn on a2 (ready to promote) and a white king.
         const string fen = "3k4/8/8/8/8/8/p7/3K4 b - - 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
         var move = $"a2a1{promo}";
         game.MakeUciMove(move);
 
-        // The pawn should be removed from a2 and the promoted piece placed on a1.
         await Assert.That(position.BlackPawns.Intersects(Square.a2)).IsFalse();
 
         switch (expectedType)
@@ -262,16 +241,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_EnPassantWhite_CapturesOpponentPawn()
     {
-        // Set up a position where a white pawn on d5 can capture en passant a black pawn on e5
         const string fen = "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // White en passant move: d5 -> e6
         game.MakeUciMove("d5e6");
 
-        // After en passant, the white pawn should now be on e6
-        // and the black pawn on e5 should be captured.
         await Assert.That(position.WhitePawns.Intersects(Square.e6)).IsTrue();
         await Assert.That(position.BlackPawns.Intersects(Square.e5)).IsFalse();
     }
@@ -279,16 +254,12 @@ public class MakeMoveTests
     [Test]
     public async Task MakeMove_EnPassantBlack_CapturesOpponentPawn()
     {
-        // Set up a position where a black pawn on d4 can capture en passant a white pawn on e4.
         const string fen = "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1";
         var game = new Game(Fen.Parse(fen));
         var position = game.Position;
 
-        // Black en passant move: d4 -> e3.
         game.MakeUciMove("d4e3");
 
-        // After en passant, the black pawn should now be on e3
-        // and the white pawn on e4 should be captured.
         await Assert.That(position.BlackPawns & Bitboard.Mask(Square.e3)).IsNotEqualTo(0UL);
         await Assert.That(position.WhitePawns & Bitboard.Mask(Square.e4)).IsEqualTo(0UL);
     }

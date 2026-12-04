@@ -1,5 +1,3 @@
-// ReSharper disable InconsistentNaming
-
 using System.Runtime.CompilerServices;
 
 namespace ChessLite.Primitives;

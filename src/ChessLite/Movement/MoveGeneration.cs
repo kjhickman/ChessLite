@@ -6,7 +6,7 @@ namespace ChessLite.Movement;
 
 internal static class MoveGeneration
 {
-    public const int MaxLegalMoves = 218; // Maximum legal moves in any chess position
+    public const int MaxLegalMoves = 218;
     internal const int MaxPseudoLegalMoves = 256;
 
     /// <summary>

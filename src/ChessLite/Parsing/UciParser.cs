@@ -29,7 +29,6 @@ internal static class UciParser
         var fromRank = (int)from / 8;
         var toRank = (int)to / 8;
 
-        // Detect castling (if king moves two squares)
         if (isKingMove && fromRank == toRank)
         {
             if (Math.Abs(from - to) == 2)
@@ -37,11 +36,11 @@ internal static class UciParser
                 specialMoveType = from < to ? SpecialMoveType.ShortCastle : SpecialMoveType.LongCastle;
             }
         }
-        else if (isPawnMove && position.EnPassantTarget == to) // Detect En Passant
+        else if (isPawnMove && position.EnPassantTarget == to)
         {
             specialMoveType = SpecialMoveType.EnPassant;
         }
-        else if (isPawnMove && Math.Abs(from - to) == 16) // Detect double pawn move
+        else if (isPawnMove && Math.Abs(from - to) == 16)
         {
             specialMoveType = SpecialMoveType.DoublePawnPush;
         }
@@ -58,7 +57,7 @@ internal static class UciParser
         }
 
         var promotedPieceType = PromotedPieceType.None;
-        if (uciMove.Length == 5) // If the move has a 5th character (promotion), determine its type
+        if (uciMove.Length == 5)
         {
             if (!isPawnMove)
             {

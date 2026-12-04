@@ -25,7 +25,6 @@ public class MoveHistoryBenchmarks
         _game = new Game();
         Span<Move> moves = stackalloc Move[218];
 
-        // Play moves to build up history
         for (var i = 0; i < HistoryScenario.MoveCount; i++)
         {
             var moveCount = _game.WriteLegalMoves(moves);
