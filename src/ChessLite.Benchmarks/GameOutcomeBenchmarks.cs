@@ -55,10 +55,16 @@ public class GameOutcomeBenchmarks
         }
     }
 
-    [Benchmark]
+    [Benchmark(Baseline = true)]
     public GameOutcome? GetOutcome()
     {
         return _game.GetOutcome();
+    }
+
+    [Benchmark]
+    public bool IsSearchDraw()
+    {
+        return _game.IsSearchDraw(plyFromRoot: 0);
     }
 
     public class GameOutcomeScenario(string label, string fen, int repetitionCycles = 0)

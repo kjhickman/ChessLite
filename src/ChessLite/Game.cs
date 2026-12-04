@@ -300,6 +300,49 @@ public class Game
     }
 
     /// <summary>
+    /// Determines whether the current position is a rule draw for search purposes:
+    /// a search repetition as defined by <see cref="IsSearchRepetition(int)"/>,
+    /// a halfmove clock of 100 or more where the side to move is not checkmated,
+    /// or material that cannot deliver checkmate.
+    /// </summary>
+    /// <remarks>
+    /// Legal moves are generated only when the halfmove clock is 100 or more and the side to move is in check,
+    /// to tell checkmate from a fifty-move draw. Checkmate and stalemate are otherwise not reported;
+    /// search code detects them from its own move generation.
+    /// An active null move bounds the repetition history but does not suspend the fifty-move or insufficient-material rules.
+    /// </remarks>
+    /// <param name="plyFromRoot">The number of plies from the search root to the current position.</param>
+    /// <returns><c>true</c> if the current position is a rule draw for search purposes; otherwise, <c>false</c>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="plyFromRoot"/> is negative or exceeds the available history.
+    /// </exception>
+    public bool IsSearchDraw(int plyFromRoot)
+    {
+        if (plyFromRoot < 0 || plyFromRoot >= _currentPly)
+        {
+            throw new ArgumentOutOfRangeException(nameof(plyFromRoot));
+        }
+
+        if (IsInsufficientMaterial() || IsRepetition(plyFromRoot))
+        {
+            return true;
+        }
+
+        if (Position.HalfmoveClock < FiftyMoveRuleHalfmoves)
+        {
+            return false;
+        }
+
+        if (!IsInCheck())
+        {
+            return true;
+        }
+
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        return MoveGeneration.GenerateLegalMoves(Position, moves) > 0;
+    }
+
+    /// <summary>
     /// Parses a move in UCI notation and applies it if it is legal.
     /// </summary>
     /// <param name="uciMove">The UCI move string.</param>
