@@ -6,7 +6,7 @@ This library just provides some core chess logic that may be suitable for writin
 
 ## Requirements
 
-- .NET 8.0 or later
+- .NET 10.0 or later
 
 ## Example Usage
 
