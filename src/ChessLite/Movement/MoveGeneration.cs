@@ -518,20 +518,6 @@ internal static class MoveGeneration
             mask |= AttackTables.RayBetween[(int)kingSquare][(int)checkerSquare];
         }
 
-        // Special case: if en passant target is set and the checker is a pawn,
-        // en passant capture might resolve the check
-        if (position.LegalEnPassantTarget != Square.None)
-        {
-            var isWhite = position.WhiteToMove;
-            var enPassantCapturedSquare = position.LegalEnPassantTarget + (isWhite ? -8 : 8);
-
-            // If the checker is the pawn that can be captured en passant
-            if (enPassantCapturedSquare == checkerSquare)
-            {
-                mask |= Bitboard.Mask(position.LegalEnPassantTarget);
-            }
-        }
-
         return mask;
     }
 
@@ -636,7 +622,9 @@ internal static class MoveGeneration
                 }
             }
             // Non-king pieces: must capture checker or block, and respect pins
-            else if (state.CheckEvasionMask.Intersects(move.To))
+            else if (state.CheckEvasionMask.Intersects(move.To)
+                || (move.SpecialMoveType == SpecialMoveType.EnPassant
+                    && state.Checkers.Intersects(move.To + (position.WhiteToMove ? -8 : 8))))
             {
                 // Check if piece is pinned
                 if (state.PinnedPieces.Intersects(move.From))
