@@ -333,65 +333,23 @@ internal class MoveExecutor
         position.Mailbox[(int)move.To] = move.PieceType;
     }
 
+    // Castling rights kept when a move touches each square: a1/h1/a8/h8 drop one side, e1/e8 drop both.
+    private static ReadOnlySpan<byte> CastlingRightsMask =>
+    [
+        0xFD, 0xFF, 0xFF, 0xFF, 0xFC, 0xFF, 0xFF, 0xFE,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xF7, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFB,
+    ];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void UpdateCastlingRights(Position position, Move move)
     {
-        // Update castling rights based on movement
-        if (move.PieceType == PieceType.WhiteKing)
-        {
-            position.CastlingRights = position.CastlingRights.Remove(CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside);
-        }
-        else if (move.PieceType == PieceType.BlackKing)
-        {
-            position.CastlingRights = position.CastlingRights.Remove(CastlingRights.BlackKingside | CastlingRights.BlackQueenside);
-        }
-        else if (move.PieceType == PieceType.WhiteRook)
-        {
-            if (move.From == Square.h1)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.WhiteKingside);
-            }
-            else if (move.From == Square.a1)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.WhiteQueenside);
-            }
-        }
-        else if (move.PieceType == PieceType.BlackRook)
-        {
-            if (move.From == Square.h8)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.BlackKingside);
-            }
-            else if (move.From == Square.a8)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.BlackQueenside);
-            }
-        }
-
-        if (!move.IsCapture) return;
-
-        // Update castling rights based on captures
-        if (move.CapturedPieceType == PieceType.WhiteRook)
-        {
-            if (move.To == Square.h1)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.WhiteKingside);
-            }
-            else if (move.To == Square.a1)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.WhiteQueenside);
-            }
-        }
-        else if (move.CapturedPieceType == PieceType.BlackRook)
-        {
-            if (move.To == Square.h8)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.BlackKingside);
-            }
-            else if (move.To == Square.a8)
-            {
-                position.CastlingRights = position.CastlingRights.Remove(CastlingRights.BlackQueenside);
-            }
-        }
+        position.CastlingRights &= (CastlingRights)(CastlingRightsMask[(int)move.From] & CastlingRightsMask[(int)move.To]);
     }
 
     private static void UpdateHalfmoveClock(Position position, Move move)
