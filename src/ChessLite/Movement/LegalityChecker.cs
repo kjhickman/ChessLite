@@ -6,32 +6,6 @@ namespace ChessLite.Movement;
 
 internal static class LegalityChecker
 {
-    internal static bool IsEnPassantPinned(Position position, Move move, Square kingSquare)
-    {
-        // If king is not on the same rank, no horizontal pin possible
-        if (kingSquare.GetRank() != move.From.GetRank()) return false;
-
-        var capturedPawnSquare = position.WhiteToMove
-            ? move.To - 8
-            : move.To + 8;
-
-        // Create bitboard with both pawns removed
-        var allPiecesWithoutPawns = position.AllPieces
-            .ClearSquare(move.From)
-            .ClearSquare(capturedPawnSquare);
-
-        // Get enemy rooks/queens
-        var enemyRooksQueens = position.WhiteToMove
-            ? position.BlackRooks | position.BlackQueens
-            : position.WhiteRooks | position.WhiteQueens;
-
-        if (enemyRooksQueens == 0) return false;
-
-        // Check for horizontal pin in ONE pass using magic bitboards
-        var horizontalAttacks = MagicBitboards.GetRookAttacks(kingSquare, allPiecesWithoutPawns);
-        return horizontalAttacks.Intersects(enemyRooksQueens);
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool HasLegalEnPassant(Position position)
     {
@@ -157,17 +131,4 @@ internal static class LegalityChecker
 
         return false;
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsSlidingPiece(PieceType pieceType)
-    {
-        return pieceType
-            is PieceType.WhiteBishop
-            or PieceType.BlackBishop
-            or PieceType.WhiteRook
-            or PieceType.BlackRook
-            or PieceType.WhiteQueen
-            or PieceType.BlackQueen;
-    }
-
 }

@@ -16,12 +16,46 @@ internal static class AttackTables
     /// </summary>
     internal static readonly Bitboard[][] RayBetween = new Bitboard[64][];
 
+    /// <summary>
+    /// Full lines through two aligned squares, edge to edge, indexed by <c>a * 64 + b</c>.
+    /// Zero when the squares do not share a rank, file, or diagonal.
+    /// </summary>
+    internal static readonly Bitboard[] Line = new Bitboard[64 * 64];
+
     static AttackTables()
     {
         InitializeKnightAttacks();
         InitializeKingAttacks();
         InitializePawnAttacks();
         InitializeRayBetween();
+        InitializeLine();
+    }
+
+    private static void InitializeLine()
+    {
+        for (var a = 0; a < 64; a++)
+        {
+            for (var b = 0; b < 64; b++)
+            {
+                if (a == b)
+                {
+                    continue;
+                }
+
+                var square = (Square)a;
+                var target = Bitboard.Mask((Square)b);
+                var diagonal = MagicBitboards.GetBishopAttacks(square, 0);
+                var orthogonal = MagicBitboards.GetRookAttacks(square, 0);
+                if (diagonal.Intersects(target))
+                {
+                    Line[a * 64 + b] = (diagonal & MagicBitboards.GetBishopAttacks((Square)b, 0)) | Bitboard.Mask(square) | target;
+                }
+                else if (orthogonal.Intersects(target))
+                {
+                    Line[a * 64 + b] = (orthogonal & MagicBitboards.GetRookAttacks((Square)b, 0)) | Bitboard.Mask(square) | target;
+                }
+            }
+        }
     }
 
     private static void InitializeKnightAttacks()

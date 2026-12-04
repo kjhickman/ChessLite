@@ -140,7 +140,6 @@ public sealed class Position
     internal Bitboard WhiteAttacksWithoutBlackKing;
     internal Bitboard BlackAttacks;
     internal Bitboard BlackAttacksWithoutWhiteKing;
-    internal bool RequiresKingCaptureFiltering;
 
     #endregion
 
@@ -321,9 +320,6 @@ public sealed class Position
         UpdateCombinedBitboards();
         UpdateMailbox();
         UpdateAttacks();
-        RequiresKingCaptureFiltering = WhiteToMove
-            ? WhiteAttacks.Intersects(BlackKing)
-            : BlackAttacks.Intersects(WhiteKing);
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);
     }
@@ -471,7 +467,6 @@ public sealed class Position
             WhiteAttacksWithoutBlackKing = WhiteAttacksWithoutBlackKing,
             BlackAttacks = BlackAttacks,
             BlackAttacksWithoutWhiteKing = BlackAttacksWithoutWhiteKing,
-            RequiresKingCaptureFiltering = RequiresKingCaptureFiltering,
         };
 
         // Copy mailbox
