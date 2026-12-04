@@ -36,15 +36,32 @@ dotnet build -c Release
 # Run all tests (TUnit framework)
 dotnet test -c Release
 
+# Run everything except the slow Perft class
+dotnet test -c Release --treenode-filter "/*/*/*Tests/*"
+
 # Run specific test class
-dotnet test --filter "ClassName~MoveGenerationTests" -c Release
+dotnet test -c Release --treenode-filter "/*/*/GenerateLegalMovesTests/*"
+
+# Run several classes
+dotnet test -c Release --treenode-filter "/*/*/(FenTests*)|(GenerateLegalMovesTests*)/*"
 
 # Run single test method
-dotnet test --filter "MethodName~GenerateLegalMoves_InitialPosition_Returns20Moves" -c Release
+dotnet test -c Release --treenode-filter "/*/*/*/GenerateLegalMoves_InitialPosition_Returns20Moves"
+
+# Run test methods whose name contains a word
+dotnet test -c Release --treenode-filter "/*/*/*/*Zobrist*"
 
 # Benchmarks
 just bench  # or: dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj -c Release
 ```
+
+Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filter` does not work. Use TUnit's `--treenode-filter "/<assembly>/<namespace>/<class>/<method>"`:
+
+- Segments match class and method names, not file names. `MoveGenerationTests.cs` holds `GenerateLegalMovesTests`.
+- A parameterized test matches by method name and runs every argument case. `/*/*/Perft/Position001` runs all six depths.
+- In an OR group, give each alternative a `*`. `(FenTests)|(GenerateLegalMovesTests)` matches nothing on TUnit 1.12.
+- There is no way to exclude a class by path. The everything-except-Perft filter works only because `Perft` is the one class whose name does not end in `Tests`.
+- A filter that matches nothing exits with code 8 and prints `Zero tests ran`. `--list-tests` ignores the filter, so check the `total:` line of a real run instead.
 
 ### Code Conventions
 
