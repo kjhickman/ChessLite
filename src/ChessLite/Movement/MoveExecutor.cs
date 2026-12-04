@@ -215,48 +215,6 @@ internal class MoveExecutor
         0xF7, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFB,
     ];
 
-    /// <summary>
-    /// Flips the squares a move touches in the combined occupancy bitboards. The same toggle makes and undoes the move.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void ToggleOccupancy(Position position, Move move, bool moverIsWhite)
-    {
-        var to = Bitboard.Mask(move.To);
-        var mover = Bitboard.Mask(move.From) | to;
-        Bitboard captured = 0;
-        switch (move.SpecialMoveType)
-        {
-            case SpecialMoveType.ShortCastle:
-                mover |= moverIsWhite ? Constants.H1Mask | Constants.F1Mask : Constants.H8Mask | Constants.F8Mask;
-                break;
-            case SpecialMoveType.LongCastle:
-                mover |= moverIsWhite ? Constants.A1Mask | Constants.D1Mask : Constants.A8Mask | Constants.D8Mask;
-                break;
-            case SpecialMoveType.EnPassant:
-                captured = moverIsWhite ? (ulong)to >> 8 : (ulong)to << 8;
-                break;
-            default:
-                if (move.IsCapture)
-                {
-                    captured = to;
-                }
-                break;
-        }
-
-        if (moverIsWhite)
-        {
-            position.WhitePieces ^= mover;
-            position.BlackPieces ^= captured;
-        }
-        else
-        {
-            position.BlackPieces ^= mover;
-            position.WhitePieces ^= captured;
-        }
-
-        position.AllPieces ^= mover ^ captured;
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousLegalEnPassantTarget)
     {
@@ -292,188 +250,70 @@ internal class MoveExecutor
             return;
         }
 
-        if (previousMove.SpecialMoveType != SpecialMoveType.None)
+        var from = previousMove.From;
+        var to = previousMove.To;
+        var piece = previousMove.PieceType;
+        var special = previousMove.SpecialMoveType;
+        var promotion = previousMove.PromotionPieceType;
+        var movedByWhite = !position.WhiteToMove;
+        var mailbox = position.Mailbox;
+        Bitboard enemy = 0;
+
+        var fromMask = Bitboard.Mask(from);
+        var toMask = Bitboard.Mask(to);
+        var own = fromMask | toMask;
+        if (promotion == PieceType.None)
         {
-            UndoSpecialMove(position, previousMove);
-        }
-        else if (previousMove.PromotionPieceType != PieceType.None)
-        {
-            UndoPromotionMove(position, previousMove);
+            position.GetMutablePieceBitboard(piece) ^= own;
         }
         else
         {
-            UndoRegularMove(position, previousMove);
+            position.GetMutablePieceBitboard(piece) ^= fromMask;
+            position.GetMutablePieceBitboard(promotion) ^= toMask;
         }
+
+        mailbox[(int)to] = PieceType.None;
+        mailbox[(int)from] = piece;
+
+        if (previousMove.IsCapture)
+        {
+            var captured = previousMove.CapturedPieceType;
+            var capturedSquare = special == SpecialMoveType.EnPassant ? (Square)((int)to ^ 8) : to;
+            enemy = Bitboard.Mask(capturedSquare);
+            position.GetMutablePieceBitboard(captured) ^= enemy;
+            mailbox[(int)capturedSquare] = captured;
+        }
+
+        if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
+        {
+            var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
+            var rookFrom = special == SpecialMoveType.ShortCastle ? from + 3 : from - 4;
+            var rookTo = special == SpecialMoveType.ShortCastle ? from + 1 : from - 1;
+            var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
+            position.GetMutablePieceBitboard(rook) ^= rookMask;
+            own |= rookMask;
+            mailbox[(int)rookTo] = PieceType.None;
+            mailbox[(int)rookFrom] = rook;
+        }
+
+        if (movedByWhite)
+        {
+            position.WhitePieces ^= own;
+            position.BlackPieces ^= enemy;
+        }
+        else
+        {
+            position.BlackPieces ^= own;
+            position.WhitePieces ^= enemy;
+        }
+
+        position.AllPieces ^= own ^ enemy;
 
         position.SetEnPassantState(moveHistory.PreviousEnPassantState);
         position.CastlingRights = moveHistory.PreviousCastlingRights;
         position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
         position.FullmoveNumber = moveHistory.PreviousFullmoveNumberOrNullMovePly;
-
-        ToggleOccupancy(position, previousMove, !position.WhiteToMove);
-
-        position.SetWhiteToMove(!position.WhiteToMove);
+        position.SetWhiteToMove(movedByWhite);
         position.ZobristHash = moveHistory.PreviousZobristHash;
-    }
-
-    private static void UndoSpecialMove(Position position, Move move)
-    {
-        switch (move.SpecialMoveType)
-        {
-            case SpecialMoveType.DoublePawnPush:
-                UndoRegularMove(position, move); // Same logic as regular move
-                break;
-            case SpecialMoveType.EnPassant:
-                UndoEnPassant(position, move);
-                break;
-            case SpecialMoveType.ShortCastle:
-                UndoShortCastle(position, move);
-                break;
-            case SpecialMoveType.LongCastle:
-                UndoLongCastle(position, move);
-                break;
-            case SpecialMoveType.None:
-            default:
-                throw new ArgumentOutOfRangeException();
-        }
-    }
-
-    private static void UndoPromotionMove(Position position, Move previousMove)
-    {
-        // Remove promoted piece
-        var promotedPieceType = previousMove.PromotionPieceType;
-        ref var promotedPieceBitboard = ref position.GetMutablePieceBitboard(promotedPieceType);
-        promotedPieceBitboard = promotedPieceBitboard.ClearSquare(previousMove.To);
-
-        // Restore pawn
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
-        pieceBitboard = pieceBitboard.SetSquare(previousMove.From);
-
-        if (previousMove.IsCapture)
-        {
-            // Restore captured piece
-            ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
-            capturedPieceType = capturedPieceType.SetSquare(previousMove.To);
-        }
-
-        // Update mailbox
-        position.Mailbox[(int)previousMove.From] = previousMove.PieceType;
-        position.Mailbox[(int)previousMove.To] = previousMove.IsCapture ? previousMove.CapturedPieceType : PieceType.None;
-    }
-
-    private static void UndoRegularMove(Position position, Move previousMove)
-    {
-        // Move piece back
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
-        pieceBitboard = pieceBitboard.MoveSquare(previousMove.To, previousMove.From);
-
-        if (previousMove.IsCapture)
-        {
-            // Restore captured piece
-            ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
-            capturedPieceType = capturedPieceType.SetSquare(previousMove.To);
-        }
-
-        // Update mailbox
-        position.Mailbox[(int)previousMove.To] = previousMove.IsCapture ? previousMove.CapturedPieceType : PieceType.None;
-        position.Mailbox[(int)previousMove.From] = previousMove.PieceType;
-    }
-
-    private static void UndoEnPassant(Position position, Move previousMove)
-    {
-        // Move piece back
-        ref var pieceBitboard = ref position.GetMutablePieceBitboard(previousMove.PieceType);
-        pieceBitboard = pieceBitboard.MoveSquare(previousMove.To, previousMove.From);
-
-        // Restore captured piece
-        ref var capturedPieceType = ref position.GetMutablePieceBitboard(previousMove.CapturedPieceType);
-        var offset = previousMove.PieceType == PieceType.WhitePawn ? -8 : 8;
-        var capturedPieceSquare = previousMove.To + offset;
-        capturedPieceType = capturedPieceType.SetSquare(capturedPieceSquare);
-
-        // Update mailbox
-        position.Mailbox[(int)previousMove.From] = previousMove.PieceType;
-        position.Mailbox[(int)previousMove.To] = PieceType.None;
-        position.Mailbox[(int)capturedPieceSquare] = previousMove.CapturedPieceType;
-    }
-
-    private static void UndoShortCastle(Position position, Move previousMove)
-    {
-        if (previousMove.PieceType == PieceType.WhiteKing)
-        {
-            // Move white king back
-            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
-            whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.G1Mask);
-            whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.E1Mask);
-
-            // Move white rook back
-            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
-            whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.F1Mask);
-            whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.H1Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.g1] = PieceType.None;
-            position.Mailbox[(int)Square.e1] = PieceType.WhiteKing;
-            position.Mailbox[(int)Square.f1] = PieceType.None;
-            position.Mailbox[(int)Square.h1] = PieceType.WhiteRook;
-        }
-        else
-        {
-            // Move black king back
-            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
-            blackKingBitboard = blackKingBitboard.ClearSquares(Constants.G8Mask);
-            blackKingBitboard = blackKingBitboard.SetSquares(Constants.E8Mask);
-
-            // Move black rook back
-            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
-            blackRookBitboard = blackRookBitboard.ClearSquares(Constants.F8Mask);
-            blackRookBitboard = blackRookBitboard.SetSquares(Constants.H8Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.g8] = PieceType.None;
-            position.Mailbox[(int)Square.e8] = PieceType.BlackKing;
-            position.Mailbox[(int)Square.f8] = PieceType.None;
-            position.Mailbox[(int)Square.h8] = PieceType.BlackRook;
-        }
-    }
-
-    private static void UndoLongCastle(Position position, Move previousMove)
-    {
-        if (previousMove.PieceType == PieceType.WhiteKing)
-        {
-            // Move white king back
-            ref var whiteKingBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteKing);
-            whiteKingBitboard = whiteKingBitboard.ClearSquares(Constants.C1Mask);
-            whiteKingBitboard = whiteKingBitboard.SetSquares(Constants.E1Mask);
-
-            // Move white rook back
-            ref var whiteRookBitboard = ref position.GetMutablePieceBitboard(PieceType.WhiteRook);
-            whiteRookBitboard = whiteRookBitboard.ClearSquares(Constants.D1Mask);
-            whiteRookBitboard = whiteRookBitboard.SetSquares(Constants.A1Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.c1] = PieceType.None;
-            position.Mailbox[(int)Square.e1] = PieceType.WhiteKing;
-            position.Mailbox[(int)Square.d1] = PieceType.None;
-            position.Mailbox[(int)Square.a1] = PieceType.WhiteRook;
-        }
-        else
-        {
-            // Move black king back
-            ref var blackKingBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackKing);
-            blackKingBitboard = blackKingBitboard.ClearSquares(Constants.C8Mask);
-            blackKingBitboard = blackKingBitboard.SetSquares(Constants.E8Mask);
-
-            // Move black rook back
-            ref var blackRookBitboard = ref position.GetMutablePieceBitboard(PieceType.BlackRook);
-            blackRookBitboard = blackRookBitboard.ClearSquares(Constants.D8Mask);
-            blackRookBitboard = blackRookBitboard.SetSquares(Constants.A8Mask);
-
-            // Update mailbox
-            position.Mailbox[(int)Square.c8] = PieceType.None;
-            position.Mailbox[(int)Square.e8] = PieceType.BlackKing;
-            position.Mailbox[(int)Square.d8] = PieceType.None;
-            position.Mailbox[(int)Square.a8] = PieceType.BlackRook;
-        }
     }
 }
