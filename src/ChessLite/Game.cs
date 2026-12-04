@@ -121,6 +121,20 @@ public class Game
     }
 
     /// <summary>
+    /// Writes the legal captures for the current position to the specified span.
+    /// </summary>
+    /// <remarks>
+    /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
+    /// Intended for quiescence search.
+    /// </remarks>
+    /// <param name="moves">The span to write the legal captures to. Should have a minimum size of 218.</param>
+    /// <returns>The number of legal captures written to the span.</returns>
+    public int WriteLegalCaptures(Span<Move> moves)
+    {
+        return MoveGeneration.GenerateLegalCaptures(Position, moves);
+    }
+
+    /// <summary>
     /// Writes all legal moves from the specified square to the specified span.
     /// </summary>
     /// <param name="from">The source square to filter by.</param>

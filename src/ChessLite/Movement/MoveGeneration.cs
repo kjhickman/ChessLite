@@ -16,6 +16,20 @@ internal static class MoveGeneration
     /// </summary>
     internal static int GenerateLegalMoves(Position position, Span<Move> moves)
     {
+        return Generate(position, moves, capturesOnly: false);
+    }
+
+    /// <summary>
+    /// Writes only the legal captures of the side to move, including en passant and capturing promotions.
+    /// Every destination is masked to enemy pieces, so pushes, quiet promotions and castling never appear.
+    /// </summary>
+    internal static int GenerateLegalCaptures(Position position, Span<Move> moves)
+    {
+        return Generate(position, moves, capturesOnly: true);
+    }
+
+    private static int Generate(Position position, Span<Move> moves, bool capturesOnly)
+    {
         var isWhite = position.WhiteToMove;
         var us = isWhite ? position.WhitePieces : position.BlackPieces;
         var them = isWhite ? position.BlackPieces : position.WhitePieces;
@@ -27,6 +41,11 @@ internal static class MoveGeneration
 
         // A setup position may leave the enemy king attacked; it is never a capture target.
         var notOurs = ~(us | enemyKing);
+        if (capturesOnly)
+        {
+            notOurs &= them;
+        }
+
         var count = 0;
 
         if ((checkers & (checkers - 1)) != 0)
@@ -84,7 +103,7 @@ internal static class MoveGeneration
         AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & notOurs & ~kingDanger, them,
             isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
 
-        if (checkers.IsEmpty())
+        if (checkers.IsEmpty() && !capturesOnly)
         {
             GenerateCastling(position, moves, ref count, isWhite, kingSquare, occupied, kingDanger);
         }
