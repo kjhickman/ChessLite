@@ -129,59 +129,15 @@ internal static class MoveGeneration
         Bitboard targets,
         Bitboard pinned)
     {
-        var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
         var pawns = isWhite ? position.WhitePawns : position.BlackPawns;
-        var them = isWhite ? position.BlackPieces : position.WhitePieces;
-        var empty = ~position.AllPieces;
-        var direction = isWhite ? 8 : -8;
-        Bitboard startingRank = isWhite ? Constants.SecondRank : Constants.SeventhRank;
-        var pawnAttacks = isWhite ? AttackTables.WhitePawnAttacks : AttackTables.BlackPawnAttacks;
+        AddPawnMoves(position, moves, ref count, isWhite, pawns & ~pinned, targets);
 
-        while (pawns.IsNotEmpty())
+        var pinnedPawns = pawns & pinned;
+        while (pinnedPawns.IsNotEmpty())
         {
-            var from = pawns.GetFirstSquare();
-            var allowed = PinFilter(targets, pinned, kingSquare, from);
-
-            var oneStep = from + direction;
-            if (empty.Intersects(oneStep))
-            {
-                if (allowed.Intersects(oneStep))
-                {
-                    if ((int)oneStep is > 55 or < 8)
-                    {
-                        AddPromotions(moves, ref count, from, oneStep, pieceType, PieceType.None);
-                    }
-                    else
-                    {
-                        moves[count++] = Move.CreateQuiet(from, oneStep, pieceType);
-                    }
-                }
-
-                var twoSteps = oneStep + direction;
-                if (startingRank.Intersects(Bitboard.Mask(from)) && (empty & allowed).Intersects(twoSteps))
-                {
-                    moves[count++] = Move.CreateDoublePawnPush(from, twoSteps, pieceType);
-                }
-            }
-
-            var captures = pawnAttacks[(int)from] & them & allowed;
-            while (captures.IsNotEmpty())
-            {
-                var to = captures.GetFirstSquare();
-                var capturedPieceType = position.Mailbox[(int)to];
-                if ((int)to is > 55 or < 8)
-                {
-                    AddPromotions(moves, ref count, from, to, pieceType, capturedPieceType);
-                }
-                else
-                {
-                    moves[count++] = Move.CreateCapture(from, to, pieceType, capturedPieceType);
-                }
-
-                captures &= captures - 1;
-            }
-
-            pawns &= pawns - 1;
+            var from = pinnedPawns.GetFirstSquare();
+            AddPawnMoves(position, moves, ref count, isWhite, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]);
+            pinnedPawns &= pinnedPawns - 1;
         }
 
         var enPassantTarget = position.LegalEnPassantTarget;
@@ -201,6 +157,90 @@ internal static class MoveGeneration
             }
 
             candidates &= candidates - 1;
+        }
+    }
+
+    private const ulong Rank1 = 0xFFUL;
+    private const ulong Rank4 = 0xFF000000UL;
+    private const ulong Rank5 = 0xFF00000000UL;
+    private const ulong Rank8 = 0xFF00000000000000UL;
+
+    /// <summary>
+    /// Generates pushes and captures for a set of pawns by shifting the whole set at once.
+    /// Each destination set is split by the promotion rank; the origin is the destination minus the shift.
+    /// </summary>
+    private static void AddPawnMoves(Position position, Span<Move> moves, ref int count, bool isWhite, Bitboard pawns, Bitboard targets)
+    {
+        var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
+        var them = isWhite ? position.BlackPieces : position.WhitePieces;
+        var empty = ~position.AllPieces;
+        var promotionRank = isWhite ? Rank8 : Rank1;
+
+        Bitboard singlePushes = (isWhite ? pawns << 8 : pawns >> 8) & empty;
+        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Rank4 : Rank5) & targets;
+        singlePushes &= targets;
+        var westPawns = pawns & ~Constants.FileA;
+        var eastPawns = pawns & ~Constants.FileH;
+        Bitboard westCaptures = (isWhite ? westPawns << 7 : westPawns >> 9) & them & targets;
+        Bitboard eastCaptures = (isWhite ? eastPawns << 9 : eastPawns >> 7) & them & targets;
+
+        var push = isWhite ? 8 : -8;
+        var west = isWhite ? 7 : -9;
+        var east = isWhite ? 9 : -7;
+
+        var quiet = singlePushes & ~promotionRank;
+        while (quiet.IsNotEmpty())
+        {
+            var to = quiet.GetFirstSquare();
+            moves[count++] = Move.CreateQuiet(to - push, to, pieceType);
+            quiet &= quiet - 1;
+        }
+
+        while (doublePushes.IsNotEmpty())
+        {
+            var to = doublePushes.GetFirstSquare();
+            moves[count++] = Move.CreateDoublePawnPush(to - 2 * push, to, pieceType);
+            doublePushes &= doublePushes - 1;
+        }
+
+        AddPawnCaptures(position, moves, ref count, westCaptures & ~promotionRank, west, pieceType);
+        AddPawnCaptures(position, moves, ref count, eastCaptures & ~promotionRank, east, pieceType);
+
+        if (((singlePushes | westCaptures | eastCaptures) & promotionRank).IsEmpty())
+        {
+            return;
+        }
+
+        var promotions = singlePushes & promotionRank;
+        while (promotions.IsNotEmpty())
+        {
+            var to = promotions.GetFirstSquare();
+            AddPromotions(moves, ref count, to - push, to, pieceType, PieceType.None);
+            promotions &= promotions - 1;
+        }
+
+        AddPawnPromotionCaptures(position, moves, ref count, westCaptures & promotionRank, west, pieceType);
+        AddPawnPromotionCaptures(position, moves, ref count, eastCaptures & promotionRank, east, pieceType);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddPawnCaptures(Position position, Span<Move> moves, ref int count, Bitboard destinations, int offset, PieceType pieceType)
+    {
+        while (destinations.IsNotEmpty())
+        {
+            var to = destinations.GetFirstSquare();
+            moves[count++] = Move.CreateCapture(to - offset, to, pieceType, position.Mailbox[(int)to]);
+            destinations &= destinations - 1;
+        }
+    }
+
+    private static void AddPawnPromotionCaptures(Position position, Span<Move> moves, ref int count, Bitboard destinations, int offset, PieceType pieceType)
+    {
+        while (destinations.IsNotEmpty())
+        {
+            var to = destinations.GetFirstSquare();
+            AddPromotions(moves, ref count, to - offset, to, pieceType, position.Mailbox[(int)to]);
+            destinations &= destinations - 1;
         }
     }
 
