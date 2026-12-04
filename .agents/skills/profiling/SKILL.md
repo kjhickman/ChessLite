@@ -1,121 +1,28 @@
 ---
 name: profiling
-description: Use when profiling ChessLite or other .NET code with dotnet-trace and pvanalyze, collecting .nettrace files, or analyzing CPU stacks, call trees, GC, JIT, allocations, events, exceptions, or SpeedScope output.
+description: Use when finding where ChessLite spends CPU time: collecting traces of benchmarks with dotnet-trace or the BenchmarkDotNet EventPipe profiler, analyzing .nettrace files with pvanalyze, or sampling native code with samply or Instruments.
 ---
 
 # Profiling
 
-Use this skill for .NET performance investigations that need `dotnet-trace` collection or `pvanalyze` analysis of `.nettrace` files. Prefer it when the user mentions profiling, `.nettrace`, `dotnet-trace`, `pvanalyze`, CPU stacks, call trees, GC pauses, allocations, JIT cost, exceptions, events, or SpeedScope.
+Pick the tool that answers the question, and use your own knowledge of it. This file lists what is installed and what behaves differently in this repo.
 
-## Setup
+## Tools
 
-Restore repo-local tools before profiling:
+- `dotnet tool restore` installs `dotnet-trace` and `pvanalyze` from `dotnet-tools.json`. Run them with `dotnet tool run <tool> -- <args>`.
+- BenchmarkDotNet's EventPipe profiler is the default way to trace one benchmark. It writes a `.nettrace` and a `.speedscope.json` file for each benchmark case to `BenchmarkDotNet.Artifacts/` at the repo root:
 
-```bash
-dotnet tool restore
-```
+  ```bash
+  dotnet run -c Release --project src/ChessLite.Benchmarks -- --filter '*PerftBenchmarks*' --job short --profiler EP
+  ```
 
-Run local tools through the manifest:
+- `pvanalyze` reads `.nettrace` files. Use `calltree --caller-callee <method>` and `--format json` for answers you can act on. Run `pvanalyze --help` for the other commands.
+- `dotnet-trace report <trace> topN` gives a quick hot-method list.
+- samply and Xcode Instruments (`xctrace`) sample native code, so they can show the hot instructions inside a method. Neither has been tested on ChessLite yet. samply needs `DOTNET_PerfMapEnabled=1` to name JIT-compiled methods. Instruments needs a NativeAOT build to show method names. NativeAOT code is compiled without dynamic PGO, so confirm any speedup with BenchmarkDotNet before you trust it.
 
-```bash
-dotnet tool run dotnet-trace -- --version
-dotnet tool run pvanalyze -- --help
-```
+## Pitfalls
 
-The shorter `dotnet dotnet-trace` and `dotnet pvanalyze` forms may also work from the repo root, but prefer `dotnet tool run ... -- ...` in instructions because it is explicit about using the local manifest.
-
-## Trace Collection
-
-Write traces outside the repo or into ignored artifact folders. For this repo, `/var/folders/jt/7jnzwtdd3ys78ys0jfjl3_sr0000gn/T/opencode` is available for temporary traces.
-
-Collect CPU samples while running a command:
-
-```bash
-dotnet tool run dotnet-trace -- collect --output /var/folders/jt/7jnzwtdd3ys78ys0jfjl3_sr0000gn/T/opencode/chesslite.nettrace -- dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj --configuration Release --filter "*MakeMove*"
-```
-
-Collect from an already running process:
-
-```bash
-dotnet tool run dotnet-trace -- collect --process-id <PID> --output /var/folders/jt/7jnzwtdd3ys78ys0jfjl3_sr0000gn/T/opencode/chesslite.nettrace
-```
-
-Collect allocation events when allocation-by-type analysis is needed:
-
-```bash
-dotnet tool run dotnet-trace -- collect --providers "Microsoft-Windows-DotNETRuntime:0x200001:5" --output /var/folders/jt/7jnzwtdd3ys78ys0jfjl3_sr0000gn/T/opencode/chesslite-alloc.nettrace -- dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj --configuration Release
-```
-
-Collect verbose runtime events for GC, JIT, exception, and event analysis:
-
-```bash
-dotnet tool run dotnet-trace -- collect --providers "Microsoft-Windows-DotNETRuntime:0x4C14FCCBD:5" --output /var/folders/jt/7jnzwtdd3ys78ys0jfjl3_sr0000gn/T/opencode/chesslite-runtime.nettrace -- dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj --configuration Release
-```
-
-For ChessLite hot-path profiling, prefer a focused harness or a narrowly filtered benchmark scenario. Avoid interpreting profiles dominated by MSBuild, test discovery, BenchmarkDotNet setup, or process startup as library hot paths.
-
-## Analyze With pvanalyze
-
-Always verify the trace first:
-
-```bash
-dotnet tool run pvanalyze -- info /path/to/trace.nettrace
-```
-
-CPU hotspots:
-
-```bash
-dotnet tool run pvanalyze -- cpustacks /path/to/trace.nettrace --top 20
-dotnet tool run pvanalyze -- cpustacks /path/to/trace.nettrace --group-by namespace --inclusive
-dotnet tool run pvanalyze -- calltree /path/to/trace.nettrace --hot-path
-dotnet tool run pvanalyze -- calltree /path/to/trace.nettrace --caller-callee "Game.MakeMove"
-```
-
-GC and allocations:
-
-```bash
-dotnet tool run pvanalyze -- gcstats /path/to/trace.nettrace
-dotnet tool run pvanalyze -- gcstats /path/to/trace.nettrace --timeline
-dotnet tool run pvanalyze -- alloc /path/to/trace.nettrace --top 20
-```
-
-JIT, exceptions, and events:
-
-```bash
-dotnet tool run pvanalyze -- jitstats /path/to/trace.nettrace
-dotnet tool run pvanalyze -- exceptions /path/to/trace.nettrace
-dotnet tool run pvanalyze -- events /path/to/trace.nettrace --list
-dotnet tool run pvanalyze -- events /path/to/trace.nettrace --provider DotNETRuntime --limit 50
-```
-
-SpeedScope export:
-
-```bash
-dotnet tool run pvanalyze -- cpustacks /path/to/trace.nettrace --format speedscope --output /path/to/trace.speedscope.json
-```
-
-Use `--format json` when another tool or agent will consume the result. Use `--from <ms>` and `--to <ms>` only after a baseline command identifies the interesting time window.
-
-## Reporting
-
-When reporting findings, include:
-
-- The exact `dotnet-trace collect` command or the trace file path if the trace already existed.
-- The focused `pvanalyze` commands used.
-- The process, time window, provider, event type, or method filter when relevant.
-- Top exclusive and inclusive CPU costs for CPU investigations.
-- Allocation type totals or GC pause/timeline details for memory investigations.
-- Any generated artifact paths, such as `.nettrace`, `.speedscope.json`, or `.pvanalyze.etlx` cache files.
-
-## Validation
-
-Use the smallest validation that matches the work:
-
-```bash
-dotnet tool restore
-dotnet tool run dotnet-trace -- --version
-dotnet tool run pvanalyze -- --help
-dotnet tool run pvanalyze -- info /path/to/trace.nettrace
-```
-
-If JSON output is used, ensure it parses before relying on it for conclusions.
+- BenchmarkDotNet runs each benchmark in a child process. `dotnet-trace collect -- dotnet run ...` traces the parent and misses the benchmark. Use `--profiler EP`, or add `--inProcess` when another tool must launch the process.
+- On macOS, EventPipe also samples blocked threads. Most samples in a benchmark trace are thread-pool waits, and many samples on the benchmark thread have no stack. `pvanalyze cpustacks` shows those samples as `Thread (<id>)` rows. Rank ChessLite methods against each other, and don't read a method's percentage of the whole trace as its share of the work.
+- A profile measures where time goes, not whether a change helped. Confirm every change with a normal BenchmarkDotNet run, and compare against a baseline run on the same machine.
+- Read the generated code with the `jit-disasm` skill when a hot method has no obvious algorithmic cost.

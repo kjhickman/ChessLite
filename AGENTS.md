@@ -2,7 +2,7 @@
 
 ## What is ChessLite?
 
-ChessLite is a high-performance chess library for .NET 10.0+ providing fast move generation, legal move validation, and game state management using modern chess engine data structures (bitboards, magic bitboards, Zobrist hashing).
+ChessLite is a high-performance chess library for .NET 11.0+ providing fast move generation, legal move validation, and game state management using modern chess engine data structures (bitboards, magic bitboards, Zobrist hashing).
 
 **Core purpose**: Provide the foundational chess logic needed to build chess engines, GUIs, or games with AOT-compatible, allocation-free move generation.
 
@@ -10,12 +10,12 @@ ChessLite is a high-performance chess library for .NET 10.0+ providing fast move
 
 ```text
 src/
-├── ChessLite/              # Main library (.NET 10.0, AOT-compatible)
+├── ChessLite/              # Main library (.NET 11.0, AOT-compatible)
 │   ├── Movement/           # Move generation, attack tables, legality checking
 │   ├── Parsing/            # FEN parser and helpers
 │   ├── Primitives/         # Core types (Bitboard, Square, PieceType, etc.)
 │   └── State/              # Position and Zobrist hashing
-├── ChessLite.Tests/        # TUnit test suite (.NET 10.0)
+├── ChessLite.Tests/        # TUnit test suite (.NET 11.0)
 └── ChessLite.Benchmarks/   # BenchmarkDotNet performance tests
 ```
 
