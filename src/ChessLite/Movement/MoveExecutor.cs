@@ -16,6 +16,8 @@ internal class MoveExecutor
 
     internal bool HasActiveNullMove => _lastNullMovePly >= 0;
 
+    internal Move LastMoveOrNull => _moveHistoryCount > 0 ? _moveHistory[_moveHistoryCount - 1].Move : Move.NullMove;
+
     internal MoveExecutor(int historyCapacity = 256)
     {
         _moveHistory = new MoveHistory[historyCapacity];

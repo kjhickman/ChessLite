@@ -58,6 +58,32 @@ public class MakeMoveBenchmarks
         return _moveCount;
     }
 
+    [Benchmark]
+    public int MakeMoveUncheckedAndUndoWithDelta()
+    {
+        var checksum = 0;
+        for (var i = 0; i < _moveCount; i++)
+        {
+            _game.MakeMoveUnchecked(_moves[i], out var makeDelta);
+            checksum += Sum(makeDelta.Removed) + Sum(makeDelta.Added);
+            _game.UndoMove(out var undoDelta);
+            checksum += Sum(undoDelta.Removed) + Sum(undoDelta.Added);
+        }
+
+        return checksum;
+    }
+
+    private static int Sum(SquarePieceList entries)
+    {
+        var sum = 0;
+        foreach (var (square, piece) in entries)
+        {
+            sum += (int)square + (int)piece;
+        }
+
+        return sum;
+    }
+
     public class MakeMoveScenario(string label, string fen)
     {
         public string Label { get; } = label;
