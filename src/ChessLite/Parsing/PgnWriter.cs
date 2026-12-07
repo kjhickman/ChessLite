@@ -129,10 +129,10 @@ internal static class PgnWriter
 
     internal static string FormatSan(Position position, Move move)
     {
-        return FormatSan(position, move, new MoveExecutor());
+        return FormatSan(position, move, executor: null);
     }
 
-    private static string FormatSan(Position position, Move move, MoveExecutor executor)
+    private static string FormatSan(Position position, Move move, MoveExecutor? executor)
     {
         if (move.SpecialMoveType == SpecialMoveType.ShortCastle)
         {
@@ -230,18 +230,15 @@ internal static class PgnWriter
         return AppendCheckSuffix(position, move, builder.ToString(), executor);
     }
 
-    private static string AppendCheckSuffix(Position position, Move move, string san, MoveExecutor executor)
+    private static string AppendCheckSuffix(Position position, Move move, string san, MoveExecutor? executor)
     {
-        var next = position.Clone();
-        executor.MakeMove(next, move);
-        var isCheck = AttackGeneration.IsSquareAttacked(next,
-            next.WhiteToMove ? next.WhiteKing.GetFirstSquare() : next.BlackKing.GetFirstSquare(),
-            byWhite: !next.WhiteToMove);
-        if (!isCheck)
+        if (!AttackGeneration.GivesCheck(position, move))
         {
             return san;
         }
 
+        var next = position.Clone();
+        (executor ?? new MoveExecutor(1)).MakeMove(next, move);
         Span<Move> moves = stackalloc Move[218];
         var replyCount = MoveGeneration.GenerateLegalMoves(next, moves);
         return replyCount == 0 ? san + '#' : san + '+';
