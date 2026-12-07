@@ -209,23 +209,13 @@ public class Game
     /// <param name="promotion">The promotion piece, or <see cref="PromotedPieceType.None"/> for non-promotion moves.</param>
     /// <param name="move">The matching legal move, or <see cref="Move.NullMove"/> if no match was found.</param>
     /// <returns><c>true</c> if a matching legal move was found; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    /// Validates only the specified candidate and does not generate the other legal moves.
+    /// Returns <c>false</c> for squares that are not on the board instead of throwing.
+    /// </remarks>
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
     {
-        Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        var count = MoveGeneration.GenerateLegalMoves(Position, legalMoves);
-
-        for (var i = 0; i < count; i++)
-        {
-            var candidate = legalMoves[i];
-            if (candidate.From == from && candidate.To == to && candidate.PromotedPieceType == promotion)
-            {
-                move = candidate;
-                return true;
-            }
-        }
-
-        move = Move.NullMove;
-        return false;
+        return MoveGeneration.TryGetLegalMove(Position, from, to, promotion, out move);
     }
 
     /// <summary>
