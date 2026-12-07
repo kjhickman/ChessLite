@@ -319,6 +319,33 @@ public sealed class Position
         return AttackGeneration.GivesCheck(this, move);
     }
 
+    /// <summary>Determines whether the side to move has at least one legal move in the current position.</summary>
+    /// <returns><see langword="true"/> if a legal move exists. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Stops at the first legal move found and does not allocate. Returns the same result as counting every legal move.
+    /// </remarks>
+    public bool HasAnyLegalMove() => MoveGeneration.HasLegalMove(this);
+
+    /// <summary>Writes the legal tactical moves of the side to move to the specified span.</summary>
+    /// <param name="moves">The span to write the legal tactical moves to. Should have a minimum size of 218.</param>
+    /// <returns>The number of legal tactical moves written to the span.</returns>
+    /// <remarks>
+    /// Includes captures, en passant, and every promotion, whether or not it captures.
+    /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
+    /// covers every legal move exactly once.
+    /// </remarks>
+    public int WriteLegalTacticalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalTacticalMoves(this, moves);
+
+    /// <summary>Writes the legal quiet moves of the side to move to the specified span.</summary>
+    /// <param name="moves">The span to write the legal quiet moves to. Should have a minimum size of 218.</param>
+    /// <returns>The number of legal quiet moves written to the span.</returns>
+    /// <remarks>
+    /// Includes non-capturing moves that are not promotions, such as pawn pushes, double pawn pushes, piece moves and castling.
+    /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
+    /// covers every legal move exactly once.
+    /// </remarks>
+    public int WriteLegalQuietMoves(Span<Move> moves) => MoveGeneration.GenerateLegalQuietMoves(this, moves);
+
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowNullMove(string paramName) => throw new ArgumentException("Move cannot be a null move.", paramName);
 

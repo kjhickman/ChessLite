@@ -135,6 +135,49 @@ public class Game
     }
 
     /// <summary>
+    /// Writes the legal tactical moves for the current position to the specified span.
+    /// </summary>
+    /// <remarks>
+    /// Includes captures, en passant, and every promotion, whether or not it captures.
+    /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
+    /// covers every legal move exactly once.
+    /// </remarks>
+    /// <param name="moves">The span to write the legal tactical moves to. Should have a minimum size of 218.</param>
+    /// <returns>The number of legal tactical moves written to the span.</returns>
+    public int WriteLegalTacticalMoves(Span<Move> moves)
+    {
+        return MoveGeneration.GenerateLegalTacticalMoves(Position, moves);
+    }
+
+    /// <summary>
+    /// Writes the legal quiet moves for the current position to the specified span.
+    /// </summary>
+    /// <remarks>
+    /// Includes non-capturing moves that are not promotions, such as pawn pushes, double pawn pushes, piece moves and castling.
+    /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
+    /// covers every legal move exactly once.
+    /// </remarks>
+    /// <param name="moves">The span to write the legal quiet moves to. Should have a minimum size of 218.</param>
+    /// <returns>The number of legal quiet moves written to the span.</returns>
+    public int WriteLegalQuietMoves(Span<Move> moves)
+    {
+        return MoveGeneration.GenerateLegalQuietMoves(Position, moves);
+    }
+
+    /// <summary>
+    /// Determines whether the side to move has at least one legal move in the current position.
+    /// </summary>
+    /// <returns><see langword="true"/> if a legal move exists. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Stops at the first legal move found and does not allocate. Use this instead of counting legal moves
+    /// when only checkmate or stalemate matters.
+    /// </remarks>
+    public bool HasAnyLegalMove()
+    {
+        return MoveGeneration.HasLegalMove(Position);
+    }
+
+    /// <summary>
     /// Writes all legal moves from the specified square to the specified span.
     /// </summary>
     /// <param name="from">The source square to filter by.</param>
@@ -338,8 +381,7 @@ public class Game
             return true;
         }
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        return MoveGeneration.GenerateLegalMoves(Position, moves) > 0;
+        return MoveGeneration.HasLegalMove(Position);
     }
 
     /// <summary>
@@ -434,8 +476,7 @@ public class Game
     /// <returns>The current position status.</returns>
     public PositionStatus GetPositionStatus()
     {
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        var hasLegalMoves = MoveGeneration.GenerateLegalMoves(Position, moves) > 0;
+        var hasLegalMoves = MoveGeneration.HasLegalMove(Position);
         return new PositionStatus(IsInCheck(), hasLegalMoves, IsInsufficientMaterial());
     }
 
@@ -484,8 +525,7 @@ public class Game
             return DrawClaim.None;
         }
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        return MoveGeneration.GenerateLegalMoves(Position, moves) > 0 ? claims : DrawClaim.None;
+        return MoveGeneration.HasLegalMove(Position) ? claims : DrawClaim.None;
     }
 
     /// <summary>
@@ -544,8 +584,7 @@ public class Game
             return new GameOutcome(winner: null, GameTermination.InsufficientMaterial);
         }
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        if (MoveGeneration.GenerateLegalMoves(Position, moves) == 0)
+        if (!MoveGeneration.HasLegalMove(Position))
         {
             if (IsInCheck())
             {
