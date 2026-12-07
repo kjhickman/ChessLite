@@ -110,6 +110,45 @@ public class GivesCheckTests
     }
 
     [Test]
+    [Arguments("e2e4", true)]
+    [Arguments("e2e3", false)]
+    public async Task GameGivesCheck_WithLegalMove_ReturnsWhetherItChecksAndLeavesGameUnchanged(string uci, bool expected)
+    {
+        var game = new Game(Fen.Parse("8/8/8/3k4/8/8/4P3/K7 w - - 0 1"));
+        game.MakeUciMove("a1b1");
+        game.MakeUciMove("d5c5");
+        game.MakeUciMove("b1a1");
+        game.MakeUciMove("c5d5");
+        var move = GetLegalMove(game, uci);
+        var position = game.Position;
+        var fen = Fen.Format(position);
+        var hash = position.ZobristHash;
+        var history = game.GetMoveHistory().ToArray();
+        var repetitionCount = game.GetRepetitionCount();
+        var inCheck = game.IsInCheck();
+
+        var givesCheck = game.GivesCheck(move);
+
+        await Assert.That(givesCheck).IsEqualTo(expected);
+        await Assert.That(ReferenceEquals(game.Position, position)).IsTrue();
+        await Assert.That(Fen.Format(game.Position)).IsEqualTo(fen);
+        await Assert.That(game.Position.ZobristHash).IsEqualTo(hash);
+        await Assert.That(game.GetMoveHistory().SequenceEqual(history)).IsTrue();
+        await Assert.That(game.GetRepetitionCount()).IsEqualTo(repetitionCount);
+        await Assert.That(game.IsInCheck()).IsEqualTo(inCheck);
+    }
+
+    [Test]
+    public async Task GameGivesCheck_WhenMoveIsNull_ThrowsArgumentException()
+    {
+        var game = new Game();
+
+        var exception = Assert.Throws<ArgumentException>(() => game.GivesCheck(Move.NullMove));
+
+        await Assert.That(exception?.ParamName).IsEqualTo("move");
+    }
+
+    [Test]
     [Arguments(InitialFen, "g1f3")]
     [Arguments("4k3/8/8/8/8/8/r7/R3K3 w - - 6 12", "a1a2")]
     [Arguments("4k3/P7/8/8/8/8/8/7K w - - 2 15", "a7a8q")]
@@ -180,6 +219,29 @@ public class GivesCheckTests
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(checkingMoves).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task GameGivesCheck_AfterWarmup_DoesNotAllocate()
+    {
+        var game = new Game(Fen.Parse("8/8/8/3k4/8/8/4P3/K7 w - - 0 1"));
+        var move = GetLegalMove(game, "e2e4");
+        _ = game.GivesCheck(move);
+
+        const int iterations = 1_000;
+        var checkingMoves = 0;
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < iterations; i++)
+        {
+            if (game.GivesCheck(move))
+            {
+                checkingMoves++;
+            }
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(checkingMoves).IsEqualTo(iterations);
     }
 
     private static Move GetLegalMove(Game game, string uci) =>

@@ -134,6 +134,7 @@ internal static class AttackGeneration
             || (rooksQueens.IsNotEmpty() && (MagicBitboards.GetRookAttacks(enemyKingSquare, occupied) & rooksQueens).IsNotEmpty());
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculatePawnAttacks(Bitboard pawns, bool forWhite)
     {
         return forWhite

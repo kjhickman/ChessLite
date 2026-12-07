@@ -418,6 +418,16 @@ public class Game
         return AttackGeneration.IsSquareAttacked(Position, kingSquare, byWhite: !Position.WhiteToMove);
     }
 
+    /// <summary>Determines whether the opposing king would be in check after a move without changing the game.</summary>
+    /// <param name="move">A trusted legal move for the current side to move.</param>
+    /// <returns><see langword="true"/> if the moving side would attack the opposing king after the move. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not validate move legality. On a structurally valid setup, a check that already exists counts if it persists after the move.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="move"/> is <see cref="Move.NullMove"/>.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool GivesCheck(Move move) => Position.GivesCheck(move);
+
     /// <summary>
     /// Gets status information that depends only on the current position.
     /// </summary>

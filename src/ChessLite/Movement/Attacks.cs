@@ -4,7 +4,7 @@ using ChessLite.Primitives;
 
 namespace ChessLite.Movement;
 
-/// <summary>Gets attacked squares for individual pieces without checking move legality.</summary>
+/// <summary>Gets attacked squares for pieces without checking move legality.</summary>
 public static class Attacks
 {
     /// <summary>Gets the diagonal attack squares of a pawn.</summary>
@@ -18,6 +18,13 @@ public static class Attacks
         ValidateSquare(square);
         return AttackTables.GetPawnAttacks(square, isWhite);
     }
+
+    /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
+    /// <param name="pawns">The squares occupied by the pawns.</param>
+    /// <param name="isWhite"><see langword="true"/> for white pawns. Otherwise, the pawns are black.</param>
+    /// <returns>The union of the attacked squares, regardless of occupancy. Pawns on their promotion rank contribute no attacks.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) => AttackGeneration.CalculatePawnAttacks(pawns, isWhite);
 
     /// <summary>Gets the attack squares of a knight.</summary>
     /// <param name="square">The knight's square.</param>

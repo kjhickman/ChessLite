@@ -39,6 +39,70 @@ public class AttackQueryTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task GetPawnAttacks_WithoutPawns_ReturnsEmpty(bool isWhite)
+    {
+        Bitboard pawns = 0;
+
+        await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite).IsEmpty()).IsTrue();
+    }
+
+    [Test]
+    [Arguments(true, 1, 2)]
+    [Arguments(false, 6, 5)]
+    public async Task GetPawnAttacks_FromFullStartingRank_AttacksEntireNextRank(bool isWhite, int startingRank, int attackedRank)
+    {
+        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(startingRank), isWhite))
+            .IsEqualTo(Bitboard.GetRankMask(attackedRank));
+    }
+
+    [Test]
+    public async Task GetPawnAttacks_FromMultipleFiles_ReturnsCombinedAttacksWithoutWrapping()
+    {
+        await Assert.That(Attacks.GetPawnAttacks(Mask(a2, c2, h4, a8), isWhite: true)).IsEqualTo(Mask(b3, d3, g5));
+        await Assert.That(Attacks.GetPawnAttacks(Mask(h7, f7, a4, h1), isWhite: false)).IsEqualTo(Mask(e6, g6, b3));
+    }
+
+    [Test]
+    [Arguments(true, 7)]
+    [Arguments(false, 0)]
+    public async Task GetPawnAttacks_WithOnlyPromotionRankPawns_ReturnsEmpty(bool isWhite, int rank)
+    {
+        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(rank), isWhite).IsEmpty()).IsTrue();
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task GetPawnAttacks_WithVariedPawnSets_MatchesUnionOfSinglePawnAttacks(bool isWhite)
+    {
+        Bitboard[] pawnSets =
+        [
+            Mask(a1, h1, a8, h8),
+            Mask(a3, b4, c3, d5, e6, f5, g4, h6),
+            Bitboard.GetRankMask(1) | Bitboard.GetRankMask(6),
+            0x55AA55AA55AA55AAUL,
+            ulong.MaxValue,
+        ];
+
+        foreach (var pawns in pawnSets)
+        {
+            Bitboard expected = 0;
+            for (var i = 0; i < 64; i++)
+            {
+                var square = (Square)i;
+                if (pawns.Intersects(square))
+                {
+                    expected |= Attacks.GetPawnAttacks(square, isWhite);
+                }
+            }
+
+            await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite)).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
     public async Task GetKnightAttacks_FromCenterAndEdges_ReturnsOnlyOnBoardJumps()
     {
         await Assert.That(Attacks.GetKnightAttacks(d4)).IsEqualTo(Mask(b3, b5, c2, c6, e2, e6, f3, f5));
@@ -279,6 +343,7 @@ public class AttackQueryTests
             var square = (Square)(i % 64);
             var isWhite = (i / 64) % 2 == 0;
             attacks |= Attacks.GetPawnAttacks(square, isWhite)
+                | Attacks.GetPawnAttacks(position.WhitePawns, isWhite)
                 | Attacks.GetKnightAttacks(square)
                 | Attacks.GetBishopAttacks(square, occupancy)
                 | Attacks.GetRookAttacks(square, occupancy)
