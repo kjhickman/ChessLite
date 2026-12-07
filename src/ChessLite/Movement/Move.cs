@@ -1,4 +1,5 @@
-﻿using ChessLite.Primitives;
+﻿using System.Runtime.CompilerServices;
+using ChessLite.Primitives;
 
 namespace ChessLite.Movement;
 
@@ -78,6 +79,22 @@ public readonly struct Move : IEquatable<Move>
     /// Gets the special move type (castling, en passant, double pawn push, or none).
     /// </summary>
     public SpecialMoveType SpecialMoveType => (SpecialMoveType)((_packed >> MoveTypeOffset) & 0x7);
+
+    internal PieceType PlacedPieceType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => PromotionPieceType == PieceType.None ? PieceType : PromotionPieceType;
+    }
+
+    internal Square CaptureSquare
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => SpecialMoveType == SpecialMoveType.EnPassant ? (Square)((int)To ^ 8) : To;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal (Square From, Square To) GetCastlingRookSquares() =>
+        SpecialMoveType == SpecialMoveType.ShortCastle ? (From + 3, From + 1) : (From - 4, From - 1);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Move"/> struct with all move details.

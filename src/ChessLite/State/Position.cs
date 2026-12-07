@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
 using ChessLite.Movement;
@@ -299,6 +300,27 @@ public sealed class Position
         Attacks.ValidateSquare(square);
         return AttackGeneration.GetAttackersTo(this, square, occupancy);
     }
+
+    /// <summary>Determines whether the opposing king would be in check after a move without changing this position.</summary>
+    /// <param name="move">A trusted legal move for the current side to move.</param>
+    /// <returns><see langword="true"/> if the moving side would attack the opposing king after the move. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not validate move legality. On a structurally valid setup, a check that already exists counts if it persists after the move.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="move"/> is <see cref="Move.NullMove"/>.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool GivesCheck(Move move)
+    {
+        if (move == Move.NullMove)
+        {
+            ThrowNullMove(nameof(move));
+        }
+
+        return AttackGeneration.GivesCheck(this, move);
+    }
+
+    [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowNullMove(string paramName) => throw new ArgumentException("Move cannot be a null move.", paramName);
 
     internal void UpdateCombinedBitboards()
     {

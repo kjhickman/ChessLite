@@ -66,6 +66,74 @@ internal static class AttackGeneration
         return attackers & occupancy;
     }
 
+    internal static bool GivesCheck(Position position, Move move)
+    {
+        var movedByWhite = position.WhiteToMove;
+        var enemyKingSquare = (movedByWhite ? position.BlackKing : position.WhiteKing).GetFirstSquare();
+        var fromMask = Bitboard.Mask(move.From);
+        var toMask = Bitboard.Mask(move.To);
+        var cleared = fromMask;
+        var arrivals = toMask;
+        Bitboard rookArrival = 0;
+
+        var special = move.SpecialMoveType;
+        if (special == SpecialMoveType.EnPassant)
+        {
+            cleared |= Bitboard.Mask(move.CaptureSquare);
+        }
+        else if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
+        {
+            var (rookFrom, rookTo) = move.GetCastlingRookSquares();
+            cleared |= Bitboard.Mask(rookFrom);
+            rookArrival = Bitboard.Mask(rookTo);
+            arrivals |= rookArrival;
+        }
+
+        var occupied = position.AllPieces.ClearSquares(cleared).SetSquares(arrivals);
+        var surviving = ~cleared;
+        var pawns = (movedByWhite ? position.WhitePawns : position.BlackPawns) & surviving;
+        var knights = (movedByWhite ? position.WhiteKnights : position.BlackKnights) & surviving;
+        var queens = (movedByWhite ? position.WhiteQueens : position.BlackQueens) & surviving;
+        var bishopsQueens = ((movedByWhite ? position.WhiteBishops : position.BlackBishops) & surviving) | queens;
+        var rooksQueens = ((movedByWhite ? position.WhiteRooks : position.BlackRooks) & surviving) | queens | rookArrival;
+        var king = (movedByWhite ? position.WhiteKing : position.BlackKing) & surviving;
+
+        switch (move.PlacedPieceType)
+        {
+            case PieceType.WhitePawn:
+            case PieceType.BlackPawn:
+                pawns |= toMask;
+                break;
+            case PieceType.WhiteKnight:
+            case PieceType.BlackKnight:
+                knights |= toMask;
+                break;
+            case PieceType.WhiteBishop:
+            case PieceType.BlackBishop:
+                bishopsQueens |= toMask;
+                break;
+            case PieceType.WhiteRook:
+            case PieceType.BlackRook:
+                rooksQueens |= toMask;
+                break;
+            case PieceType.WhiteQueen:
+            case PieceType.BlackQueen:
+                bishopsQueens |= toMask;
+                rooksQueens |= toMask;
+                break;
+            case PieceType.WhiteKing:
+            case PieceType.BlackKing:
+                king |= toMask;
+                break;
+        }
+
+        return (AttackTables.GetPawnAttacks(enemyKingSquare, !movedByWhite) & pawns).IsNotEmpty()
+            || (AttackTables.KnightAttacks[(int)enemyKingSquare] & knights).IsNotEmpty()
+            || (AttackTables.KingAttacks[(int)enemyKingSquare] & king).IsNotEmpty()
+            || (bishopsQueens.IsNotEmpty() && (MagicBitboards.GetBishopAttacks(enemyKingSquare, occupied) & bishopsQueens).IsNotEmpty())
+            || (rooksQueens.IsNotEmpty() && (MagicBitboards.GetRookAttacks(enemyKingSquare, occupied) & rooksQueens).IsNotEmpty());
+    }
+
     internal static Bitboard CalculatePawnAttacks(Bitboard pawns, bool forWhite)
     {
         return forWhite
