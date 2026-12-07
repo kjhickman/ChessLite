@@ -262,6 +262,44 @@ public sealed class Position
         return Mailbox[(int)square];
     }
 
+    /// <summary>Gets the squares attacked by the specified side in the current position.</summary>
+    /// <param name="forWhite"><see langword="true"/> for White's attacks. Otherwise, returns Black's attacks.</param>
+    /// <returns>The union of the side's attacked squares.</returns>
+    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
+    public Bitboard GetAttacks(bool forWhite) => AttackGeneration.CalculateAttacks(this, forWhite);
+
+    /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
+    /// <param name="square">The square to test.</param>
+    /// <param name="byWhite"><see langword="true"/> to test White's attacks. Otherwise, tests Black's attacks.</param>
+    /// <returns><see langword="true"/> if the side attacks the square. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsSquareAttacked(Square square, bool byWhite)
+    {
+        Attacks.ValidateSquare(square);
+        return AttackGeneration.IsSquareAttacked(this, square, byWhite);
+    }
+
+    /// <summary>Gets the pieces of both colors that attack a square under the supplied occupancy.</summary>
+    /// <param name="square">The square to test.</param>
+    /// <param name="occupancy">The squares that contain active pieces or block sliding attacks.</param>
+    /// <returns>A bitboard of the squares occupied by the attackers, including pinned pieces.</returns>
+    /// <remarks>
+    /// Pass <see cref="AllPieces"/> to query the current position. A piece whose bit is clear in
+    /// <paramref name="occupancy"/> neither blocks attacks nor appears in the result. Setting a bit
+    /// on an empty square blocks sliding attacks without adding an attacker. Zero occupancy returns
+    /// an empty bitboard. Intersect the result with <see cref="WhitePieces"/> or <see cref="BlackPieces"/>
+    /// to filter by color.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Bitboard GetAttackersTo(Square square, Bitboard occupancy)
+    {
+        Attacks.ValidateSquare(square);
+        return AttackGeneration.GetAttackersTo(this, square, occupancy);
+    }
+
     internal void UpdateCombinedBitboards()
     {
         WhitePieces = WhitePawns | WhiteKnights | WhiteBishops | WhiteRooks | WhiteQueens | WhiteKing;

@@ -415,7 +415,7 @@ public class Game
     public bool IsInCheck()
     {
         var kingSquare = Position.WhiteToMove ? Position.WhiteKing.GetFirstSquare() : Position.BlackKing.GetFirstSquare();
-        return MoveGeneration.IsSquareAttacked(Position, kingSquare, byWhite: !Position.WhiteToMove);
+        return AttackGeneration.IsSquareAttacked(Position, kingSquare, byWhite: !Position.WhiteToMove);
     }
 
     /// <summary>

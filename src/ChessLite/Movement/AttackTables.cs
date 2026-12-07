@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ChessLite.Primitives;
 
 namespace ChessLite.Movement;
@@ -30,6 +31,10 @@ internal static class AttackTables
         InitializeRayBetween();
         InitializeLine();
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetPawnAttacks(Square square, bool isWhite) =>
+        (isWhite ? WhitePawnAttacks : BlackPawnAttacks)[(int)square];
 
     private static void InitializeLine()
     {

@@ -350,23 +350,6 @@ internal static class MoveGeneration
     }
 
     /// <summary>
-    /// Determines whether <paramref name="square"/> is attacked by the given side, from the attackers' point of view.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsSquareAttacked(Position position, Square square, bool byWhite)
-    {
-        var occupied = position.AllPieces;
-        var pawnAttacks = byWhite ? AttackTables.BlackPawnAttacks : AttackTables.WhitePawnAttacks;
-        return (pawnAttacks[(int)square] & (byWhite ? position.WhitePawns : position.BlackPawns)).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)square] & (byWhite ? position.WhiteKnights : position.BlackKnights)).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)square] & (byWhite ? position.WhiteKing : position.BlackKing)).IsNotEmpty()
-            || (MagicBitboards.GetBishopAttacks(square, occupied)
-                & (byWhite ? position.WhiteBishops | position.WhiteQueens : position.BlackBishops | position.BlackQueens)).IsNotEmpty()
-            || (MagicBitboards.GetRookAttacks(square, occupied)
-                & (byWhite ? position.WhiteRooks | position.WhiteQueens : position.BlackRooks | position.BlackQueens)).IsNotEmpty();
-    }
-
-    /// <summary>
     /// Returns the pieces giving check and sets <paramref name="pinned"/> to the friendly pieces
     /// that are the only blocker between the king and an enemy slider.
     /// </summary>

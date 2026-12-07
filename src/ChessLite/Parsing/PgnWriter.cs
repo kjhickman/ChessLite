@@ -234,7 +234,7 @@ internal static class PgnWriter
     {
         var next = position.Clone();
         executor.MakeMove(next, move);
-        var isCheck = MoveGeneration.IsSquareAttacked(next,
+        var isCheck = AttackGeneration.IsSquareAttacked(next,
             next.WhiteToMove ? next.WhiteKing.GetFirstSquare() : next.BlackKing.GetFirstSquare(),
             byWhite: !next.WhiteToMove);
         if (!isCheck)
