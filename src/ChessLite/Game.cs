@@ -254,6 +254,18 @@ public class Game
         }
     }
 
+    /// <summary>Validates and makes a move and reports the piece changes.</summary>
+    /// <param name="move">The move to make.</param>
+    /// <param name="delta">The piece changes from making the legal move.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="move"/> is not legal in the current position.</exception>
+    public void MakeMove(Move move, out MoveDelta delta)
+    {
+        if (!TryMakeMove(move, out delta))
+        {
+            throw new ArgumentException("Move is not legal in the current position.", nameof(move));
+        }
+    }
+
     /// <summary>
     /// Attempts to validate and make a move on the board.
     /// </summary>
@@ -261,14 +273,40 @@ public class Game
     /// <returns><see langword="true"/> when the move was legal and made; otherwise, <see langword="false"/>.</returns>
     public bool TryMakeMove(Move move)
     {
-        if (move == Move.NullMove
-            || !TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out var legalMove))
+        if (!TryResolveMove(move, out var legalMove))
         {
             return false;
         }
 
         MakeMoveUnchecked(legalMove);
         return true;
+    }
+
+    /// <summary>Attempts to validate and make a move and reports the piece changes.</summary>
+    /// <param name="move">The move to make.</param>
+    /// <param name="delta">The piece changes from making the legal move, or <see cref="MoveDelta.Empty"/> if the move is illegal.</param>
+    /// <returns><see langword="true"/> if the move was made. Otherwise, <see langword="false"/> and the game is unchanged.</returns>
+    public bool TryMakeMove(Move move, out MoveDelta delta)
+    {
+        if (!TryResolveMove(move, out var legalMove))
+        {
+            delta = MoveDelta.Empty;
+            return false;
+        }
+
+        MakeMoveUnchecked(legalMove, out delta);
+        return true;
+    }
+
+    private bool TryResolveMove(Move move, out Move legalMove)
+    {
+        if (move == Move.NullMove)
+        {
+            legalMove = Move.NullMove;
+            return false;
+        }
+
+        return TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out legalMove);
     }
 
     /// <summary>
@@ -285,6 +323,18 @@ public class Game
         _repetitionTable[_currentPly++] = Position.ZobristHash;
     }
 
+    /// <summary>Makes a trusted legal move without validating it again and reports the piece changes.</summary>
+    /// <param name="legalMove">A legal move generated for the current position.</param>
+    /// <param name="delta">The piece changes from making the move.</param>
+    /// <remarks>
+    /// This method is intended for search code. Passing an illegal, stale, or malformed move can corrupt game state.
+    /// </remarks>
+    public void MakeMoveUnchecked(Move legalMove, out MoveDelta delta)
+    {
+        MakeMoveUnchecked(legalMove);
+        delta = MoveDelta.FromCanonicalMove(legalMove);
+    }
+
     /// <summary>
     /// Makes a null move, passing the turn without moving a piece, when the current side is not in check.
     /// </summary>
@@ -299,6 +349,15 @@ public class Game
         MakeNullMoveUnchecked();
     }
 
+    /// <summary>Makes a null move when the current side is not in check and reports an empty delta.</summary>
+    /// <param name="delta"><see cref="MoveDelta.Empty"/> because a null move does not change any pieces.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the current side is in check.</exception>
+    public void MakeNullMove(out MoveDelta delta)
+    {
+        MakeNullMove();
+        delta = MoveDelta.Empty;
+    }
+
     /// <summary>
     /// Makes a trusted null move without checking whether the current side is in check.
     /// </summary>
@@ -310,6 +369,15 @@ public class Game
         EnsureRepetitionTableCapacity();
         _moveExecutor.MakeNullMove(Position);
         _repetitionTable[_currentPly++] = Position.ZobristHash;
+    }
+
+    /// <summary>Makes a trusted null move without checking for check and reports an empty delta.</summary>
+    /// <param name="delta"><see cref="MoveDelta.Empty"/> because a null move does not change any pieces.</param>
+    /// <remarks>This method is intended for search code that has already established that the current side is not in check.</remarks>
+    public void MakeNullMoveUnchecked(out MoveDelta delta)
+    {
+        MakeNullMoveUnchecked();
+        delta = MoveDelta.Empty;
     }
 
     /// <summary>
@@ -385,6 +453,16 @@ public class Game
         MakeMove(parsedMove);
     }
 
+    /// <summary>Parses and makes a legal move in UCI notation and reports the piece changes.</summary>
+    /// <param name="uciMove">The UCI move string.</param>
+    /// <param name="delta">The piece changes from making the legal move.</param>
+    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    public void MakeUciMove(ReadOnlySpan<char> uciMove, out MoveDelta delta)
+    {
+        var parsedMove = UciParser.MoveFromUci(Position, uciMove);
+        MakeMove(parsedMove, out delta);
+    }
+
     /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
     /// </summary>
@@ -396,6 +474,16 @@ public class Game
         MakeMoveUnchecked(move);
     }
 
+    /// <summary>Parses and makes a legal move in SAN notation and reports the piece changes.</summary>
+    /// <param name="sanMove">The SAN move string.</param>
+    /// <param name="delta">The piece changes from making the legal move.</param>
+    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    public void MakeSanMove(ReadOnlySpan<char> sanMove, out MoveDelta delta)
+    {
+        var move = PgnParser.MatchSanMove(Position, sanMove);
+        MakeMoveUnchecked(move, out delta);
+    }
+
     /// <summary>
     /// Undoes the last move made on the board and restores the previous position.
     /// </summary>
@@ -403,6 +491,16 @@ public class Game
     {
         _moveExecutor.UndoMove(Position);
         _currentPly--;
+    }
+
+    /// <summary>Undoes the last move and reports the piece changes that restore the previous position.</summary>
+    /// <param name="delta">The reverse of the original move's delta, or <see cref="MoveDelta.Empty"/> for a null move.</param>
+    /// <exception cref="InvalidOperationException">Thrown when there are no moves to undo.</exception>
+    public void UndoMove(out MoveDelta delta)
+    {
+        var undoneMove = _moveExecutor.LastMoveOrNull;
+        UndoMove();
+        delta = MoveDelta.FromCanonicalMove(undoneMove).Reverse();
     }
 
     /// <summary>
