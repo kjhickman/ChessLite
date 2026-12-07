@@ -45,8 +45,7 @@ internal class MoveExecutor
         var to = move.To;
         var piece = move.PieceType;
         var special = move.SpecialMoveType;
-        var promotion = move.PromotionPieceType;
-        var placed = promotion == PieceType.None ? piece : promotion;
+        var placed = move.PlacedPieceType;
         var movedByWhite = position.WhiteToMove;
         var mailbox = position.Mailbox;
         var hash = position.ZobristHash ^ Zobrist.SideToMoveKey;
@@ -55,7 +54,7 @@ internal class MoveExecutor
         if (move.IsCapture)
         {
             var captured = move.CapturedPieceType;
-            var capturedSquare = special == SpecialMoveType.EnPassant ? (Square)((int)to ^ 8) : to;
+            var capturedSquare = move.CaptureSquare;
             enemy = Bitboard.Mask(capturedSquare);
             position.GetMutablePieceBitboard(captured) ^= enemy;
             mailbox[(int)capturedSquare] = PieceType.None;
@@ -65,7 +64,7 @@ internal class MoveExecutor
         var fromMask = Bitboard.Mask(from);
         var toMask = Bitboard.Mask(to);
         var own = fromMask | toMask;
-        if (promotion == PieceType.None)
+        if (placed == piece)
         {
             position.GetMutablePieceBitboard(piece) ^= own;
         }
@@ -82,8 +81,7 @@ internal class MoveExecutor
         if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
         {
             var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
-            var rookFrom = special == SpecialMoveType.ShortCastle ? from + 3 : from - 4;
-            var rookTo = special == SpecialMoveType.ShortCastle ? from + 1 : from - 1;
+            var (rookFrom, rookTo) = move.GetCastlingRookSquares();
             var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
             own |= rookMask;
@@ -254,7 +252,7 @@ internal class MoveExecutor
         var to = previousMove.To;
         var piece = previousMove.PieceType;
         var special = previousMove.SpecialMoveType;
-        var promotion = previousMove.PromotionPieceType;
+        var placed = previousMove.PlacedPieceType;
         var movedByWhite = !position.WhiteToMove;
         var mailbox = position.Mailbox;
         Bitboard enemy = 0;
@@ -262,14 +260,14 @@ internal class MoveExecutor
         var fromMask = Bitboard.Mask(from);
         var toMask = Bitboard.Mask(to);
         var own = fromMask | toMask;
-        if (promotion == PieceType.None)
+        if (placed == piece)
         {
             position.GetMutablePieceBitboard(piece) ^= own;
         }
         else
         {
             position.GetMutablePieceBitboard(piece) ^= fromMask;
-            position.GetMutablePieceBitboard(promotion) ^= toMask;
+            position.GetMutablePieceBitboard(placed) ^= toMask;
         }
 
         mailbox[(int)to] = PieceType.None;
@@ -278,7 +276,7 @@ internal class MoveExecutor
         if (previousMove.IsCapture)
         {
             var captured = previousMove.CapturedPieceType;
-            var capturedSquare = special == SpecialMoveType.EnPassant ? (Square)((int)to ^ 8) : to;
+            var capturedSquare = previousMove.CaptureSquare;
             enemy = Bitboard.Mask(capturedSquare);
             position.GetMutablePieceBitboard(captured) ^= enemy;
             mailbox[(int)capturedSquare] = captured;
@@ -287,8 +285,7 @@ internal class MoveExecutor
         if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
         {
             var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
-            var rookFrom = special == SpecialMoveType.ShortCastle ? from + 3 : from - 4;
-            var rookTo = special == SpecialMoveType.ShortCastle ? from + 1 : from - 1;
+            var (rookFrom, rookTo) = previousMove.GetCastlingRookSquares();
             var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
             own |= rookMask;

@@ -405,6 +405,23 @@ public class PgnTests
     }
 
     [Test]
+    [Arguments("8/8/8/3k4/8/8/4P3/K7 w - - 0 1", "e2e4", "e4+")]
+    [Arguments("8/8/8/R2Pp2k/8/8/8/7K w - e6 0 1", "d5e6", "dxe6+")]
+    [Arguments("5k2/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1g1", "O-O+")]
+    [Arguments("4k3/P7/8/8/8/8/8/7K w - - 0 1", "a7a8q", "a8=Q+")]
+    public async Task Format_CheckingMove_UsesPlusInSanAndPgn(string fen, string uci, string expectedSan)
+    {
+        var game = new Game(Fen.Parse(fen));
+        var move = game.GetLegalMoves().Single(move => move.ToString() == uci);
+        var san = San.Format(game.Position, move);
+        game.MakeMoveUnchecked(move);
+        var pgn = Pgn.Format(Pgn.FromGame(game));
+
+        await Assert.That(san).IsEqualTo(expectedSan);
+        await Assert.That(pgn).IsEqualTo($"[Result \"*\"]\n[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n1. {expectedSan} *");
+    }
+
+    [Test]
     public async Task Format_DisambiguatesSameTargetRookMove()
     {
         var game = new Game();
