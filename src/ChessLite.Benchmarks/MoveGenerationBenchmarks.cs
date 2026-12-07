@@ -56,6 +56,23 @@ public class MoveGenerationBenchmarks
         return _game.WriteLegalMoves(moves);
     }
 
+    [Benchmark]
+    public int WriteLegalTacticalMoves()
+    {
+        Span<Move> moves = stackalloc Move[218];
+        return _game.WriteLegalTacticalMoves(moves);
+    }
+
+    [Benchmark]
+    public int WriteLegalQuietMoves()
+    {
+        Span<Move> moves = stackalloc Move[218];
+        return _game.WriteLegalQuietMoves(moves);
+    }
+
+    [Benchmark]
+    public bool HasAnyLegalMove() => _game.HasAnyLegalMove();
+
     public class MoveGenerationScenario(string label, string fen)
     {
         public string Label { get; } = label;

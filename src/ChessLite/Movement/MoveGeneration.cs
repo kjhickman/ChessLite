@@ -9,6 +9,16 @@ internal static class MoveGeneration
     public const int MaxLegalMoves = 218;
     internal const int MaxPseudoLegalMoves = 256;
 
+    [Flags]
+    private enum MoveSelection : byte
+    {
+        Captures = 1,
+        QuietPromotions = 2,
+        Quiets = 4,
+        Tactical = Captures | QuietPromotions,
+        All = Captures | QuietPromotions | Quiets,
+    }
+
     /// <summary>
     /// Writes the legal moves of the side to move straight into <paramref name="moves"/>.
     /// Each piece's destinations are masked by the check-evasion mask and, for a pinned piece,
@@ -16,7 +26,7 @@ internal static class MoveGeneration
     /// </summary>
     internal static int GenerateLegalMoves(Position position, Span<Move> moves)
     {
-        return Generate(position, moves, capturesOnly: false);
+        return Generate(position, moves, MoveSelection.All);
     }
 
     /// <summary>
@@ -25,48 +35,62 @@ internal static class MoveGeneration
     /// </summary>
     internal static int GenerateLegalCaptures(Position position, Span<Move> moves)
     {
-        return Generate(position, moves, capturesOnly: true);
+        return Generate(position, moves, MoveSelection.Captures);
     }
 
-    private static int Generate(Position position, Span<Move> moves, bool capturesOnly)
+    internal static int GenerateLegalTacticalMoves(Position position, Span<Move> moves)
+    {
+        return Generate(position, moves, MoveSelection.Tactical);
+    }
+
+    internal static int GenerateLegalQuietMoves(Position position, Span<Move> moves)
+    {
+        return Generate(position, moves, MoveSelection.Quiets);
+    }
+
+    private static int Generate(Position position, Span<Move> moves, MoveSelection selection)
     {
         var isWhite = position.WhiteToMove;
-        var us = isWhite ? position.WhitePieces : position.BlackPieces;
         var them = isWhite ? position.BlackPieces : position.WhitePieces;
         var enemyKing = isWhite ? position.BlackKing : position.WhiteKing;
         var occupied = position.AllPieces;
+        var empty = ~occupied;
         var kingSquare = (isWhite ? position.WhiteKing : position.BlackKing).GetFirstSquare();
         var checkers = ComputeCheckersAndPins(position, kingSquare, isWhite, out var pinned);
         var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite);
+        var promotionRank = isWhite ? Rank8 : Rank1;
 
         // A setup position may leave the enemy king attacked; it is never a capture target.
-        var notOurs = ~(us | enemyKing);
-        if (capturesOnly)
-        {
-            notOurs &= them;
-        }
+        Bitboard captureSquares = (selection & MoveSelection.Captures) != 0 ? them & ~enemyKing : 0;
+        Bitboard quietSquares = (selection & MoveSelection.Quiets) != 0 ? empty : 0;
+        Bitboard quietPromotionSquares = (selection & MoveSelection.QuietPromotions) != 0 ? empty & promotionRank : 0;
+        var pieceSquares = captureSquares | quietSquares;
+        var pawnSquares = captureSquares | (quietSquares & ~promotionRank) | quietPromotionSquares;
 
         var count = 0;
 
         if ((checkers & (checkers - 1)) != 0)
         {
-            AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & notOurs & ~kingDanger, them,
+            AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
                 isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
             return count;
         }
 
-        var targets = checkers.IsEmpty()
-            ? notOurs
-            : notOurs & (checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()]);
+        Bitboard evasion = checkers.IsEmpty()
+            ? ulong.MaxValue
+            : checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()];
+        var pieceTargets = pieceSquares & evasion;
+        var pawnTargets = pawnSquares & evasion;
 
-        GeneratePawnMoves(position, moves, ref count, isWhite, kingSquare, targets, pinned);
+        GeneratePawnMoves(position, moves, ref count, isWhite, kingSquare, pawnTargets, pinned,
+            includeEnPassant: (selection & MoveSelection.Captures) != 0);
 
         var knights = (isWhite ? position.WhiteKnights : position.BlackKnights) & ~pinned;
         var knightType = isWhite ? PieceType.WhiteKnight : PieceType.BlackKnight;
         while (knights.IsNotEmpty())
         {
             var from = knights.GetFirstSquare();
-            AddMoves(position, moves, ref count, from, AttackTables.KnightAttacks[(int)from] & targets, them, knightType);
+            AddMoves(position, moves, ref count, from, AttackTables.KnightAttacks[(int)from] & pieceTargets, them, knightType);
             knights &= knights - 1;
         }
 
@@ -75,7 +99,7 @@ internal static class MoveGeneration
         while (bishops.IsNotEmpty())
         {
             var from = bishops.GetFirstSquare();
-            var destinations = MagicBitboards.GetBishopAttacks(from, occupied) & targets;
+            var destinations = MagicBitboards.GetBishopAttacks(from, occupied) & pieceTargets;
             AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, bishopType);
             bishops &= bishops - 1;
         }
@@ -85,7 +109,7 @@ internal static class MoveGeneration
         while (rooks.IsNotEmpty())
         {
             var from = rooks.GetFirstSquare();
-            var destinations = MagicBitboards.GetRookAttacks(from, occupied) & targets;
+            var destinations = MagicBitboards.GetRookAttacks(from, occupied) & pieceTargets;
             AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, rookType);
             rooks &= rooks - 1;
         }
@@ -95,20 +119,91 @@ internal static class MoveGeneration
         while (queens.IsNotEmpty())
         {
             var from = queens.GetFirstSquare();
-            var destinations = MagicBitboards.GetQueenAttacks(from, occupied) & targets;
+            var destinations = MagicBitboards.GetQueenAttacks(from, occupied) & pieceTargets;
             AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, queenType);
             queens &= queens - 1;
         }
 
-        AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & notOurs & ~kingDanger, them,
+        AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
             isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
 
-        if (checkers.IsEmpty() && !capturesOnly)
+        if (checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0)
         {
             GenerateCastling(position, moves, ref count, isWhite, kingSquare, occupied, kingDanger);
         }
 
         return count;
+    }
+
+    internal static bool HasLegalMove(Position position)
+    {
+        var isWhite = position.WhiteToMove;
+        var us = isWhite ? position.WhitePieces : position.BlackPieces;
+        var enemyKing = isWhite ? position.BlackKing : position.WhiteKing;
+        var occupied = position.AllPieces;
+        var kingSquare = (isWhite ? position.WhiteKing : position.BlackKing).GetFirstSquare();
+        var checkers = ComputeCheckersAndPins(position, kingSquare, isWhite, out var pinned);
+        var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite);
+        var notOurs = ~(us | enemyKing);
+
+        if ((AttackTables.KingAttacks[(int)kingSquare] & notOurs & ~kingDanger).IsNotEmpty())
+        {
+            return true;
+        }
+
+        if ((checkers & (checkers - 1)) != 0)
+        {
+            return false;
+        }
+
+        var targets = checkers.IsEmpty()
+            ? notOurs
+            : notOurs & (checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()]);
+
+        if (HasPawnMove(position, isWhite, kingSquare, targets, pinned) || HasEnPassantMove(position, isWhite, kingSquare))
+        {
+            return true;
+        }
+
+        var unpinned = ~pinned;
+        var knights = isWhite ? position.WhiteKnights : position.BlackKnights;
+        var bishops = isWhite ? position.WhiteBishops : position.BlackBishops;
+        var rooks = isWhite ? position.WhiteRooks : position.BlackRooks;
+        var queens = isWhite ? position.WhiteQueens : position.BlackQueens;
+
+        var unpinnedDestinations = AttackGeneration.CalculateKnightAttacks(knights & unpinned)
+            | AttackGeneration.CalculateBishopAttacks(bishops & unpinned, occupied)
+            | AttackGeneration.CalculateRookAttacks(rooks & unpinned, occupied)
+            | AttackGeneration.CalculateQueenAttacks(queens & unpinned, occupied);
+        if ((unpinnedDestinations & targets).IsNotEmpty())
+        {
+            return true;
+        }
+
+        var pinnedSliders = (bishops | rooks | queens) & pinned;
+        while (pinnedSliders.IsNotEmpty())
+        {
+            var from = pinnedSliders.GetFirstSquare();
+            var attacks = bishops.Intersects(from) ? MagicBitboards.GetBishopAttacks(from, occupied)
+                : rooks.Intersects(from) ? MagicBitboards.GetRookAttacks(from, occupied)
+                : MagicBitboards.GetQueenAttacks(from, occupied);
+            if (PinFilter(attacks & targets, pinned, kingSquare, from).IsNotEmpty())
+            {
+                return true;
+            }
+
+            pinnedSliders &= pinnedSliders - 1;
+        }
+
+        if (checkers.IsNotEmpty())
+        {
+            return false;
+        }
+
+        Span<Move> castling = stackalloc Move[2];
+        var castlingCount = 0;
+        GenerateCastling(position, castling, ref castlingCount, isWhite, kingSquare, occupied, kingDanger);
+        return castlingCount > 0;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -146,7 +241,8 @@ internal static class MoveGeneration
         bool isWhite,
         Square kingSquare,
         Bitboard targets,
-        Bitboard pinned)
+        Bitboard pinned,
+        bool includeEnPassant)
     {
         var pawns = isWhite ? position.WhitePawns : position.BlackPawns;
         AddPawnMoves(position, moves, ref count, isWhite, pawns & ~pinned, targets);
@@ -160,7 +256,7 @@ internal static class MoveGeneration
         }
 
         var enPassantTarget = position.LegalEnPassantTarget;
-        if (enPassantTarget == Square.None)
+        if (!includeEnPassant || enPassantTarget == Square.None)
         {
             return;
         }
@@ -177,6 +273,66 @@ internal static class MoveGeneration
 
             candidates &= candidates - 1;
         }
+    }
+
+    private static bool HasPawnMove(Position position, bool isWhite, Square kingSquare, Bitboard targets, Bitboard pinned)
+    {
+        var pawns = isWhite ? position.WhitePawns : position.BlackPawns;
+        if (HasPawnDestination(position, isWhite, pawns & ~pinned, targets))
+        {
+            return true;
+        }
+
+        var pinnedPawns = pawns & pinned;
+        while (pinnedPawns.IsNotEmpty())
+        {
+            var from = pinnedPawns.GetFirstSquare();
+            if (HasPawnDestination(position, isWhite, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]))
+            {
+                return true;
+            }
+
+            pinnedPawns &= pinnedPawns - 1;
+        }
+
+        return false;
+    }
+
+    private static bool HasPawnDestination(Position position, bool isWhite, Bitboard pawns, Bitboard targets)
+    {
+        var them = isWhite ? position.BlackPieces : position.WhitePieces;
+        var empty = ~position.AllPieces;
+        Bitboard singlePushes = (isWhite ? pawns << 8 : pawns >> 8) & empty;
+        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Rank4 : Rank5);
+        var westPawns = pawns & ~Constants.FileA;
+        var eastPawns = pawns & ~Constants.FileH;
+        Bitboard westCaptures = (isWhite ? westPawns << 7 : westPawns >> 9) & them;
+        Bitboard eastCaptures = (isWhite ? eastPawns << 9 : eastPawns >> 7) & them;
+
+        return ((singlePushes | doublePushes | westCaptures | eastCaptures) & targets).IsNotEmpty();
+    }
+
+    private static bool HasEnPassantMove(Position position, bool isWhite, Square kingSquare)
+    {
+        var enPassantTarget = position.LegalEnPassantTarget;
+        if (enPassantTarget == Square.None)
+        {
+            return false;
+        }
+
+        var candidates = (isWhite ? AttackTables.BlackPawnAttacks : AttackTables.WhitePawnAttacks)[(int)enPassantTarget]
+            & (isWhite ? position.WhitePawns : position.BlackPawns);
+        while (candidates.IsNotEmpty())
+        {
+            if (IsEnPassantLegal(position, isWhite, kingSquare, candidates.GetFirstSquare(), enPassantTarget))
+            {
+                return true;
+            }
+
+            candidates &= candidates - 1;
+        }
+
+        return false;
     }
 
     private const ulong Rank1 = 0xFFUL;
