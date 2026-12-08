@@ -1,7 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 
 namespace ChessLite.Benchmarks;
 
@@ -31,23 +30,28 @@ public class UciParsingBenchmarks
             "Promotion",
             "8/P6k/8/8/8/8/8/6K1 w - - 0 1",
             "a7a8q"),
+        new UciScenario(
+            "Malformed",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "e2e9"),
     ];
 
     [ParamsSource(nameof(UciScenarios))]
     public UciScenario Scenario { get; set; } = null!;
 
-    public Position Position { get; set; } = null!;
+    private Game _game = null!;
 
     [IterationSetup]
     public void Setup()
     {
-        Position = Fen.Parse(Scenario.Fen);
+        _game = new Game(Fen.Parse(Scenario.Fen));
     }
 
     [Benchmark]
     public Move ParseUci()
     {
-        return UciParser.MoveFromUci(Position, Scenario.Uci);
+        _game.TryParseUciMove(Scenario.Uci, out var move);
+        return move;
     }
 
     public class UciScenario(string label, string fen, string uci)

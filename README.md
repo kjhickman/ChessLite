@@ -37,6 +37,12 @@ foreach (var move in game.GetLegalMoves())
 Span<Move> movesBuffer = stackalloc Move[218];
 var moveCount = game.WriteLegalMoves(movesBuffer);
 
+// Resolve a UCI move to a legal move without playing it
+if (game.TryParseUciMove("e2e4", out var parsedMove))
+{
+    Console.WriteLine(game.GivesCheck(parsedMove));
+}
+
 // Make a move using UCI notation
 game.MakeUciMove("e2e4");
 

@@ -88,6 +88,20 @@ public class GameMoveTests
     }
 
     [Test]
+    [Arguments("e2")]
+    [Arguments("e2e9")]
+    [Arguments("E2E4")]
+    [Arguments("garbage")]
+    public async Task MakeUciMove_MalformedText_ThrowsArgumentException(string uci)
+    {
+        var game = new Game();
+
+        var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci));
+
+        await Assert.That(exception.ParamName).IsEqualTo("uciMove");
+    }
+
+    [Test]
     public async Task WriteLegalMovesFrom_InitialPawn_ReturnsPawnMoves()
     {
         var game = new Game();

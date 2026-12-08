@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -216,6 +217,29 @@ public class Game
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
     {
         return MoveGeneration.TryGetLegalMove(Position, from, to, promotion, out move);
+    }
+
+    /// <summary>
+    /// Parses a move in strict lowercase UCI notation and gets the matching legal move for the current position without playing it.
+    /// </summary>
+    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c> or <c>e7e8q</c>.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in the current position.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not change the game, does not allocate, and does not throw.
+    /// </remarks>
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, out Move move)
+    {
+        if (!UciParser.TryParse(uciMove, out var from, out var to, out var promotion))
+        {
+            move = Move.NullMove;
+            return false;
+        }
+
+        return TryGetLegalMove(from, to, promotion, out move);
     }
 
     /// <summary>
@@ -446,22 +470,34 @@ public class Game
     /// Parses a move in UCI notation and applies it if it is legal.
     /// </summary>
     /// <param name="uciMove">The UCI move string.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove)
     {
-        var parsedMove = UciParser.MoveFromUci(Position, uciMove);
-        MakeMove(parsedMove);
+        if (!TryParseUciMove(uciMove, out var legalMove))
+        {
+            ThrowInvalidUciMove(nameof(uciMove));
+        }
+
+        MakeMoveUnchecked(legalMove);
     }
 
     /// <summary>Parses and makes a legal move in UCI notation and reports the piece changes.</summary>
     /// <param name="uciMove">The UCI move string.</param>
     /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove, out MoveDelta delta)
     {
-        var parsedMove = UciParser.MoveFromUci(Position, uciMove);
-        MakeMove(parsedMove, out delta);
+        if (!TryParseUciMove(uciMove, out var legalMove))
+        {
+            ThrowInvalidUciMove(nameof(uciMove));
+        }
+
+        MakeMoveUnchecked(legalMove, out delta);
     }
+
+    [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowInvalidUciMove(string paramName) =>
+        throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
 
     /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
