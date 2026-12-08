@@ -219,6 +219,29 @@ public class Game
     }
 
     /// <summary>
+    /// Parses a move in strict lowercase UCI notation and gets the matching legal move for the current position without playing it.
+    /// </summary>
+    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c> or <c>e7e8q</c>.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in the current position.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not change the game, does not allocate, and does not throw.
+    /// </remarks>
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, out Move move)
+    {
+        if (!UciParser.TryParse(uciMove, out var from, out var to, out var promotion))
+        {
+            move = Move.NullMove;
+            return false;
+        }
+
+        return TryGetLegalMove(from, to, promotion, out move);
+    }
+
+    /// <summary>
     /// Gets an enumerable collection of all legal moves for the current position.
     /// </summary>
     /// <returns>An enumerable collection of legal moves.</returns>
