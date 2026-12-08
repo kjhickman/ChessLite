@@ -86,7 +86,11 @@ public readonly struct Move : IEquatable<Move>
         get => PromotionPieceType == PieceType.None ? PieceType : PromotionPieceType;
     }
 
-    internal Square CaptureSquare
+    /// <summary>
+    /// Gets the square of the captured piece. Differs from <see cref="To"/> only for en passant.
+    /// Meaningful only when <see cref="IsCapture"/> is <c>true</c>; for a non-capture it returns <see cref="To"/>.
+    /// </summary>
+    public Square CaptureSquare
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => SpecialMoveType == SpecialMoveType.EnPassant ? (Square)((int)To ^ 8) : To;
