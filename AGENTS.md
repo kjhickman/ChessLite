@@ -74,6 +74,7 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 **Documentation**: XML comments required for all public APIs. See `src/ChessLite/State/Position.cs` for examples.
 **Comments**: Do not write `//` or `/* */` comments; make the code clear through names and structure instead. Any comment that remains must be approved by the user. XML doc comments on public APIs are the exception.
 **Commits**: Conventional Commits subject line only (e.g. `fix: deterministic zobrist keys`). Aim for 50 characters, 72 at most. No body.
+**Merging**: Merge PRs with `gh pr merge --rebase`. Never squash or create a merge commit. Every branch commit lands on `main`, so each one must build, pass tests, and follow the commit rules.
 
 ### Important Technical Details
 
