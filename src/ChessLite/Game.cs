@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using ChessLite.Movement;
 using ChessLite.Parsing;
@@ -469,22 +470,34 @@ public class Game
     /// Parses a move in UCI notation and applies it if it is legal.
     /// </summary>
     /// <param name="uciMove">The UCI move string.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove)
     {
-        var parsedMove = UciParser.MoveFromUci(Position, uciMove);
-        MakeMove(parsedMove);
+        if (!TryParseUciMove(uciMove, out var legalMove))
+        {
+            ThrowInvalidUciMove(nameof(uciMove));
+        }
+
+        MakeMoveUnchecked(legalMove);
     }
 
     /// <summary>Parses and makes a legal move in UCI notation and reports the piece changes.</summary>
     /// <param name="uciMove">The UCI move string.</param>
     /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove, out MoveDelta delta)
     {
-        var parsedMove = UciParser.MoveFromUci(Position, uciMove);
-        MakeMove(parsedMove, out delta);
+        if (!TryParseUciMove(uciMove, out var legalMove))
+        {
+            ThrowInvalidUciMove(nameof(uciMove));
+        }
+
+        MakeMoveUnchecked(legalMove, out delta);
     }
+
+    [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowInvalidUciMove(string paramName) =>
+        throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
 
     /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
