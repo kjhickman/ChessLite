@@ -132,220 +132,93 @@ internal static class PgnParser
 
         private PgnResult? ParseMoveText()
         {
-            while (_index < _pgn.Length)
+            while (true)
             {
-                SkipWhitespace();
-                if (_index >= _pgn.Length)
+                var token = PgnLexer.Next(_pgn, ref _index);
+                switch (token.Kind)
                 {
-                    return null;
+                    case PgnTokenKind.End:
+                        return null;
+                    case PgnTokenKind.UnclosedComment:
+                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                    case PgnTokenKind.VariationStart:
+                        SkipVariation();
+                        break;
+                    case PgnTokenKind.VariationEnd:
+                        throw new ArgumentException("Unexpected variation end.", nameof(_pgn));
+                    case PgnTokenKind.OpenBracket:
+                        throw new ArgumentException("Unexpected tag in movetext.", nameof(_pgn));
+                    case PgnTokenKind.Result:
+                        ValidateEndOfRecord();
+                        return token.Result;
+                    case PgnTokenKind.Symbol:
+                        PlayMove(token.Body(_pgn));
+                        break;
                 }
+            }
+        }
 
-                var current = _pgn[_index];
-                if (current == '{')
-                {
-                    SkipBraceComment();
-                    continue;
-                }
-
-                if (current == ';')
-                {
-                    SkipLineComment();
-                    continue;
-                }
-
-                if (current == '(')
-                {
-                    SkipVariation();
-                    continue;
-                }
-
-                if (current == '$')
-                {
-                    SkipNag();
-                    continue;
-                }
-
-                if (current == '[')
-                {
-                    throw new ArgumentException("Unexpected tag in movetext.", nameof(_pgn));
-                }
-
-                var token = ReadToken();
-                if (token.IsEmpty)
-                {
-                    continue;
-                }
-
-                if (PgnResultCodec.TryParse(token, out var result))
-                {
-                    ValidateEndOfRecord();
-                    return result;
-                }
-
-                token = StripMoveNumber(token);
-                if (token.IsEmpty)
-                {
-                    continue;
-                }
-
-                token = SanParser.TrimAnnotations(token);
-                if (token.IsEmpty)
-                {
-                    continue;
-                }
-
-                var move = PgnParser.MatchSanMove(_game.Position, token);
-                _game.MakeMoveUnchecked(move);
+        private void PlayMove(ReadOnlySpan<char> symbol)
+        {
+            var san = SanParser.TrimAnnotations(StripMoveNumber(symbol));
+            if (san.IsEmpty)
+            {
+                return;
             }
 
-            return null;
+            var move = PgnParser.MatchSanMove(_game.Position, san);
+            _game.MakeMoveUnchecked(move);
         }
 
         private void ValidateEndOfRecord()
         {
-            while (_index < _pgn.Length)
+            while (true)
             {
-                SkipWhitespace();
-                if (_index >= _pgn.Length)
+                var token = PgnLexer.Next(_pgn, ref _index);
+                switch (token.Kind)
                 {
-                    return;
+                    case PgnTokenKind.End:
+                        return;
+                    case PgnTokenKind.BraceComment or PgnTokenKind.LineComment:
+                        break;
+                    case PgnTokenKind.UnclosedComment:
+                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                    default:
+                        throw new ArgumentException("Unexpected content after PGN result.", nameof(_pgn));
                 }
-
-                if (_pgn[_index] == '{')
-                {
-                    SkipBraceComment();
-                    continue;
-                }
-
-                if (_pgn[_index] == ';')
-                {
-                    SkipLineComment();
-                    continue;
-                }
-
-                throw new ArgumentException("Unexpected content after PGN result.", nameof(_pgn));
-            }
-        }
-
-        private ReadOnlySpan<char> ReadToken()
-        {
-            var start = _index;
-            while (_index < _pgn.Length)
-            {
-                var current = _pgn[_index];
-                if (char.IsWhiteSpace(current) || current is '{' or '(' or ';' or '$')
-                {
-                    break;
-                }
-
-                if (current == ')')
-                {
-                    throw new ArgumentException("Unexpected variation end.", nameof(_pgn));
-                }
-
-                if (current == '[')
-                {
-                    throw new ArgumentException("Unexpected tag in movetext.", nameof(_pgn));
-                }
-
-                _index++;
-            }
-
-            return _pgn[start.._index];
-        }
-
-        private void SkipWhitespace()
-        {
-            while (_index < _pgn.Length && char.IsWhiteSpace(_pgn[_index]))
-            {
-                _index++;
-            }
-        }
-
-        private void SkipBraceComment()
-        {
-            _index++;
-            var closeIndex = _pgn[_index..].IndexOf('}');
-            if (closeIndex < 0)
-            {
-                throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
-            }
-
-            _index += closeIndex + 1;
-        }
-
-        private void SkipLineComment()
-        {
-            _index++;
-            while (_index < _pgn.Length)
-            {
-                var current = _pgn[_index];
-                if (current == '\n')
-                {
-                    _index++;
-                    return;
-                }
-
-                if (current == '\r')
-                {
-                    _index++;
-                    if (_index < _pgn.Length && _pgn[_index] == '\n')
-                    {
-                        _index++;
-                    }
-                    return;
-                }
-
-                _index++;
             }
         }
 
         private void SkipVariation()
         {
-            var depth = 0;
-            while (_index < _pgn.Length)
+            var depth = 1;
+            while (true)
             {
-                var current = _pgn[_index];
-                if (current == '(')
+                var token = PgnLexer.Next(_pgn, ref _index);
+                switch (token.Kind)
                 {
-                    depth++;
-                    _index++;
-                    continue;
-                }
+                    case PgnTokenKind.VariationStart:
+                        depth++;
+                        break;
+                    case PgnTokenKind.VariationEnd:
+                        depth--;
+                        if (depth == 0)
+                        {
+                            return;
+                        }
 
-                if (current == ')')
-                {
-                    depth--;
-                    _index++;
-                    if (depth == 0)
-                    {
-                        return;
-                    }
-                    continue;
+                        break;
+                    case PgnTokenKind.UnclosedComment:
+                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                    case PgnTokenKind.End:
+                        throw new ArgumentException("Unterminated PGN variation.", nameof(_pgn));
                 }
-
-                if (current == '{')
-                {
-                    SkipBraceComment();
-                    continue;
-                }
-
-                if (current == ';')
-                {
-                    SkipLineComment();
-                    continue;
-                }
-
-                _index++;
             }
-
-            throw new ArgumentException("Unterminated PGN variation.", nameof(_pgn));
         }
 
-        private void SkipNag()
+        private void SkipWhitespace()
         {
-            _index++;
-            while (_index < _pgn.Length && char.IsDigit(_pgn[_index]))
+            while (_index < _pgn.Length && char.IsWhiteSpace(_pgn[_index]))
             {
                 _index++;
             }
@@ -375,6 +248,12 @@ internal static class PgnParser
 
         private void NormalizeSetup(Position initialPosition)
         {
+            if (!_headers.ContainsKey("FEN"))
+            {
+                _headers.Remove("SetUp");
+                return;
+            }
+
             var initialFen = Fen.Format(initialPosition);
             if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
             {
