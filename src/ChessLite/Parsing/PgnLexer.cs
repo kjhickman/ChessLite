@@ -41,15 +41,20 @@ internal readonly struct PgnToken
     internal ReadOnlySpan<char> Body(ReadOnlySpan<char> text) => text[BodyStart..BodyEnd];
 }
 
+internal enum PgnTagSectionStatus : byte
+{
+    Complete,
+    EndOfText,
+    UnclosedTag,
+}
+
 internal static class PgnLexer
 {
+    internal static PgnTagError InvalidTag => TagSyntaxError("Invalid PGN tag.");
+
     internal static PgnToken Next(ReadOnlySpan<char> text, ref int index)
     {
-        while (index < text.Length && char.IsWhiteSpace(text[index]))
-        {
-            index++;
-        }
-
+        SkipWhitespace(text, ref index);
         var start = index;
         if (start == text.Length)
         {
@@ -84,7 +89,126 @@ internal static class PgnLexer
         }
     }
 
+    internal static PgnTagSectionStatus ReadTagSection(
+        ReadOnlySpan<char> text,
+        ref int index,
+        Dictionary<string, string> headers,
+        ref PgnTagError firstError)
+    {
+        while (true)
+        {
+            SkipWhitespace(text, ref index);
+            if (index == text.Length)
+            {
+                return PgnTagSectionStatus.EndOfText;
+            }
+
+            if (text[index] != '[')
+            {
+                return PgnTagSectionStatus.Complete;
+            }
+
+            var pairStart = index;
+            var status = ReadTagPair(text, ref index, headers, out var error);
+            if (status == TagPairStatus.Unclosed)
+            {
+                index = pairStart;
+                return PgnTagSectionStatus.UnclosedTag;
+            }
+
+            if (firstError.IsNone)
+            {
+                firstError = error;
+            }
+
+            if (status == TagPairStatus.Malformed)
+            {
+                SkipToLineBreak(text, ref index);
+            }
+        }
+    }
+
     internal static bool IsLineBreak(char character) => character is '\n' or '\r';
+
+    private static TagPairStatus ReadTagPair(
+        ReadOnlySpan<char> text,
+        ref int index,
+        Dictionary<string, string> headers,
+        out PgnTagError error)
+    {
+        error = InvalidTag;
+        index++;
+        var nameStart = index;
+        while (index < text.Length && !char.IsWhiteSpace(text[index]) && text[index] != ']')
+        {
+            index++;
+        }
+
+        var name = text[nameStart..index];
+        if (name.IsEmpty)
+        {
+            return TagPairStatus.Malformed;
+        }
+
+        SkipWhitespace(text, ref index);
+        if (index == text.Length)
+        {
+            return TagPairStatus.Unclosed;
+        }
+
+        if (text[index] != '"')
+        {
+            return TagPairStatus.Malformed;
+        }
+
+        var quoted = QuotedString.TryRead(text, ref index, out var value);
+        if (value is null)
+        {
+            error = TagSyntaxError(quoted == QuotedStringStatus.InvalidEscape
+                ? "Invalid PGN tag escape."
+                : "Unterminated PGN tag.");
+            return TagPairStatus.Malformed;
+        }
+
+        SkipWhitespace(text, ref index);
+        if (index == text.Length)
+        {
+            return TagPairStatus.Unclosed;
+        }
+
+        if (text[index] != ']')
+        {
+            return TagPairStatus.Malformed;
+        }
+
+        index++;
+        var tagName = name.ToString();
+        error = PgnHeader.Check(tagName, value);
+        if (!headers.TryAdd(tagName, value) && error.IsNone)
+        {
+            error = TagSyntaxError($"Duplicate PGN tag '{tagName}'.");
+        }
+
+        return TagPairStatus.Read;
+    }
+
+    private static PgnTagError TagSyntaxError(string message) => new(message, "_pgn");
+
+    private static void SkipWhitespace(ReadOnlySpan<char> text, ref int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+    }
+
+    private static void SkipToLineBreak(ReadOnlySpan<char> text, ref int index)
+    {
+        while (index < text.Length && !IsLineBreak(text[index]))
+        {
+            index++;
+        }
+    }
 
     private static PgnToken ReadBraceComment(ReadOnlySpan<char> text, ref int index)
     {
@@ -131,5 +255,12 @@ internal static class PgnLexer
     private static bool EndsSymbol(char character)
     {
         return char.IsWhiteSpace(character) || character is '{' or '(' or ')' or ';' or '$' or '[';
+    }
+
+    private enum TagPairStatus : byte
+    {
+        Read,
+        Unclosed,
+        Malformed,
     }
 }

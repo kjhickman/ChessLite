@@ -1,4 +1,3 @@
-using System.Text;
 using ChessLite.Movement;
 using ChessLite.State;
 
@@ -8,8 +7,27 @@ internal static class PgnParser
 {
     internal static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
-        var parser = new Parser(pgn);
-        return parser.Parse();
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        var index = 0;
+        PgnTagError error = default;
+        var status = PgnLexer.ReadTagSection(pgn, ref index, headers, ref error);
+        if (status == PgnTagSectionStatus.UnclosedTag && error.IsNone)
+        {
+            error = PgnLexer.InvalidTag;
+        }
+
+        if (!error.IsNone)
+        {
+            throw error.ToException();
+        }
+
+        return Build(headers, pgn, index);
+    }
+
+    internal static PgnRecord Build(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart)
+    {
+        var builder = new RecordBuilder(headers, pgn, movetextStart);
+        return builder.Build();
     }
 
     internal static Move MatchSanMove(Position position, ReadOnlySpan<char> san)
@@ -17,7 +35,7 @@ internal static class PgnParser
         return SanParser.MatchMove(position, san);
     }
 
-    private ref struct Parser
+    private ref struct RecordBuilder
     {
         private readonly ReadOnlySpan<char> _pgn;
         private readonly Dictionary<string, string> _headers;
@@ -26,21 +44,19 @@ internal static class PgnParser
         private int _index;
         private int _plies;
 
-        internal Parser(ReadOnlySpan<char> pgn)
+        internal RecordBuilder(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart)
         {
             _pgn = pgn;
-            _headers = new Dictionary<string, string>(StringComparer.Ordinal);
+            _headers = headers;
             _game = new Game();
             _comments = default;
-            _index = 0;
+            _index = movetextStart;
             _plies = 0;
         }
 
-        internal PgnRecord Parse()
+        internal PgnRecord Build()
         {
-            ParseTags();
-            var initialPosition = _game.Position.Clone();
-            NormalizeSetup(initialPosition);
+            var initialPosition = SetUpInitialPosition();
             var movetextResult = ParseMoveText();
             var result = NormalizeResult(movetextResult);
             var mainline = _game.GetMoveHistory().ToArray();
@@ -53,87 +69,29 @@ internal static class PgnParser
                 _comments.ToArray(mainline.Length));
         }
 
-        private void ParseTags()
+        private Position SetUpInitialPosition()
         {
-            SkipWhitespace();
-            while (_index < _pgn.Length && _pgn[_index] == '[')
+            if (!_headers.TryGetValue("FEN", out var fen))
             {
-                ParseTag();
-                SkipWhitespace();
-            }
-        }
-
-        private void ParseTag()
-        {
-            _index++;
-            var nameStart = _index;
-            while (_index < _pgn.Length && !char.IsWhiteSpace(_pgn[_index]) && _pgn[_index] != ']')
-            {
-                _index++;
+                _headers.Remove("SetUp");
+                return _game.Position.Clone();
             }
 
-            if (_index == nameStart)
+            _game.ResetPositionOwned(Fen.Parse(fen));
+            var initialPosition = _game.Position.Clone();
+            var initialFen = Fen.Format(initialPosition);
+            if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
             {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
+                _headers.Remove("SetUp");
+                _headers.Remove("FEN");
+            }
+            else
+            {
+                _headers["SetUp"] = "1";
+                _headers["FEN"] = initialFen;
             }
 
-            var tagName = _pgn[nameStart.._index].ToString();
-            SkipWhitespace();
-            if (_index >= _pgn.Length || _pgn[_index] != '"')
-            {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
-
-            _index++;
-            var valueBuilder = new StringBuilder();
-            var terminated = false;
-            while (_index < _pgn.Length)
-            {
-                var current = _pgn[_index++];
-                if (current == '"')
-                {
-                    terminated = true;
-                    break;
-                }
-
-                if (current != '\\')
-                {
-                    valueBuilder.Append(current);
-                    continue;
-                }
-
-                if (_index >= _pgn.Length || _pgn[_index] is not ('\\' or '"'))
-                {
-                    throw new ArgumentException("Invalid PGN tag escape.", nameof(_pgn));
-                }
-
-                valueBuilder.Append(_pgn[_index++]);
-            }
-
-            if (!terminated)
-            {
-                throw new ArgumentException("Unterminated PGN tag.", nameof(_pgn));
-            }
-
-            SkipWhitespace();
-            if (_index >= _pgn.Length || _pgn[_index] != ']')
-            {
-                throw new ArgumentException("Invalid PGN tag.", nameof(_pgn));
-            }
-            _index++;
-
-            var value = valueBuilder.ToString();
-            PgnHeader.Validate(tagName, value);
-
-            if (!_headers.TryAdd(tagName, value))
-            {
-                throw new ArgumentException($"Duplicate PGN tag '{tagName}'.", nameof(_pgn));
-            }
-
-            if (tagName.Equals("FEN", StringComparison.Ordinal))
-            {
-                _game.ResetPositionOwned(Fen.Parse(value));
-            }
+            return initialPosition;
         }
 
         private PgnResult? ParseMoveText()
@@ -234,14 +192,6 @@ internal static class PgnParser
             }
         }
 
-        private void SkipWhitespace()
-        {
-            while (_index < _pgn.Length && char.IsWhiteSpace(_pgn[_index]))
-            {
-                _index++;
-            }
-        }
-
         private PgnResult NormalizeResult(PgnResult? movetextResult)
         {
             if (_headers.TryGetValue("Result", out var headerValue))
@@ -262,26 +212,6 @@ internal static class PgnParser
             var result = movetextResult ?? PgnResult.Unknown;
             _headers.Add("Result", PgnResultCodec.Format(result));
             return result;
-        }
-
-        private void NormalizeSetup(Position initialPosition)
-        {
-            if (!_headers.ContainsKey("FEN"))
-            {
-                _headers.Remove("SetUp");
-                return;
-            }
-
-            var initialFen = Fen.Format(initialPosition);
-            if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
-            {
-                _headers.Remove("SetUp");
-                _headers.Remove("FEN");
-                return;
-            }
-
-            _headers["SetUp"] = "1";
-            _headers["FEN"] = initialFen;
         }
 
         private static ReadOnlySpan<char> StripMoveNumber(ReadOnlySpan<char> token)

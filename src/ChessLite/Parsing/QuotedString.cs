@@ -23,11 +23,7 @@ internal static class QuotedString
                     index = i + 1;
                     return QuotedStringStatus.Read;
                 case '\\':
-                    if (i + 1 == text.Length)
-                    {
-                        return QuotedStringStatus.Unterminated;
-                    }
-                    if (text[i + 1] is not ('\\' or '"'))
+                    if (i + 1 == text.Length || text[i + 1] is not ('\\' or '"'))
                     {
                         return QuotedStringStatus.InvalidEscape;
                     }

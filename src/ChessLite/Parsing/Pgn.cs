@@ -181,40 +181,63 @@ public static class Pgn
     }
 }
 
+internal readonly record struct PgnTagError(string? Message, string? ParameterName = null, bool IsNotSupported = false)
+{
+    internal bool IsNone => Message is null;
+
+    internal Exception ToException()
+    {
+        return IsNotSupported
+            ? new NotSupportedException(Message)
+            : new ArgumentException(Message, ParameterName);
+    }
+}
+
 internal static class PgnHeader
 {
-    internal static void Validate(string? name, string? value)
+    internal static PgnTagError Check(string? name, string? value)
     {
         if (string.IsNullOrEmpty(name))
         {
-            throw new ArgumentException("PGN header names cannot be empty.");
+            return new PgnTagError("PGN header names cannot be empty.");
         }
 
         foreach (var character in name)
         {
             if (!char.IsAsciiLetterOrDigit(character) && character != '_')
             {
-                throw new ArgumentException($"Invalid PGN header name '{name}'.");
+                return new PgnTagError($"Invalid PGN header name '{name}'.");
             }
         }
 
         if (value is null)
         {
-            throw new ArgumentException($"PGN header '{name}' cannot have a null value.");
+            return new PgnTagError($"PGN header '{name}' cannot have a null value.");
         }
 
         foreach (var character in value)
         {
             if (char.IsControl(character))
             {
-                throw new ArgumentException($"PGN header '{name}' contains a control character.");
+                return new PgnTagError($"PGN header '{name}' contains a control character.");
             }
         }
 
         if (name.Equals("Variant", StringComparison.Ordinal)
             && !value.Equals("Standard", StringComparison.OrdinalIgnoreCase))
         {
-            throw new NotSupportedException($"PGN variant '{value}' is not supported.");
+            return new PgnTagError($"PGN variant '{value}' is not supported.", IsNotSupported: true);
+        }
+
+        return default;
+    }
+
+    internal static void Validate(string? name, string? value)
+    {
+        var error = Check(name, value);
+        if (!error.IsNone)
+        {
+            throw error.ToException();
         }
     }
 }
