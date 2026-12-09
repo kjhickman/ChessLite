@@ -41,6 +41,34 @@ public static class Pgn
     }
 
     /// <summary>
+    /// Reads every game in a PGN source, one at a time, in source order.
+    /// </summary>
+    /// <param name="reader">The source. It is read forward one line at a time and is not disposed.</param>
+    /// <returns>
+    /// A lazy, single-pass sequence with one <see cref="PgnEntry"/> per game. A malformed game yields an entry
+    /// whose <see cref="PgnEntry.TryParse"/> returns <see langword="false"/>, and reading continues where that game ends.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// Each game's tag section is read as the game is reached. Its moves are matched only when
+    /// <see cref="PgnEntry.Parse"/> or <see cref="PgnEntry.TryParse"/> is called, so listing the headers of every
+    /// game builds no position. Memory use is bounded by the longest game, not by the source.
+    /// </para>
+    /// <para>
+    /// A game ends at its result token, or at a line whose first non-blank character is <c>[</c> when that line
+    /// follows a blank line or the game's movetext is outside any comment or variation. A line that starts with
+    /// <c>[%</c> inside a comment does not end the game. Comments between games, and lines that start with
+    /// <c>%</c> outside a comment, are skipped.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="reader"/> is <see langword="null"/>.</exception>
+    public static IEnumerable<PgnEntry> ReadGames(TextReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        return PgnGameReader.Read(reader);
+    }
+
+    /// <summary>
     /// Creates an immutable PGN record from a mutable game.
     /// </summary>
     /// <param name="game">The game to snapshot.</param>
