@@ -605,6 +605,44 @@ public class Game
     }
 
     /// <summary>
+    /// Determines whether one side lacks the material to checkmate by any series of legal moves.
+    /// </summary>
+    /// <param name="side">The side whose mating material is judged.</param>
+    /// <returns><see langword="true"/> if <paramref name="side"/> cannot checkmate. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// A lone king cannot checkmate. A king with one knight, or with bishops on one square color only, cannot checkmate a lone king.
+    /// Bishops on one square color also cannot checkmate a king whose only other pieces are bishops on that same color.
+    /// Any other material can checkmate. <see cref="PositionStatus.HasInsufficientMaterial"/>
+    /// is the two-sided check, which is <see langword="true"/> when neither side can checkmate. Does not allocate.
+    /// </remarks>
+    public bool HasInsufficientMaterial(PlayerColor side)
+    {
+        var white = side == PlayerColor.White;
+        var army = white ? Position.WhitePieces & ~Position.WhiteKing : Position.BlackPieces & ~Position.BlackKing;
+        var knights = white ? Position.WhiteKnights : Position.BlackKnights;
+        var bishops = white ? Position.WhiteBishops : Position.BlackBishops;
+        var defenderArmy = white ? Position.BlackPieces & ~Position.BlackKing : Position.WhitePieces & ~Position.WhiteKing;
+        var defenderBishops = white ? Position.BlackBishops : Position.WhiteBishops;
+
+        if (army.IsEmpty())
+        {
+            return true;
+        }
+
+        if (army == knights)
+        {
+            return knights.Count() == 1 && defenderArmy.IsEmpty();
+        }
+
+        if (army == bishops)
+        {
+            return defenderArmy == defenderBishops && AreOnOneSquareColor(bishops | defenderBishops);
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gets the number of occurrences of the current position in the available repetition history.
     /// The current position is included in the count, and null moves create a history boundary.
     /// </summary>
@@ -828,8 +866,11 @@ public class Game
             return bishops.IsEmpty() && knights.Count() == 1;
         }
 
-        return bishops.IsEmpty()
-            || (bishops & DarkSquares).IsEmpty()
-            || (bishops & ~DarkSquares).IsEmpty();
+        return AreOnOneSquareColor(bishops);
+    }
+
+    private static bool AreOnOneSquareColor(Bitboard bishops)
+    {
+        return (bishops & DarkSquares).IsEmpty() || (bishops & ~DarkSquares).IsEmpty();
     }
 }

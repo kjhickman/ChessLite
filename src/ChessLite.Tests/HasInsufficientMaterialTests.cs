@@ -1,0 +1,160 @@
+using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
+
+namespace ChessLite.Tests;
+
+public class HasInsufficientMaterialTests
+{
+    private static readonly Square[] WhiteKnightSquares = [Square.b1, Square.g1];
+    private static readonly Square[] WhiteLightBishopSquares = [Square.d1, Square.f1];
+    private static readonly Square[] WhiteDarkBishopSquares = [Square.c1, Square.a3];
+    private static readonly Square[] BlackKnightSquares = [Square.b8, Square.g8];
+    private static readonly Square[] BlackLightBishopSquares = [Square.c8, Square.a6];
+    private static readonly Square[] BlackDarkBishopSquares = [Square.d8, Square.f8];
+
+    [Test]
+    public async Task HasInsufficientMaterial_WhenLoneKingFacesQueen_ReturnsTrueForLoneKing()
+    {
+        var game = new Game(Fen.Parse("4k3/8/1q6/8/8/8/8/7K w - - 0 1"));
+
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_WhenKnightFacesLoneKing_ReturnsTrue()
+    {
+        var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
+
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_WhenKnightFacesRook_ReturnsFalse()
+    {
+        var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/R3K3 w - - 0 1"));
+
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_WhenBishopFacesSameColorBishop_ReturnsTrue()
+    {
+        var game = new Game(Fen.Parse("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
+
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsTrue();
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_WhenBishopFacesOppositeColorBishop_ReturnsFalse()
+    {
+        var game = new Game(Fen.Parse("1b2k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
+
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsFalse();
+        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", PlayerColor.White)]
+    [Arguments("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", PlayerColor.White)]
+    [Arguments("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1", PlayerColor.White)]
+    [Arguments("4k3/4p3/8/8/8/8/8/4K3 w - - 0 1", PlayerColor.Black)]
+    [Arguments("r3k3/8/8/8/8/8/8/4K3 w - - 0 1", PlayerColor.Black)]
+    [Arguments("q3k3/8/8/8/8/8/8/4K3 w - - 0 1", PlayerColor.Black)]
+    public async Task HasInsufficientMaterial_WhenSideHasPawnRookOrQueen_ReturnsFalse(string fen, PlayerColor side)
+    {
+        var game = new Game(Fen.Parse(fen));
+
+        await Assert.That(game.HasInsufficientMaterial(side)).IsFalse();
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_ForEveryMinorPieceMaterialSet_AgreesWithTwoSidedCheck()
+    {
+        var mismatches = new List<string>();
+        var positions = 0;
+
+        foreach (var (whiteKnights, whiteBishops) in MinorPieceArmies(WhiteKnightSquares, WhiteLightBishopSquares, WhiteDarkBishopSquares))
+        {
+            foreach (var (blackKnights, blackBishops) in MinorPieceArmies(BlackKnightSquares, BlackLightBishopSquares, BlackDarkBishopSquares))
+            {
+                var setup = PositionSetup.CreateEmpty();
+                setup.WhiteKing = Bitboard.Mask(Square.e1);
+                setup.BlackKing = Bitboard.Mask(Square.e8);
+                setup.WhiteKnights = whiteKnights;
+                setup.WhiteBishops = whiteBishops;
+                setup.BlackKnights = blackKnights;
+                setup.BlackBishops = blackBishops;
+                var game = new Game(setup.Build());
+                setup.WhiteToMove = false;
+                var blackToMove = new Game(setup.Build());
+                var fen = Fen.Format(game);
+                positions++;
+
+                if (game.IsInCheck() || blackToMove.IsInCheck())
+                {
+                    mismatches.Add($"{fen}: a king is in check");
+                    continue;
+                }
+
+                var twoSided = game.GetPositionStatus().HasInsufficientMaterial;
+                var oneSided = game.HasInsufficientMaterial(PlayerColor.White)
+                    && game.HasInsufficientMaterial(PlayerColor.Black);
+                if (twoSided != oneSided)
+                {
+                    mismatches.Add($"{fen}: two-sided {twoSided}, one-sided {oneSided}");
+                }
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(positions).IsEqualTo(324);
+    }
+
+    [Test]
+    public async Task HasInsufficientMaterial_RepeatedQueriesDoNotAllocate()
+    {
+        var game = new Game(Fen.Parse("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
+        _ = game.HasInsufficientMaterial(PlayerColor.White);
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1_000; i++)
+        {
+            _ = game.HasInsufficientMaterial(PlayerColor.White);
+            _ = game.HasInsufficientMaterial(PlayerColor.Black);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    private static IEnumerable<(Bitboard Knights, Bitboard Bishops)> MinorPieceArmies(
+        Square[] knightSquares, Square[] lightBishopSquares, Square[] darkBishopSquares)
+    {
+        for (var knights = 0; knights <= 2; knights++)
+        {
+            for (var bishops = 0; bishops <= 2; bishops++)
+            {
+                for (var darkBishops = 0; darkBishops <= bishops; darkBishops++)
+                {
+                    yield return (
+                        Occupy(knightSquares, knights),
+                        Occupy(lightBishopSquares, bishops - darkBishops) | Occupy(darkBishopSquares, darkBishops));
+                }
+            }
+        }
+    }
+
+    private static Bitboard Occupy(Square[] squares, int count)
+    {
+        Bitboard occupied = 0UL;
+        for (var i = 0; i < count; i++)
+        {
+            occupied |= Bitboard.Mask(squares[i]);
+        }
+
+        return occupied;
+    }
+}
