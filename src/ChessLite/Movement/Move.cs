@@ -51,7 +51,7 @@ public readonly struct Move : IEquatable<Move>
         get
         {
             var promotion = (_packed >> PromotedPieceTypeOffset) & 0xF;
-            return (PromotedPieceType)(promotion > (int)PieceType.WhiteKing ? promotion - 6 : promotion);
+            return (PromotedPieceType)(((PieceType)promotion).IsBlack() ? promotion - 6 : promotion);
         }
     }
 
@@ -115,7 +115,7 @@ public readonly struct Move : IEquatable<Move>
     {
         var promotion = promotedPieceType == PromotedPieceType.None
             ? 0
-            : (int)promotedPieceType + (pieceType > PieceType.WhiteKing ? 6 : 0);
+            : (int)promotedPieceType + (pieceType.IsBlack() ? 6 : 0);
         _packed = (int)from | ((int)to << TargetSquareOffset) | (promotion << PromotedPieceTypeOffset) |
                   ((int)pieceType << PieceTypeOffset) | ((int)capturedPieceType << CapturedPieceTypeOffset) |
                   (isCapture ? 1 << IsCaptureOffset : 0) | ((int)moveType << MoveTypeOffset);

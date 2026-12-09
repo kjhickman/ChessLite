@@ -404,7 +404,7 @@ internal static class MoveGeneration
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsOwnPiece(PieceType piece, bool isWhite)
     {
-        return piece != PieceType.None && (piece <= PieceType.WhiteKing) == isWhite;
+        return piece != PieceType.None && piece.IsWhite() == isWhite;
     }
 
     private static bool HasValidPromotion(Square to, bool isWhite, PromotedPieceType promotion)

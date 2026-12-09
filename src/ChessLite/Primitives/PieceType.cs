@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace ChessLite.Primitives;
 
 /// <summary>
@@ -43,4 +45,27 @@ public enum PieceType
 
     /// <summary>Black king.</summary>
     BlackKing,
+}
+
+/// <summary>
+/// Provides extension methods for <see cref="PieceType"/>.
+/// </summary>
+public static class PieceTypeExtensions
+{
+    extension(PieceType piece)
+    {
+        /// <summary>
+        /// Determines whether the piece belongs to white.
+        /// </summary>
+        /// <returns><c>true</c> for the six white pieces; otherwise, <c>false</c>, including for <see cref="PieceType.None"/>.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsWhite() => piece is >= PieceType.WhitePawn and <= PieceType.WhiteKing;
+
+        /// <summary>
+        /// Determines whether the piece belongs to black.
+        /// </summary>
+        /// <returns><c>true</c> for the six black pieces; otherwise, <c>false</c>, including for <see cref="PieceType.None"/>.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsBlack() => piece is >= PieceType.BlackPawn and <= PieceType.BlackKing;
+    }
 }

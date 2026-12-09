@@ -480,7 +480,7 @@ public class MoveDeltaTests
                     throw new InvalidOperationException($"Mirror bitboard for {piece} differs from the position. {Fen.Format(position)}");
                 }
 
-                if (piece <= PieceType.WhiteKing)
+                if (piece.IsWhite())
                 {
                     white |= mask;
                 }
@@ -506,7 +506,7 @@ public class MoveDeltaTests
     {
         internal static Evaluation At(Square square, PieceType piece)
         {
-            var white = piece <= PieceType.WhiteKing;
+            var white = piece.IsWhite();
             var kind = white ? (int)piece : (int)piece - (int)PieceType.WhiteKing;
             var rank = white ? square.GetRank() : 7 - square.GetRank();
             var file = square.GetFile();
