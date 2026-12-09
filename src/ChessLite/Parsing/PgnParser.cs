@@ -22,14 +22,18 @@ internal static class PgnParser
         private readonly ReadOnlySpan<char> _pgn;
         private readonly Dictionary<string, string> _headers;
         private readonly Game _game;
+        private PgnCommentBuilder _comments;
         private int _index;
+        private int _plies;
 
         internal Parser(ReadOnlySpan<char> pgn)
         {
             _pgn = pgn;
             _headers = new Dictionary<string, string>(StringComparer.Ordinal);
             _game = new Game();
+            _comments = default;
             _index = 0;
+            _plies = 0;
         }
 
         internal PgnRecord Parse()
@@ -39,12 +43,14 @@ internal static class PgnParser
             NormalizeSetup(initialPosition);
             var movetextResult = ParseMoveText();
             var result = NormalizeResult(movetextResult);
+            var mainline = _game.GetMoveHistory().ToArray();
             return new PgnRecord(
                 initialPosition,
-                _game.Position.Clone(),
-                _game.GetMoveHistory().ToArray(),
+                _game.Position,
+                mainline,
                 _headers,
-                result);
+                result,
+                _comments.ToArray(mainline.Length));
         }
 
         private void ParseTags()
@@ -141,6 +147,9 @@ internal static class PgnParser
                         return null;
                     case PgnTokenKind.UnclosedComment:
                         throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                    case PgnTokenKind.BraceComment or PgnTokenKind.LineComment:
+                        AddComment(token.Body(_pgn));
+                        break;
                     case PgnTokenKind.VariationStart:
                         SkipVariation();
                         break;
@@ -168,6 +177,15 @@ internal static class PgnParser
 
             var move = PgnParser.MatchSanMove(_game.Position, san);
             _game.MakeMoveUnchecked(move);
+            _plies++;
+        }
+
+        private void AddComment(ReadOnlySpan<char> text)
+        {
+            if (_plies > 0)
+            {
+                _comments.Add(_plies - 1, text);
+            }
         }
 
         private void ValidateEndOfRecord()

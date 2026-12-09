@@ -12,7 +12,7 @@ public static class Pgn
     /// Creates a <see cref="PgnRecord"/> from a PGN (Portable Game Notation) string.
     /// </summary>
     /// <param name="pgn">The PGN string representing the game.</param>
-    /// <returns>A new <see cref="PgnRecord"/> containing the parsed mainline.</returns>
+    /// <returns>A new <see cref="PgnRecord"/> containing the parsed mainline and the comment after each move.</returns>
     public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
         return PgnParser.Parse(pgn);
@@ -48,15 +48,23 @@ public static class Pgn
     /// The recorded result, or <see langword="null"/> to infer an automatic result from the game state.
     /// </param>
     /// <param name="headers">Optional PGN headers. Structural headers are normalized from the game and result.</param>
+    /// <param name="comments">
+    /// Optional comments, one entry per move in the game's history, <see langword="null"/> where a move has none.
+    /// Each comment is trimmed, and one that is empty after trimming counts as none.
+    /// </param>
     /// <returns>An immutable snapshot of the game record.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Thrown when the game contains a null move or duplicate header.</exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the game contains a null move or duplicate header, when <paramref name="comments"/> does not
+    /// have exactly one entry per move, or when a comment contains <c>}</c>.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="result"/> is undefined.</exception>
     /// <exception cref="NotSupportedException">Thrown when the headers specify an unsupported chess variant.</exception>
     public static PgnRecord FromGame(
         Game game,
         PgnResult? result = null,
-        IEnumerable<KeyValuePair<string, string>>? headers = null)
+        IEnumerable<KeyValuePair<string, string>>? headers = null,
+        IReadOnlyList<string?>? comments = null)
     {
         ArgumentNullException.ThrowIfNull(game);
 
@@ -65,6 +73,8 @@ public static class Pgn
         {
             throw new ArgumentException("PGN records cannot contain null moves.", nameof(game));
         }
+
+        var commentArray = CreateComments(comments, mainline.Length);
 
         var initialGame = game.Clone();
         for (var i = 0; i < mainline.Length; i++)
@@ -106,17 +116,50 @@ public static class Pgn
             game.Position.Clone(),
             mainline,
             normalizedHeaders,
-            recordedResult);
+            recordedResult,
+            commentArray);
     }
 
     /// <summary>
-    /// Formats a complete PGN game record, including headers and the final result token.
+    /// Formats a complete PGN game record, including headers, the comment after each move, and the final result token.
     /// </summary>
     /// <param name="record">The record to serialize.</param>
     /// <returns>The complete PGN representation of the record.</returns>
     public static string Format(PgnRecord record)
     {
         return PgnWriter.Format(record);
+    }
+
+    private static string?[]? CreateComments(IReadOnlyList<string?>? comments, int plyCount)
+    {
+        if (comments is null)
+        {
+            return null;
+        }
+
+        if (comments.Count != plyCount)
+        {
+            throw new ArgumentException("PGN comments must have one entry per mainline move.", nameof(comments));
+        }
+
+        var builder = new PgnCommentBuilder();
+        for (var ply = 0; ply < plyCount; ply++)
+        {
+            var comment = comments[ply];
+            if (comment is null)
+            {
+                continue;
+            }
+
+            if (comment.Contains('}'))
+            {
+                throw new ArgumentException("PGN comments cannot contain '}'.", nameof(comments));
+            }
+
+            builder.Add(ply, comment);
+        }
+
+        return builder.ToArray(plyCount);
     }
 
     private static PgnResult InferResult(Game game)

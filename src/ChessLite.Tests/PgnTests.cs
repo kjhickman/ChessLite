@@ -1,4 +1,5 @@
 using ChessLite.Parsing;
+using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
 
@@ -474,5 +475,217 @@ public class PgnTests
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
         await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. Nf3 a6 2. Nd4 a5 3. Nb5 h6 4. N1c3 *");
+    }
+
+    [Test]
+    public async Task Parse_CommentsAfterMoves_ReturnsCommentForEachMove()
+    {
+        var record = Pgn.Parse("1. e4 {+0.35/18 1.2s} e5 {-0.20/17 0.9s} *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "+0.35/18 1.2s", "-0.20/17 0.9s" }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_MoveWithoutComment_HasNullEntry()
+    {
+        var record = Pgn.Parse("1. e4 e5 {book} *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, "book" }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_NoComments_CommentsCountEqualsMainlineCount()
+    {
+        var record = Pgn.Parse("1. e4 e5 2. Nf3 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null, null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_TwoCommentsAfterOneMove_JoinsWithSpace()
+    {
+        var record = Pgn.Parse("1. e4 {first} 1... {second} e5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "first second", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_CommentAfterNag_AttachesToPrecedingMove()
+    {
+        var record = Pgn.Parse("1. e4 $1 {good} e5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "good", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_CommentAfterVariation_AttachesToMoveBeforeVariation()
+    {
+        var record = Pgn.Parse("1. e4 (1. d4 d5) {main} e5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "main", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_CommentInsideVariation_IsNotRetained()
+    {
+        var record = Pgn.Parse("1. e4 (1. d4 {side} d5 ;line\n) e5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_CommentBeforeFirstMove_IsNotRetained()
+    {
+        var record = Pgn.Parse("{intro} 1. e4 e5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_CommentAfterResult_IsNotRetained()
+    {
+        var record = Pgn.Parse("1. e4 e5 * {after}");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_PaddedComment_IsTrimmed()
+    {
+        var record = Pgn.Parse("1. e4 {  +0.35/18 \n } *");
+
+        await Assert.That(record.Comments[0]).IsEqualTo("+0.35/18");
+    }
+
+    [Test]
+    public async Task Parse_EmptyComment_IsNull()
+    {
+        var record = Pgn.Parse("1. e4 {} e5 {  \n } *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_LineCommentContainingBrace_KeepsBrace()
+    {
+        var record = Pgn.Parse("1. e4 ;score } 1\ne5 *");
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "score } 1", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CommentAfterWhiteMove_WritesBlackMoveNumber()
+    {
+        var pgn = Pgn.Format(Pgn.Parse("1. e4 {book} e5 *"));
+
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 {book} 1... e5 *");
+    }
+
+    [Test]
+    public async Task Format_MoveWithoutComment_WritesNothingAfterIt()
+    {
+        var pgn = Pgn.Format(Pgn.Parse("1. e4 {book} e5 2. Nf3 Nc6 {book} 3. Bb5 *"));
+
+        await Assert.That(pgn).IsEqualTo("[Result \"*\"]\n\n1. e4 {book} 1... e5 2. Nf3 Nc6 {book} 3. Bb5 *");
+    }
+
+    [Test]
+    public async Task Format_ParsedEngineComments_RoundTrips()
+    {
+        var record = Pgn.Parse("1. e4 {+0.35/18 1.2s} e5 {-0.20/17 0.9s} *");
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(formatted).IsEqualTo("[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 {-0.20/17 0.9s} *");
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
+        await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CommentContainingBrace_WritesLineComment()
+    {
+        var record = Pgn.Parse("1. e4 ;score } 1\ne5 *");
+
+        var formatted = Pgn.Format(record);
+
+        await Assert.That(formatted).IsEqualTo("[Result \"*\"]\n\n1. e4 ;score } 1\n1... e5 *");
+        await Assert.That(Pgn.Parse(formatted).Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CommentWithBraceAndLineBreak_WritesOneLineComment()
+    {
+        var record = Pgn.Parse("1. e4 {one\r\ntwo\rthree\nfour} ;five }\ne5 *");
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(record.Comments[0]).IsEqualTo("one\r\ntwo\rthree\nfour five }");
+        await Assert.That(formatted).IsEqualTo("[Result \"*\"]\n\n1. e4 ;one two three four five }\n1... e5 *");
+        await Assert.That(reparsed.Comments).IsEquivalentTo(new string?[] { "one two three four five }", null }, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Format(reparsed)).IsEqualTo(formatted);
+    }
+
+    [Test]
+    public async Task FromGame_Comments_FormatsAfterTheirMoves()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+        game.MakeSanMove("Nf3");
+
+        var record = Pgn.FromGame(game, comments: ["+0.35/18 1.2s", null, "book"]);
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "+0.35/18 1.2s", null, "book" }, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Format(record)).IsEqualTo("[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 2. Nf3 {book} *");
+    }
+
+    [Test]
+    public async Task FromGame_PaddedAndBlankComments_TrimsAndTreatsBlankAsNull()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var record = Pgn.FromGame(game, comments: ["  book \n", " \t "]);
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "book", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task FromGame_CommentCountDiffersFromMoves_Throws()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, comments: ["book"]));
+
+        await Assert.That(exception.ParamName).IsEqualTo("comments");
+    }
+
+    [Test]
+    public async Task FromGame_CommentContainingBrace_Throws()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, comments: ["score } 1"]));
+
+        await Assert.That(exception.ParamName).IsEqualTo("comments");
+    }
+
+    [Test]
+    public async Task FromGame_NullComments_HasNullForEveryMove()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var record = Pgn.FromGame(game);
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Format(record)).IsEqualTo("[Result \"*\"]\n\n1. e4 e5 *");
     }
 }

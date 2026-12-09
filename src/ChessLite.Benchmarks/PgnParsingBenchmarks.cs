@@ -20,6 +20,9 @@ public class PgnParsingBenchmarks
         new PgnScenario(
             "DisambiguationMainline",
             "1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *"),
+        new PgnScenario(
+            "CommentedMainline",
+            "1. e4 {+0.35/18 1.2s} e5 {-0.20/17 0.9s} 2. Nf3 {book} Nc6 *"),
     ];
 
     [ParamsSource(nameof(PgnScenarios))]

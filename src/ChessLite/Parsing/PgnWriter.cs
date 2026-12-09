@@ -23,11 +23,7 @@ internal static class PgnWriter
 
         var builder = new StringBuilder();
         AppendHeaders(builder, record);
-        AppendMovetext(
-            builder,
-            record.InitialPosition.Clone(),
-            record.Mainline,
-            PgnResultCodec.Format(record.Result));
+        AppendMovetext(builder, record, PgnResultCodec.Format(record.Result));
         return builder.ToString();
     }
 
@@ -88,28 +84,23 @@ internal static class PgnWriter
             or "Result" or "SetUp" or "FEN";
     }
 
-    private static void AppendMovetext(
-        StringBuilder builder,
-        Position position,
-        IReadOnlyList<Move> moves,
-        string result)
+    private static void AppendMovetext(StringBuilder builder, PgnRecord record, string result)
     {
+        var position = record.InitialPosition.Clone();
+        var moves = record.Mainline;
         var executor = new MoveExecutor();
+        var numberBlackMove = true;
 
-        for (var moveIndex = 0; moveIndex < moves.Count; moveIndex++)
+        for (var ply = 0; ply < moves.Count; ply++)
         {
-            var move = moves[moveIndex];
-            if (moveIndex > 0)
-            {
-                builder.Append(' ');
-            }
-
+            var move = moves[ply];
+            AppendSeparator(builder);
             if (position.WhiteToMove)
             {
                 builder.Append(position.FullmoveNumber);
                 builder.Append(". ");
             }
-            else if (moveIndex == 0)
+            else if (numberBlackMove)
             {
                 builder.Append(position.FullmoveNumber);
                 builder.Append("... ");
@@ -117,14 +108,55 @@ internal static class PgnWriter
 
             builder.Append(FormatSan(position, move, executor));
             executor.MakeMove(position, move);
+
+            var comment = record.GetComment(ply);
+            numberBlackMove = comment is not null;
+            if (comment is not null)
+            {
+                AppendComment(builder, comment);
+            }
         }
 
-        if (moves.Count > 0)
+        AppendSeparator(builder);
+        builder.Append(result);
+    }
+
+    private static void AppendSeparator(StringBuilder builder)
+    {
+        if (builder[^1] != '\n')
         {
             builder.Append(' ');
         }
+    }
 
-        builder.Append(result);
+    private static void AppendComment(StringBuilder builder, string comment)
+    {
+        if (!comment.Contains('}'))
+        {
+            builder.Append(" {");
+            builder.Append(comment);
+            builder.Append('}');
+            return;
+        }
+
+        builder.Append(" ;");
+        for (var index = 0; index < comment.Length; index++)
+        {
+            var character = comment[index];
+            if (!PgnLexer.IsLineBreak(character))
+            {
+                builder.Append(character);
+                continue;
+            }
+
+            builder.Append(' ');
+            if (character == '\r' && index + 1 < comment.Length && comment[index + 1] == '\n')
+            {
+                index++;
+            }
+        }
+
+        builder.Append('\n');
     }
 
     internal static string FormatSan(Position position, Move move)
