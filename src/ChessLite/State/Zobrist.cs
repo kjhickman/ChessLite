@@ -67,6 +67,14 @@ internal static class Zobrist
         return hash;
     }
 
+    internal static ulong ComputePawnKey(Position pos)
+    {
+        ulong key = 0;
+        AddPieceHash(ref key, pos.WhitePawns, 0);
+        AddPieceHash(ref key, pos.BlackPawns, 6);
+        return key;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ulong GetPieceKey(PieceType pieceType, Square square)
     {

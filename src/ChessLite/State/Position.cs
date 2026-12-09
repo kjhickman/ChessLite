@@ -120,6 +120,11 @@ public sealed class Position
     /// <summary>Gets the Zobrist hash of the current position, used for transposition tables and repetition detection.</summary>
     public ulong ZobristHash { get; internal set; }
 
+    /// <summary>
+    /// Gets the Zobrist hash of the pawns of both colors, ignoring every other piece and all other position state.
+    /// </summary>
+    public ulong PawnKey { get; internal set; }
+
     #endregion
 
     #region Derived Bitboards
@@ -394,6 +399,7 @@ public sealed class Position
         UpdateMailbox();
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);
+        PawnKey = Zobrist.ComputePawnKey(this);
     }
 
     /// <summary>Creates an editable setup containing this position's source state.</summary>
@@ -486,6 +492,7 @@ public sealed class Position
             HalfmoveClock = HalfmoveClock,
             FullmoveNumber = FullmoveNumber,
             ZobristHash = ZobristHash,
+            PawnKey = PawnKey,
 
             WhitePieces = WhitePieces,
             BlackPieces = BlackPieces,
