@@ -735,10 +735,43 @@ public class Game
         return null;
     }
 
+    /// <summary>
+    /// Determines whether any position since the last capture, pawn move, or null move occurred at least twice.
+    /// </summary>
+    /// <returns><see langword="true"/> if two positions in that span are identical. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// The span runs from the position right after the last capture, pawn move, or null move up to the current position,
+    /// both included, and is limited by the available history. Does not allocate.
+    /// </remarks>
+    public bool HasRepeatedPosition()
+    {
+        var newest = _currentPly - 1;
+        var oldest = newest - RepetitionWindowPlies();
+
+        for (var later = newest; later >= oldest + 2; later--)
+        {
+            var hash = _repetitionTable[later];
+            for (var earlier = later - 2; earlier >= oldest; earlier -= 2)
+            {
+                if (_repetitionTable[earlier] == hash)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private int RepetitionWindowPlies()
+    {
+        var plies = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
+        return Math.Min(plies, _currentPly - 1);
+    }
+
     private bool IsRepetition(int plyFromRoot)
     {
-        var maxDistance = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
-        maxDistance = Math.Min(maxDistance, _currentPly - 1);
+        var maxDistance = RepetitionWindowPlies();
         var previousMatches = 0;
 
         for (var distance = 2; distance <= maxDistance; distance += 2)
@@ -759,8 +792,7 @@ public class Game
 
     private int CountRepetitions(int stopAfter)
     {
-        var maxDistance = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
-        maxDistance = Math.Min(maxDistance, _currentPly - 1);
+        var maxDistance = RepetitionWindowPlies();
         var occurrences = 1;
 
         for (var distance = 2; distance <= maxDistance; distance += 2)
