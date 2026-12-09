@@ -6,6 +6,17 @@ namespace ChessLite.Tests;
 public class FenTests
 {
     [Test]
+    public async Task TryParse_ValidFen_ExposesPositionWithoutNullCheck()
+    {
+        if (!Fen.TryParse(Constants.StartingPosition, out var position))
+        {
+            throw new InvalidOperationException("Expected the starting position to parse.");
+        }
+
+        await Assert.That(position.WhiteToMove).IsTrue();
+    }
+
+    [Test]
     public async Task Format_Position_ReturnsFullFen()
     {
         const string fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

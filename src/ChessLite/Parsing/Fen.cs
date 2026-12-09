@@ -26,7 +26,9 @@ public static class Fen
     /// <param name="fen">The FEN string representing the chess position.</param>
     /// <param name="position">The parsed position if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
-    public static bool TryParse(ReadOnlySpan<char> fen, out Position? position)
+    public static bool TryParse(
+        ReadOnlySpan<char> fen,
+        [NotNullWhen(true)] out Position? position)
     {
         if (!TryParseSetup(fen, out var setup))
         {

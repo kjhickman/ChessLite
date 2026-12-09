@@ -5,6 +5,17 @@ namespace ChessLite.Tests;
 public class PgnTests
 {
     [Test]
+    public async Task TryParse_ValidPgn_ExposesRecordWithoutNullCheck()
+    {
+        if (!Pgn.TryParse("1. e4 e5 *", out var record))
+        {
+            throw new InvalidOperationException("Expected the PGN to parse.");
+        }
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Parse_Mainline_ReturnsRecordWithInitialAndFinalPositions()
     {
         const string pgn = "1. e4 e5 2. Nf3 Nc6 *";

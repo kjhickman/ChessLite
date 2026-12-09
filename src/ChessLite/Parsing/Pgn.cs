@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ChessLite.Movement;
 
 namespace ChessLite.Parsing;
@@ -23,7 +24,9 @@ public static class Pgn
     /// <param name="pgn">The PGN string representing the game.</param>
     /// <param name="record">The parsed record if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
-    public static bool TryParse(ReadOnlySpan<char> pgn, out PgnRecord? record)
+    public static bool TryParse(
+        ReadOnlySpan<char> pgn,
+        [NotNullWhen(true)] out PgnRecord? record)
     {
         try
         {
