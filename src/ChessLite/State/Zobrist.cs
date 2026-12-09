@@ -7,7 +7,7 @@ namespace ChessLite.State;
 
 internal static class Zobrist
 {
-    private static readonly ulong[,] PieceKeys = new ulong[12, 64];
+    private static readonly ulong[] PieceKeys = new ulong[12 * 64];
     private static readonly ulong[] CastlingKeys = new ulong[16];
     private static readonly ulong[] EnPassantKeys = new ulong[64];
     private static readonly ulong SideKey;
@@ -22,7 +22,7 @@ internal static class Zobrist
         {
             for (var square = 0; square < 64; square++)
             {
-                PieceKeys[piece, square] = SplitMix64(ref rng);
+                PieceKeys[piece * 64 + square] = SplitMix64(ref rng);
             }
         }
 
@@ -78,7 +78,7 @@ internal static class Zobrist
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ulong GetPieceKey(PieceType pieceType, Square square)
     {
-        return PieceKeys[(int)pieceType - 1, (int)square];
+        return PieceKeys[((int)pieceType - 1) * 64 + (int)square];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -100,7 +100,7 @@ internal static class Zobrist
         while (board != 0)
         {
             var square = BitOperations.TrailingZeroCount(board);
-            hash ^= PieceKeys[pieceIndex, square];
+            hash ^= PieceKeys[pieceIndex * 64 + square];
             board &= board - 1;
         }
     }
