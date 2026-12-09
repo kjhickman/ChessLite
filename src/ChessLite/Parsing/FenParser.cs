@@ -10,26 +10,82 @@ internal static class FenParser
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out PositionSetup? setup)
     {
-        fen = fen.Trim();
-        Span<Range> ranges = stackalloc Range[7];
-        var fieldCount = fen.Split(ranges, ' ', StringSplitOptions.RemoveEmptyEntries);
-        if (fieldCount is < 4 or > 6)
+        if (!TryParseBoard(fen.Trim(), out setup, out var rest))
+        {
+            return false;
+        }
+
+        if (!TryParseClockFields(rest, setup))
         {
             setup = null;
             return false;
         }
 
+        return true;
+    }
+
+    internal static bool TryParseBoard(
+        ReadOnlySpan<char> text,
+        [NotNullWhen(true)] out PositionSetup? setup,
+        out ReadOnlySpan<char> rest)
+    {
+        var placement = NextField(ref text);
+        var activeColor = NextField(ref text);
+        var castlingRights = NextField(ref text);
+        var enPassantTarget = NextField(ref text);
+        rest = text;
+
         setup = PositionSetup.CreateEmpty();
-        var parsed = TryParsePiecePlacement(fen[ranges[0]], setup)
-            && TryParseActiveColor(fen[ranges[1]], setup)
-            && TryParseCastlingRights(fen[ranges[2]], setup)
-            && TryParseEnPassantTarget(fen[ranges[3]], setup)
-            && TryParseClocks(fen, ranges, fieldCount, setup);
+        var parsed = !enPassantTarget.IsEmpty
+            && TryParsePiecePlacement(placement, setup)
+            && TryParseActiveColor(activeColor, setup)
+            && TryParseCastlingRights(castlingRights, setup)
+            && TryParseEnPassantTarget(enPassantTarget, setup);
         if (!parsed)
         {
             setup = null;
         }
         return parsed;
+    }
+
+    internal static bool TryParseClockFields(ReadOnlySpan<char> text, PositionSetup setup)
+    {
+        var halfmoveField = NextField(ref text);
+        var fullmoveField = NextField(ref text);
+        if (!text.TrimStart(' ').IsEmpty)
+        {
+            return false;
+        }
+
+        var halfmoveClock = 0;
+        if (!halfmoveField.IsEmpty && !TryParseClock(halfmoveField, out halfmoveClock))
+        {
+            return false;
+        }
+        var fullmoveNumber = 1;
+        if (!fullmoveField.IsEmpty && !TryParseClock(fullmoveField, out fullmoveNumber))
+        {
+            return false;
+        }
+
+        setup.HalfmoveClock = halfmoveClock;
+        setup.FullmoveNumber = fullmoveNumber;
+        return true;
+    }
+
+    internal static bool TryParseClock(ReadOnlySpan<char> text, out int value) => int.TryParse(text, out value);
+
+    private static ReadOnlySpan<char> NextField(ref ReadOnlySpan<char> text)
+    {
+        text = text.TrimStart(' ');
+        var end = text.IndexOf(' ');
+        if (end < 0)
+        {
+            end = text.Length;
+        }
+        var field = text[..end];
+        text = text[end..];
+        return field;
     }
 
     private static bool TryParsePiecePlacement(ReadOnlySpan<char> placement, PositionSetup setup)
@@ -163,28 +219,6 @@ internal static class FenParser
         }
 
         setup.EnPassantTarget = SquareExtensions.FromRankFile(rank, file);
-        return true;
-    }
-
-    private static bool TryParseClocks(
-        ReadOnlySpan<char> fen,
-        ReadOnlySpan<Range> ranges,
-        int fieldCount,
-        PositionSetup setup)
-    {
-        var halfmoveClock = 0;
-        if (fieldCount >= 5 && !int.TryParse(fen[ranges[4]], out halfmoveClock))
-        {
-            return false;
-        }
-        var fullmoveNumber = 1;
-        if (fieldCount >= 6 && !int.TryParse(fen[ranges[5]], out fullmoveNumber))
-        {
-            return false;
-        }
-
-        setup.HalfmoveClock = halfmoveClock;
-        setup.FullmoveNumber = fullmoveNumber;
         return true;
     }
 }
