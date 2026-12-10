@@ -72,6 +72,8 @@ foreach (var move in chess960Game.GetLegalMoves())
 `ChessLite.Syzygy` probes Syzygy endgame tablebases (`.rtbw` and `.rtbz` files). It is a C# port of [Fathom](https://github.com/jdart1/Fathom), whose MIT notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ```csharp
+using ChessLite;
+using ChessLite.Parsing;
 using ChessLite.Syzygy;
 
 // Separate several directories with Path.PathSeparator
