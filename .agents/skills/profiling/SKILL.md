@@ -9,7 +9,7 @@ Pick the tool that answers the question, and use your own knowledge of it. This 
 
 ## Tools
 
-- `dotnet tool restore` installs `dotnet-trace` and `pvanalyze` from `dotnet-tools.json`. Run them with `dotnet tool run <tool> -- <args>`.
+- `just dotnet-trace <args>` and `just pvanalyze <args>` run each tool through `dotnet dnx` at the version the `justfile` pins.
 - BenchmarkDotNet's EventPipe profiler is the default way to trace one benchmark. It writes a `.nettrace` and a `.speedscope.json` file for each benchmark case to `BenchmarkDotNet.Artifacts/` at the repo root:
 
   ```bash
