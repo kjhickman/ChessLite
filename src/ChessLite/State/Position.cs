@@ -80,6 +80,38 @@ public sealed class Position
     /// <summary>Gets the current castling rights for both sides.</summary>
     public CastlingRights CastlingRights { get; internal set; }
 
+    internal CastlingLayout CastlingLayout { get; private set; } = CastlingLayout.Standard;
+
+    /// <summary>
+    /// Gets the square of the rook White castles kingside with,
+    /// or <see cref="Square.None"/> when White has no kingside castling right.
+    /// </summary>
+    public Square WhiteKingsideRook => GetCastlingRook(CastlingRights.WhiteKingside);
+
+    /// <summary>
+    /// Gets the square of the rook White castles queenside with,
+    /// or <see cref="Square.None"/> when White has no queenside castling right.
+    /// </summary>
+    public Square WhiteQueensideRook => GetCastlingRook(CastlingRights.WhiteQueenside);
+
+    /// <summary>
+    /// Gets the square of the rook Black castles kingside with,
+    /// or <see cref="Square.None"/> when Black has no kingside castling right.
+    /// </summary>
+    public Square BlackKingsideRook => GetCastlingRook(CastlingRights.BlackKingside);
+
+    /// <summary>
+    /// Gets the square of the rook Black castles queenside with,
+    /// or <see cref="Square.None"/> when Black has no queenside castling right.
+    /// </summary>
+    public Square BlackQueensideRook => GetCastlingRook(CastlingRights.BlackQueenside);
+
+    private Square GetCastlingRook(CastlingRights right) =>
+        CastlingRights.Contains(right) ? CastlingLayout.GetRookSquare(right) : Square.None;
+
+    private Square GetSetupCastlingRook(CastlingRights right) =>
+        (CastlingRights.Contains(right) ? CastlingLayout : CastlingLayout.Standard).GetRookSquare(right);
+
     private const int LegalEnPassantFlag = 64;
     private int _enPassantState = (int)Square.None;
 
@@ -392,6 +424,7 @@ public sealed class Position
         BlackKing = setup.BlackKing;
         SetWhiteToMove(setup.WhiteToMove);
         CastlingRights = setup.CastlingRights;
+        CastlingLayout = CastlingLayout.Create(setup);
         SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
         HalfmoveClock = setup.HalfmoveClock;
         FullmoveNumber = setup.FullmoveNumber;
@@ -421,6 +454,10 @@ public sealed class Position
         setup.BlackKing = BlackKing;
         setup.WhiteToMove = WhiteToMove;
         setup.CastlingRights = CastlingRights;
+        setup.WhiteKingsideRook = GetSetupCastlingRook(CastlingRights.WhiteKingside);
+        setup.WhiteQueensideRook = GetSetupCastlingRook(CastlingRights.WhiteQueenside);
+        setup.BlackKingsideRook = GetSetupCastlingRook(CastlingRights.BlackKingside);
+        setup.BlackQueensideRook = GetSetupCastlingRook(CastlingRights.BlackQueenside);
         setup.EnPassantTarget = EnPassantTarget;
         setup.HalfmoveClock = HalfmoveClock;
         setup.FullmoveNumber = FullmoveNumber;
@@ -488,6 +525,7 @@ public sealed class Position
 
             _whiteToMove = _whiteToMove,
             CastlingRights = CastlingRights,
+            CastlingLayout = CastlingLayout,
             _enPassantState = _enPassantState,
             HalfmoveClock = HalfmoveClock,
             FullmoveNumber = FullmoveNumber,

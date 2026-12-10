@@ -11,6 +11,7 @@ internal static class Zobrist
     private static readonly ulong[] CastlingKeys = new ulong[16];
     private static readonly ulong[] EnPassantKeys = new ulong[64];
     private static readonly ulong SideKey;
+    private static readonly ulong[] CastlingRookFileKeys = new ulong[4 * 8];
 
     // Fixed seed so keys, and therefore hashes, are identical in every process.
     private const ulong Seed = 0x1F2E3D4C5B6A7988UL;
@@ -33,6 +34,9 @@ internal static class Zobrist
             EnPassantKeys[square] = SplitMix64(ref rng);
 
         SideKey = SplitMix64(ref rng);
+
+        for (var i = 0; i < CastlingRookFileKeys.Length; i++)
+            CastlingRookFileKeys[i] = SplitMix64(ref rng);
     }
 
     private static ulong SplitMix64(ref ulong state)
@@ -59,7 +63,7 @@ internal static class Zobrist
         AddPieceHash(ref hash, pos.BlackQueens,   10);
         AddPieceHash(ref hash, pos.BlackKing,     11);
 
-        hash ^= CastlingKeys[(byte)pos.CastlingRights];
+        hash ^= pos.CastlingLayout.GetCastlingKey(pos.CastlingRights);
         if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))
             hash ^= EnPassantKeys[(int)pos.EnPassantTarget];
         if (!pos.WhiteToMove)
@@ -85,6 +89,11 @@ internal static class Zobrist
     internal static ulong GetCastlingKey(CastlingRights castlingRights)
     {
         return CastlingKeys[(byte)castlingRights];
+    }
+
+    internal static ulong GetCastlingRookFileKey(int right, int file)
+    {
+        return CastlingRookFileKeys[right * 8 + file];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

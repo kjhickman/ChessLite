@@ -133,6 +133,73 @@ public class PositionSetupTests
     }
 
     [Test]
+    public async Task CreateEmpty_CastlingRooks_DefaultToTheStandardSquares()
+    {
+        var setup = PositionSetup.CreateEmpty();
+
+        await Assert.That(setup.WhiteKingsideRook).IsEqualTo(Square.h1);
+        await Assert.That(setup.WhiteQueensideRook).IsEqualTo(Square.a1);
+        await Assert.That(setup.BlackKingsideRook).IsEqualTo(Square.h8);
+        await Assert.That(setup.BlackQueensideRook).IsEqualTo(Square.a8);
+    }
+
+    [Test]
+    public async Task Validate_WhenCastlingRookIsOffItsStandardSquare_ReturnsInvalidCastlingRights()
+    {
+        var setup = Fen.ParseSetup("4k3/8/8/8/8/8/8/4K1RR w K - 0 1");
+        setup.WhiteKingsideRook = Square.g1;
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+    }
+
+    [Test]
+    public async Task Build_WhenRookSquareOfAnAbsentRightIsNotStandard_BuildsTheSamePositionAsTheDefaultSetup()
+    {
+        const string fen = "4k3/8/8/8/8/8/8/R3K1RR w Q - 0 1";
+        var setup = Fen.ParseSetup(fen);
+        setup.WhiteKingsideRook = Square.None;
+        setup.BlackKingsideRook = Square.g1;
+
+        var position = setup.Build();
+
+        await Assert.That(position.ZobristHash).IsEqualTo(Fen.Parse(fen).ZobristHash);
+        await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.None);
+        await Assert.That(position.WhiteQueensideRook).IsEqualTo(Square.a1);
+    }
+
+    [Test]
+    public async Task ToSetup_WhenRightIsRestoredAfterTheKingMoved_BuildsWithTheStandardCastlingRook()
+    {
+        var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4K2R w K - 0 1"));
+        game.MakeUciMove("e1e2");
+        game.MakeUciMove("e8e7");
+        game.MakeUciMove("e2e1");
+        game.MakeUciMove("e7e8");
+        var setup = game.Position.ToSetup();
+
+        setup.CastlingRights = CastlingRights.WhiteKingside;
+        var position = setup.Build();
+
+        await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.h1);
+    }
+
+    [Test]
+    public async Task BuildUnchecked_OrthodoxSetupWithAKingOffItsStartSquare_AllocatesNoMoreThanTheStartingPosition()
+    {
+        var initial = PositionSetup.CreateInitial();
+        var kingOffStart = Fen.ParseSetup("r3k2r/8/8/8/8/8/8/R2K3R w kq - 0 1");
+        _ = initial.BuildUnchecked();
+        _ = kingOffStart.BuildUnchecked();
+
+        var initialBytes = MeasureBuildUnchecked(initial);
+        var kingOffStartBytes = MeasureBuildUnchecked(kingOffStart);
+
+        await Assert.That(kingOffStartBytes).IsEqualTo(initialBytes);
+    }
+
+    [Test]
     [Arguments("4k3/8/8/8/3p4/8/8/4K3 w - d3 0 1")]
     [Arguments("4k3/8/3N4/3p4/8/8/8/4K3 w - d6 0 1")]
     [Arguments("4k3/8/8/8/8/8/8/4K3 w - d6 0 1")]
@@ -247,6 +314,13 @@ public class PositionSetupTests
         await Assert.That(publicSetters).IsEmpty();
         await Assert.That(getPieceBitboard).IsNotNull();
         await Assert.That(getPieceBitboard!.ReturnType.IsByRef).IsFalse();
+    }
+
+    private static long MeasureBuildUnchecked(PositionSetup setup)
+    {
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        _ = setup.BuildUnchecked();
+        return GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
     }
 
     private static PositionSetup CreateMinimalValidSetup()

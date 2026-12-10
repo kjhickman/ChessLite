@@ -119,10 +119,11 @@ internal class MoveExecutor
         position.AllPieces ^= own ^ enemy;
 
         var previousRights = position.CastlingRights;
-        var rights = previousRights & (CastlingRights)(CastlingRightsMask[(int)from] & CastlingRightsMask[(int)to]);
+        var castlingLayout = position.CastlingLayout;
+        var rights = previousRights & castlingLayout.GetRightsKeptByMove(from, to);
         if (rights != previousRights)
         {
-            hash ^= Zobrist.GetCastlingKey(previousRights) ^ Zobrist.GetCastlingKey(rights);
+            hash ^= castlingLayout.GetCastlingKey(previousRights) ^ castlingLayout.GetCastlingKey(rights);
             position.CastlingRights = rights;
         }
 
@@ -214,19 +215,6 @@ internal class MoveExecutor
         var newCapacity = _moveHistory.Length == 0 ? 4 : checked(_moveHistory.Length * 2);
         Array.Resize(ref _moveHistory, newCapacity);
     }
-
-    // Castling rights kept when a move touches each square: a1/h1/a8/h8 drop one side, e1/e8 drop both.
-    private static ReadOnlySpan<byte> CastlingRightsMask =>
-    [
-        0xFD, 0xFF, 0xFF, 0xFF, 0xFC, 0xFF, 0xFF, 0xFE,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xF7, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFB,
-    ];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousLegalEnPassantTarget)
