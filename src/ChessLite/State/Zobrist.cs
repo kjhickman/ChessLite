@@ -50,18 +50,18 @@ internal static class Zobrist
     internal static ulong ComputeHash(Position pos)
     {
         ulong hash = 0;
-        AddPieceHash(ref hash, pos.WhitePawns,   0);
-        AddPieceHash(ref hash, pos.WhiteKnights,  1);
-        AddPieceHash(ref hash, pos.WhiteBishops,  2);
-        AddPieceHash(ref hash, pos.WhiteRooks,    3);
-        AddPieceHash(ref hash, pos.WhiteQueens,   4);
-        AddPieceHash(ref hash, pos.WhiteKing,     5);
-        AddPieceHash(ref hash, pos.BlackPawns,    6);
-        AddPieceHash(ref hash, pos.BlackKnights,  7);
-        AddPieceHash(ref hash, pos.BlackBishops,  8);
-        AddPieceHash(ref hash, pos.BlackRooks,    9);
-        AddPieceHash(ref hash, pos.BlackQueens,   10);
-        AddPieceHash(ref hash, pos.BlackKing,     11);
+        AddPieceHash(ref hash, pos.WhitePawns, 0);
+        AddPieceHash(ref hash, pos.WhiteKnights, 1);
+        AddPieceHash(ref hash, pos.WhiteBishops, 2);
+        AddPieceHash(ref hash, pos.WhiteRooks, 3);
+        AddPieceHash(ref hash, pos.WhiteQueens, 4);
+        AddPieceHash(ref hash, pos.WhiteKing, 5);
+        AddPieceHash(ref hash, pos.BlackPawns, 6);
+        AddPieceHash(ref hash, pos.BlackKnights, 7);
+        AddPieceHash(ref hash, pos.BlackBishops, 8);
+        AddPieceHash(ref hash, pos.BlackRooks, 9);
+        AddPieceHash(ref hash, pos.BlackQueens, 10);
+        AddPieceHash(ref hash, pos.BlackKing, 11);
 
         hash ^= pos.CastlingLayout.GetCastlingKey(pos.CastlingRights);
         if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))

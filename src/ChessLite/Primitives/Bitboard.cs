@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace ChessLite.Primitives;
@@ -65,7 +65,7 @@ public readonly struct Bitboard : IEquatable<Bitboard>
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Count() => BitOperations.PopCount(_value);
-    
+
     /// <summary>
     /// Returns a new bitboard with the specified square's bit set.
     /// </summary>
