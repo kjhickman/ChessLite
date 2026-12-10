@@ -226,6 +226,7 @@ internal enum DtzLookup
     Found,
     OtherSideToMove,
     Corrupt,
+    Missing,
 }
 
 internal sealed unsafe class DtzTable : SyzygyTable
