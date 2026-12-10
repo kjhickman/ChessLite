@@ -215,8 +215,9 @@ public class Game
     /// Returns <c>false</c> for squares that are not on the board instead of throwing.
     /// A king move of two or more files to its castling square matches the castle, even when that square holds the castling rook.
     /// A Chess960 castle that moves its king one file, or not at all, has no squares of its own:
-    /// a king step with the same squares matches the king step, and the castle is matched only by
-    /// <see cref="TryMakeMove(Move)"/> or <see cref="MakeMove(Move)"/>.
+    /// a king step with the same squares matches the king step, and the castle never matches.
+    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> matches it by its rook's square,
+    /// and <see cref="TryMakeMove(Move)"/> by its castle type.
     /// </remarks>
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
     {
@@ -234,8 +235,37 @@ public class Game
     /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
     /// <remarks>
     /// Does not change the game, does not allocate, and does not throw.
+    /// A castle is written as its king's square followed by the king's destination, for example <c>e1g1</c>, and matches
+    /// as <see cref="TryGetLegalMove(Square, Square, PromotedPieceType, out Move)"/> describes.
     /// </remarks>
     public bool TryParseUciMove(ReadOnlySpan<char> uciMove, out Move move)
+    {
+        return TryParseUciMove(uciMove, chess960: false, out move);
+    }
+
+    /// <summary>
+    /// Parses a move in strict lowercase UCI notation, in standard or Chess960 form, and gets the matching legal move
+    /// for the current position without playing it.
+    /// </summary>
+    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c>, <c>e7e8q</c>, or the Chess960 castle <c>b1a1</c>.</param>
+    /// <param name="chess960">
+    /// <see langword="true"/> to read castles as engines do when the <c>UCI_Chess960</c> option is on.
+    /// A king move onto the square of a rook it holds a castling right with names that castle, for example <c>e1h1</c>
+    /// for an orthodox kingside castle or <c>b1a1</c> for a king on b1 castling with the rook on a1.
+    /// Every other king move names a king step, so a castle written as the king's square followed by its destination,
+    /// for example <c>e1g1</c> with the rook on h1, is not legal.
+    /// <see langword="false"/> to read moves as <see cref="TryParseUciMove(ReadOnlySpan{char}, out Move)"/> does.
+    /// </param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in the current position.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not change the game, does not allocate, and does not throw.
+    /// Moves other than castles read the same in both forms. <see cref="Uci.Format(Move, bool)"/> writes each form.
+    /// </remarks>
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, bool chess960, out Move move)
     {
         if (!UciParser.TryParse(uciMove, out var from, out var to, out var promotion))
         {
@@ -243,7 +273,24 @@ public class Game
             return false;
         }
 
-        return TryGetLegalMove(from, to, promotion, out move);
+        if (!chess960)
+        {
+            return TryGetLegalMove(from, to, promotion, out move);
+        }
+
+        if (promotion == PromotedPieceType.None && MoveGeneration.TryGetLegalCastleWithRook(Position, from, to, out move))
+        {
+            return true;
+        }
+
+        if (TryGetLegalMove(from, to, promotion, out move)
+            && move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
+        {
+            return true;
+        }
+
+        move = Move.NullMove;
+        return false;
     }
 
     /// <summary>
@@ -486,7 +533,21 @@ public class Game
     /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove)
     {
-        if (!TryParseUciMove(uciMove, out var legalMove))
+        MakeUciMove(uciMove, chess960: false);
+    }
+
+    /// <summary>
+    /// Parses a move in UCI notation, in standard or Chess960 form, and applies it if it is legal.
+    /// </summary>
+    /// <param name="uciMove">The UCI move string.</param>
+    /// <param name="chess960">
+    /// <see langword="true"/> to read a castle as its king's square followed by its castling rook's square, for example
+    /// <c>b1a1</c>, as <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
+    /// </param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
+    public void MakeUciMove(ReadOnlySpan<char> uciMove, bool chess960)
+    {
+        if (!TryParseUciMove(uciMove, chess960, out var legalMove))
         {
             ThrowInvalidUciMove(nameof(uciMove));
         }
@@ -500,7 +561,22 @@ public class Game
     /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove, out MoveDelta delta)
     {
-        if (!TryParseUciMove(uciMove, out var legalMove))
+        MakeUciMove(uciMove, chess960: false, out delta);
+    }
+
+    /// <summary>
+    /// Parses and makes a legal move in UCI notation, in standard or Chess960 form, and reports the piece changes.
+    /// </summary>
+    /// <param name="uciMove">The UCI move string.</param>
+    /// <param name="chess960">
+    /// <see langword="true"/> to read a castle as its king's square followed by its castling rook's square, for example
+    /// <c>b1a1</c>, as <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
+    /// </param>
+    /// <param name="delta">The piece changes from making the legal move.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
+    public void MakeUciMove(ReadOnlySpan<char> uciMove, bool chess960, out MoveDelta delta)
+    {
+        if (!TryParseUciMove(uciMove, chess960, out var legalMove))
         {
             ThrowInvalidUciMove(nameof(uciMove));
         }

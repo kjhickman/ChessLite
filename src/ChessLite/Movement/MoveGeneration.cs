@@ -397,6 +397,24 @@ internal static class MoveGeneration
         return false;
     }
 
+    internal static bool TryGetLegalCastleWithRook(Position position, Square kingFrom, Square rookFrom, out Move legalCastle)
+    {
+        Span<Move> castles = stackalloc Move[2];
+        var count = GenerateCastling(position, position.WhiteToMove, castles);
+        for (var i = 0; i < count; i++)
+        {
+            var candidate = castles[i];
+            if (candidate.From == kingFrom && candidate.GetCastlingRookSquares().From == rookFrom)
+            {
+                legalCastle = candidate;
+                return true;
+            }
+        }
+
+        legalCastle = Move.NullMove;
+        return false;
+    }
+
     private static int GenerateCastling(Position position, bool isWhite, Span<Move> castles)
     {
         var count = 0;
