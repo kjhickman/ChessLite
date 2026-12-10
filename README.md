@@ -55,6 +55,16 @@ game.UndoMove();
 // Format the current position as FEN or snapshot the current game as PGN
 string fen = Fen.Format(game);
 string pgn = Pgn.Format(Pgn.FromGame(game));
+
+// Chess960: parse Shredder-FEN or X-FEN, and castle in UCI_Chess960 notation by moving the king onto its rook
+var chess960Game = new Game(Fen.Parse("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1"));
+chess960Game.MakeUciMove("b1a1", chess960: true);
+
+// Write moves in UCI_Chess960 notation, where Black's short castle is b8h8
+foreach (var move in chess960Game.GetLegalMoves())
+{
+    Console.WriteLine(Uci.Format(move, chess960: true));
+}
 ```
 
 ## Acknowledgments
