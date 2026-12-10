@@ -4,15 +4,9 @@ namespace ChessLite.Syzygy;
 
 internal sealed unsafe class PairsData
 {
-    private const int ConstantHeaderSize = 2;
-    private const int FixedHeaderSize = 12;
-    private const int MaxSymbols = 4096;
     private const int NoRightSymbol = 0x0fff;
-    private const int MaxCodeLength = 32;
-    private const int MaxBlockSizeBits = 31;
-    private const int MaxIndexBits = 31;
 
-    private readonly byte* _file;
+    private readonly bool _isConstant;
     private readonly int _constantValue;
     private readonly int _blockSizeBits;
     private readonly long _blockSize;
@@ -24,69 +18,41 @@ internal sealed unsafe class PairsData
     private readonly byte* _symbolPatterns;
     private readonly byte[] _symbolLengths = [];
     private readonly ulong[] _lengthBases = [];
-    private readonly long _indexTableSize;
-    private readonly long _sizeTableSize;
-    private readonly long _dataSize;
-    private byte* _indexTable;
-    private byte* _sizeTable;
-    private byte* _data;
+    private readonly byte* _indexTable;
+    private readonly byte* _sizeTable;
+    private readonly byte* _data;
 
-    private PairsData(MappedFile file, int constantValue)
+    public PairsData(PairsHeader header, byte* indexTable, byte* sizeTable, byte* data)
     {
-        _file = file.Start;
-        _constantValue = constantValue;
-    }
-
-    private PairsData(MappedFile file, ref long offset, long tableSize)
-    {
-        _file = file.Start;
-        var header = _file + offset;
-        _blockSizeBits = header[1];
-        _indexBits = header[2];
-        _realBlockCount = ReadUInt32(header + 4);
-        _sizeEntryCount = _realBlockCount + header[3];
-        int maxLength = header[8];
-        _minLength = header[9];
-        var lengthCount = maxLength - _minLength + 1;
-        if (_blockSizeBits > MaxBlockSizeBits
-            || _indexBits is 0 or > MaxIndexBits
-            || _realBlockCount == 0
-            || _minLength == 0
-            || lengthCount <= 0
-            || maxLength > MaxCodeLength)
+        _isConstant = header.IsConstant;
+        _constantValue = header.ConstantValue;
+        if (_isConstant)
         {
-            throw new InvalidDataException("Corrupted tablebase compression header.");
+            return;
         }
 
-        RequireAvailable(file, offset, FixedHeaderSize + 2 * lengthCount);
-        _lengthOffsets = header + 10;
-        var symbolCount = ReadUInt16(header + 10 + 2 * lengthCount);
-        if (symbolCount is 0 or >= MaxSymbols)
-        {
-            throw new InvalidDataException("Corrupted tablebase symbol table.");
-        }
-
-        var headerSize = FixedHeaderSize + 2 * lengthCount + 3 * symbolCount + (symbolCount & 1);
-        RequireAvailable(file, offset, headerSize);
-        _symbolPatterns = header + FixedHeaderSize + 2 * lengthCount;
-        offset += headerSize;
-
-        var indexCount = checked(tableSize + (1L << _indexBits) - 1) >> _indexBits;
-        _indexTableSize = checked(6 * indexCount);
+        _blockSizeBits = header.BlockSizeBits;
         _blockSize = 1L << _blockSizeBits;
-        _sizeTableSize = 2 * _sizeEntryCount;
-        _dataSize = _realBlockCount << _blockSizeBits;
+        _realBlockCount = header.RealBlockCount;
+        _sizeEntryCount = header.SizeEntryCount;
+        _indexBits = header.IndexBits;
+        _minLength = header.MinLength;
+        _lengthOffsets = header.LengthOffsets;
+        _symbolPatterns = header.SymbolPatterns;
+        _indexTable = indexTable;
+        _sizeTable = sizeTable;
+        _data = data;
 
-        _symbolLengths = new byte[symbolCount];
+        _symbolLengths = new byte[header.SymbolCount];
         MeasureSymbols();
 
-        _lengthBases = new ulong[lengthCount];
-        for (var i = lengthCount - 2; i >= 0; i--)
+        _lengthBases = new ulong[header.LengthCount];
+        for (var i = _lengthBases.Length - 2; i >= 0; i--)
         {
             _lengthBases[i] = (_lengthBases[i + 1] + ReadUInt16(_lengthOffsets + 2 * i) - ReadUInt16(_lengthOffsets + 2 * (i + 1))) / 2;
         }
 
-        for (var i = 0; i < lengthCount; i++)
+        for (var i = 0; i < _lengthBases.Length; i++)
         {
             _lengthBases[i] <<= 64 - (_minLength + i);
         }
@@ -101,42 +67,9 @@ internal sealed unsafe class PairsData
         Measured,
     }
 
-    public static PairsData Read(MappedFile file, ref long offset, long tableSize, bool isWdl, out byte flags)
-    {
-        RequireAvailable(file, offset, FixedHeaderSize);
-        var header = file.Start + offset;
-        flags = header[0];
-        if ((flags & 0x80) == 0)
-        {
-            return new PairsData(file, ref offset, tableSize);
-        }
-
-        offset += ConstantHeaderSize;
-        return new PairsData(file, isWdl ? header[1] : 0);
-    }
-
-    public void PlaceIndexTable(ref long offset)
-    {
-        _indexTable = _file + offset;
-        offset = checked(offset + _indexTableSize);
-    }
-
-    public void PlaceSizeTable(ref long offset)
-    {
-        _sizeTable = _file + offset;
-        offset = checked(offset + _sizeTableSize);
-    }
-
-    public void PlaceData(ref long offset)
-    {
-        offset = checked(offset + 0x3f) & ~0x3fL;
-        _data = _file + offset;
-        offset = checked(offset + _dataSize);
-    }
-
     public bool TryDecompress(long index, out int value)
     {
-        if (_indexBits == 0)
+        if (_isConstant)
         {
             value = _constantValue;
             return true;
@@ -241,14 +174,6 @@ internal sealed unsafe class PairsData
         }
 
         return block < _realBlockCount;
-    }
-
-    private static void RequireAvailable(MappedFile file, long offset, long size)
-    {
-        if (size > file.Length - offset)
-        {
-            throw new InvalidDataException("Truncated tablebase file.");
-        }
     }
 
     private void RequireDecodableSymbols()
