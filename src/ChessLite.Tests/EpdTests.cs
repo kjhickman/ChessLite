@@ -1,4 +1,5 @@
 using ChessLite.Parsing;
+using ChessLite.Primitives;
 using ChessLite.State;
 
 namespace ChessLite.Tests;
@@ -157,5 +158,16 @@ public class EpdTests
 
         await Assert.That(Fen.Format(record.Position)).IsEqualTo(Fen.Format(Fen.Parse(fen)));
         await Assert.That(record.Operations.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFca - id \"dfrc\";")]
+    [Arguments("rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - id \"dfrc\";")]
+    public async Task Parse_Chess960CastlingRights_ResolvesTheCastlingRooks(string epd)
+    {
+        var position = Epd.Parse(epd).Position;
+
+        await Assert.That((position.WhiteKingsideRook, position.WhiteQueensideRook, position.BlackKingsideRook, position.BlackQueensideRook))
+            .IsEqualTo((Square.h1, Square.f1, Square.c8, Square.a8));
     }
 }

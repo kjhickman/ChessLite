@@ -6,6 +6,8 @@ namespace ChessLite.Parsing;
 
 internal static class FenParser
 {
+    private const int StandardKingFile = 4;
+
     internal static bool TryParse(
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out PositionSetup? setup)
@@ -173,31 +175,80 @@ internal static class FenParser
         {
             return true;
         }
-        if (value.IsEmpty || value.Contains('-'))
+        if (value.IsEmpty)
         {
             return false;
         }
 
-        var rights = CastlingRights.None;
-        foreach (var c in value)
+        foreach (var letter in value)
         {
-            var right = c switch
-            {
-                'K' => CastlingRights.WhiteKingside,
-                'Q' => CastlingRights.WhiteQueenside,
-                'k' => CastlingRights.BlackKingside,
-                'q' => CastlingRights.BlackQueenside,
-                _ => CastlingRights.None,
-            };
-            if (right == CastlingRights.None || rights.Contains(right))
+            if (!TryResolveCastlingRook(letter, setup, out var right, out var rook) || setup.CastlingRights.Contains(right))
             {
                 return false;
             }
-            rights |= right;
+
+            setup.CastlingRights |= right;
+            switch (right)
+            {
+                case CastlingRights.WhiteKingside: setup.WhiteKingsideRook = rook; break;
+                case CastlingRights.WhiteQueenside: setup.WhiteQueensideRook = rook; break;
+                case CastlingRights.BlackKingside: setup.BlackKingsideRook = rook; break;
+                case CastlingRights.BlackQueenside: setup.BlackQueensideRook = rook; break;
+            }
         }
 
-        setup.CastlingRights = rights;
         return true;
+    }
+
+    private static bool TryResolveCastlingRook(char letter, PositionSetup setup, out CastlingRights right, out Square rook)
+    {
+        var isWhite = char.IsAsciiLetterUpper(letter);
+        var backRank = isWhite ? 0 : 7;
+        var kingOnBackRank = (isWhite ? setup.WhiteKing : setup.BlackKing) & Bitboard.GetRankMask(backRank);
+        var king = kingOnBackRank.IsEmpty()
+            ? SquareExtensions.FromRankFile(backRank, StandardKingFile)
+            : kingOnBackRank.GetFirstSquare();
+        var lowercase = char.ToLowerInvariant(letter);
+        bool kingside;
+        switch (lowercase)
+        {
+            case 'k' or 'q':
+                kingside = lowercase == 'k';
+                rook = FindOutermostRook(isWhite ? setup.WhiteRooks : setup.BlackRooks, king, kingside);
+                break;
+            case >= 'a' and <= 'h':
+                rook = SquareExtensions.FromRankFile(backRank, lowercase - 'a');
+                kingside = rook > king;
+                break;
+            default:
+                right = CastlingRights.None;
+                rook = Square.None;
+                return false;
+        }
+
+        right = (isWhite, kingside) switch
+        {
+            (true, true) => CastlingRights.WhiteKingside,
+            (true, false) => CastlingRights.WhiteQueenside,
+            (false, true) => CastlingRights.BlackKingside,
+            (false, false) => CastlingRights.BlackQueenside,
+        };
+        return true;
+    }
+
+    private static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
+    {
+        var corner = SquareExtensions.FromRankFile(king.GetRank(), kingside ? 7 : 0);
+        var towardKing = kingside ? -1 : 1;
+        for (var square = corner; square != king; square += towardKing)
+        {
+            if (rooks.Intersects(square))
+            {
+                return square;
+            }
+        }
+
+        return corner;
     }
 
     private static bool TryParseEnPassantTarget(ReadOnlySpan<char> value, PositionSetup setup)

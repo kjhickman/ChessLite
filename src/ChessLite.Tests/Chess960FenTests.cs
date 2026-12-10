@@ -1,0 +1,88 @@
+using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
+
+namespace ChessLite.Tests;
+
+public class Chess960FenTests
+{
+    private const string RookPairs = "rr2k1rr/8/8/8/8/8/8/RR2K1RR w GBgb - 0 1";
+
+    [Test]
+    [Arguments("KingNextToTheQueensideRook", "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1", "h1 a1 h8 a8")]
+    [Arguments("KingNextToTheKingsideRook", "1r4kr/pppppppp/8/8/8/8/PPPPPPPP/1R4KR w HBhb - 0 1", "h1 b1 h8 b8")]
+    [Arguments("InnerRookWithAnOuterRookBeside", "4k3/8/8/8/8/8/8/4K1RR w G - 0 1", "g1 None None None")]
+    [Arguments("OuterRookWithAnInnerRookBeside", "4k3/8/8/8/8/8/8/4K1RR w H - 0 1", "h1 None None None")]
+    [Arguments("InnerRooksOnEverySide", RookPairs, "g1 b1 g8 b8")]
+    [Arguments("BlackRookBesideAWhiteRook", "Rr1k4/8/8/8/8/8/8/4K3 b b - 0 1", "None None None b8")]
+    [Arguments("MidgameRights", "R2rk2b/p2p4/1pp1pr1n/2N2ppp/2P4q/1Q1PPN2/1P1B1PPP/3RKR1B b FDd - 0 16", "f1 d1 None d8")]
+    [Arguments("DoubleFischerRandomStart", "rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFca - 0 1", "h1 f1 c8 a8")]
+    public async Task Parse_ShredderCastlingRights_ResolvesEachLetterToTheRookOnItsFile(
+        string _,
+        string fen,
+        string expectedRooks)
+    {
+        var position = Fen.Parse(fen);
+
+        await Assert.That(CastlingRooks(position)).IsEqualTo(expectedRooks);
+    }
+
+    [Test]
+    [Arguments("Chess960Start", "nrkrnqbb/pppppppp/8/8/8/8/PPPPPPPP/NRKRNQBB w KQkq - 0 1", "nrkrnqbb/pppppppp/8/8/8/8/PPPPPPPP/NRKRNQBB w DBdb - 0 1")]
+    [Arguments("KingNextToTheQueensideRook", "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1", "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1")]
+    [Arguments("DoubleFischerRandomStart", "rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1", "rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFca - 0 1")]
+    [Arguments("XFenMixedWithFileLetters", "rr2k1rr/8/8/8/8/8/8/RR2K1RR w GQkb - 0 1", "rr2k1rr/8/8/8/8/8/8/RR2K1RR w GAhb - 0 1")]
+    public async Task Parse_XFenCastlingRights_MatchesTheShredderForm(string _, string xFen, string shredderFen)
+    {
+        var fromXFen = Fen.Parse(xFen);
+        var fromShredderFen = Fen.Parse(shredderFen);
+
+        await Assert.That(CastlingRooks(fromXFen)).IsEqualTo(CastlingRooks(fromShredderFen));
+        await Assert.That(fromXFen.ZobristHash).IsEqualTo(fromShredderFen.ZobristHash);
+    }
+
+    [Test]
+    [Arguments("WhiteKingside", "4k3/8/8/8/8/8/8/4K1RR w K - 0 1", "h1 None None None")]
+    [Arguments("WhiteQueenside", "4k3/8/8/8/8/8/8/RR2K3 w Q - 0 1", "None a1 None None")]
+    [Arguments("BlackKingside", "4k1rr/8/8/8/8/8/8/4K3 w k - 0 1", "None None h8 None")]
+    [Arguments("BlackQueenside", "rr2k3/8/8/8/8/8/8/4K3 w q - 0 1", "None None None a8")]
+    [Arguments("EnemyRookInTheCorner", "4k3/8/8/8/8/8/8/4K1Rr w K - 0 1", "g1 None None None")]
+    public async Task Parse_XFenLetterWithTwoRooksOnItsSide_ResolvesToTheOuterRookOfItsColor(
+        string _,
+        string fen,
+        string expectedRooks)
+    {
+        var position = Fen.Parse(fen);
+
+        await Assert.That(CastlingRooks(position)).IsEqualTo(expectedRooks);
+    }
+
+    [Test]
+    [Arguments("NoRookOnTheNamedFile", "4k3/8/8/8/8/8/8/4K2R w G - 0 1")]
+    [Arguments("OnlyAnEnemyRookOnTheNamedFile", "4k3/8/8/8/8/8/8/4K2r w H - 0 1")]
+    [Arguments("NoKingsideRookForK", "4k3/8/8/8/8/8/8/R3K3 w K - 0 1")]
+    [Arguments("NoQueensideRookForQ", "4k3/8/8/8/8/8/8/4K2R w Q - 0 1")]
+    [Arguments("BlackLetterWithNoBlackRook", "4k3/8/8/8/8/8/8/4K2R w h - 0 1")]
+    [Arguments("FileLetterWithTheKingOffItsBackRank", "4k3/8/8/8/8/8/4K3/7R w H - 0 1")]
+    [Arguments("XFenLetterWithTheKingOffItsBackRank", "4k3/8/8/8/8/8/4K3/7R w K - 0 1")]
+    [Arguments("FileLetterOnTheKingsFile", "4k3/8/8/8/8/8/8/4K2R w E - 0 1")]
+    public async Task ParseSetup_WhenCastlingLetterNamesNoCastlingRook_ReportsInvalidCastlingRights(string _, string fen)
+    {
+        var parsed = Fen.TryParseSetup(fen, out var setup);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(setup!.Validate()).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+    }
+
+    [Test]
+    public async Task ParseSetup_FileLetterOnTheKingsFile_CountsAsTheQueensideRight()
+    {
+        var setup = Fen.ParseSetup("4k3/8/8/8/8/8/8/4K2R w E - 0 1");
+
+        await Assert.That(setup.CastlingRights).IsEqualTo(CastlingRights.WhiteQueenside);
+        await Assert.That(setup.WhiteQueensideRook).IsEqualTo(Square.e1);
+    }
+
+    private static string CastlingRooks(Position position) =>
+        $"{position.WhiteKingsideRook} {position.WhiteQueensideRook} {position.BlackKingsideRook} {position.BlackQueensideRook}";
+}
