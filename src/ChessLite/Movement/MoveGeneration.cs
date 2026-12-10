@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -67,13 +68,10 @@ internal static class MoveGeneration
         var pieceSquares = captureSquares | quietSquares;
         var pawnSquares = captureSquares | (quietSquares & ~promotionRank) | quietPromotionSquares;
 
-        var count = 0;
-
         if ((checkers & (checkers - 1)) != 0)
         {
-            AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
+            return AddMoves(position, moves, 0, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
                 isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
-            return count;
         }
 
         Bitboard evasion = checkers.IsEmpty()
@@ -82,7 +80,7 @@ internal static class MoveGeneration
         var pieceTargets = pieceSquares & evasion;
         var pawnTargets = pawnSquares & evasion;
 
-        GeneratePawnMoves(position, moves, ref count, isWhite, kingSquare, pawnTargets, pinned,
+        var count = GeneratePawnMoves(position, moves, 0, isWhite, kingSquare, pawnTargets, pinned,
             includeEnPassant: (selection & MoveSelection.Captures) != 0);
 
         var knights = (isWhite ? position.WhiteKnights : position.BlackKnights) & ~pinned;
@@ -90,7 +88,7 @@ internal static class MoveGeneration
         while (knights.IsNotEmpty())
         {
             var from = knights.GetFirstSquare();
-            AddMoves(position, moves, ref count, from, AttackTables.KnightAttacks[(int)from] & pieceTargets, them, knightType);
+            count = AddMoves(position, moves, count, from, AttackTables.KnightAttacks[(int)from] & pieceTargets, them, knightType);
             knights &= knights - 1;
         }
 
@@ -100,7 +98,7 @@ internal static class MoveGeneration
         {
             var from = bishops.GetFirstSquare();
             var destinations = MagicBitboards.GetBishopAttacks(from, occupied) & pieceTargets;
-            AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, bishopType);
+            count = AddMoves(position, moves, count, from, PinFilter(destinations, pinned, kingSquare, from), them, bishopType);
             bishops &= bishops - 1;
         }
 
@@ -110,7 +108,7 @@ internal static class MoveGeneration
         {
             var from = rooks.GetFirstSquare();
             var destinations = MagicBitboards.GetRookAttacks(from, occupied) & pieceTargets;
-            AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, rookType);
+            count = AddMoves(position, moves, count, from, PinFilter(destinations, pinned, kingSquare, from), them, rookType);
             rooks &= rooks - 1;
         }
 
@@ -120,16 +118,16 @@ internal static class MoveGeneration
         {
             var from = queens.GetFirstSquare();
             var destinations = MagicBitboards.GetQueenAttacks(from, occupied) & pieceTargets;
-            AddMoves(position, moves, ref count, from, PinFilter(destinations, pinned, kingSquare, from), them, queenType);
+            count = AddMoves(position, moves, count, from, PinFilter(destinations, pinned, kingSquare, from), them, queenType);
             queens &= queens - 1;
         }
 
-        AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
+        count = AddMoves(position, moves, count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
             isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
 
         if (checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, isWhite))
         {
-            GenerateCastling(position, moves, ref count, isWhite, occupied, kingDanger);
+            count = GenerateCastling(position, moves, count, isWhite, occupied, kingDanger);
         }
 
         return count;
@@ -201,9 +199,7 @@ internal static class MoveGeneration
         }
 
         Span<Move> castling = stackalloc Move[2];
-        var castlingCount = 0;
-        GenerateCastling(position, castling, ref castlingCount, isWhite, occupied, kingDanger);
-        return castlingCount > 0;
+        return GenerateCastling(position, castling, 0, isWhite, occupied, kingDanger) > 0;
     }
 
     internal static bool TryGetLegalMove(Position position, Square from, Square to, PromotedPieceType promotion, out Move move)
@@ -417,14 +413,13 @@ internal static class MoveGeneration
 
     private static int GenerateCastling(Position position, bool isWhite, Span<Move> castles)
     {
-        var count = 0;
-        if (HoldsCastlingRight(position, isWhite))
+        if (!HoldsCastlingRight(position, isWhite))
         {
-            GenerateCastling(position, castles, ref count, isWhite, position.AllPieces,
-                AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite));
+            return 0;
         }
 
-        return count;
+        return GenerateCastling(position, castles, 0, isWhite, position.AllPieces,
+            AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite));
     }
 
     private static bool IsKingAttackedAfterMove(Position position, bool isWhite, Square kingSquare, Square from, Square to, Bitboard captured)
@@ -500,29 +495,48 @@ internal static class MoveGeneration
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void AddMoves(Position position, Span<Move> moves, ref int count, Square from, Bitboard destinations, Bitboard them, PieceType pieceType)
+    private static PieceType PieceOn(ref PieceType mailbox, Square square)
     {
-        var captures = destinations & them;
-        while (captures.IsNotEmpty())
+        return Unsafe.Add(ref mailbox, (int)square & 63);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int AddMoves(Position position, Span<Move> moves, int count, Square from, Bitboard destinations, Bitboard them, PieceType pieceType)
+    {
+        if (destinations.IsEmpty())
         {
-            var to = captures.GetFirstSquare();
-            moves[count++] = Move.CreateCapture(from, to, pieceType, position.Mailbox[(int)to]);
-            captures &= captures - 1;
+            return count;
+        }
+
+        var batch = MoveBatch.Reserve(moves, count, destinations);
+        var captures = destinations & them;
+        if (captures.IsNotEmpty())
+        {
+            ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
+            do
+            {
+                var to = captures.GetFirstSquare();
+                batch.Add(Move.CreateCapture(from, to, pieceType, PieceOn(ref mailbox, to)));
+                captures &= captures - 1;
+            }
+            while (captures.IsNotEmpty());
         }
 
         var quiets = destinations & ~them;
         while (quiets.IsNotEmpty())
         {
             var to = quiets.GetFirstSquare();
-            moves[count++] = Move.CreateQuiet(from, to, pieceType);
+            batch.Add(Move.CreateQuiet(from, to, pieceType));
             quiets &= quiets - 1;
         }
+
+        return batch.Count;
     }
 
-    private static void GeneratePawnMoves(
+    private static int GeneratePawnMoves(
         Position position,
         Span<Move> moves,
-        ref int count,
+        int count,
         bool isWhite,
         Square kingSquare,
         Bitboard targets,
@@ -530,20 +544,20 @@ internal static class MoveGeneration
         bool includeEnPassant)
     {
         var pawns = isWhite ? position.WhitePawns : position.BlackPawns;
-        AddPawnMoves(position, moves, ref count, isWhite, pawns & ~pinned, targets);
+        count = AddPawnMoves(position, moves, count, isWhite, pawns & ~pinned, targets);
 
         var pinnedPawns = pawns & pinned;
         while (pinnedPawns.IsNotEmpty())
         {
             var from = pinnedPawns.GetFirstSquare();
-            AddPawnMoves(position, moves, ref count, isWhite, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]);
+            count = AddPawnMoves(position, moves, count, isWhite, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]);
             pinnedPawns &= pinnedPawns - 1;
         }
 
         var enPassantTarget = position.LegalEnPassantTarget;
         if (!includeEnPassant || enPassantTarget == Square.None)
         {
-            return;
+            return count;
         }
 
         var candidates = (isWhite ? AttackTables.BlackPawnAttacks : AttackTables.WhitePawnAttacks)[(int)enPassantTarget]
@@ -553,11 +567,13 @@ internal static class MoveGeneration
             var from = candidates.GetFirstSquare();
             if (IsEnPassantLegal(position, isWhite, kingSquare, from, enPassantTarget))
             {
-                moves[count++] = Move.CreateEnPassant(from, enPassantTarget, isWhite);
+                count = MoveBatch.Write(moves, count, Move.CreateEnPassant(from, enPassantTarget, isWhite));
             }
 
             candidates &= candidates - 1;
         }
+
+        return count;
     }
 
     private static bool HasPawnMove(Position position, bool isWhite, Square kingSquare, Bitboard targets, Bitboard pinned)
@@ -629,7 +645,7 @@ internal static class MoveGeneration
     /// Generates pushes and captures for a set of pawns by shifting the whole set at once.
     /// Each destination set is split by the promotion rank; the origin is the destination minus the shift.
     /// </summary>
-    private static void AddPawnMoves(Position position, Span<Move> moves, ref int count, bool isWhite, Bitboard pawns, Bitboard targets)
+    private static int AddPawnMoves(Position position, Span<Move> moves, int count, bool isWhite, Bitboard pawns, Bitboard targets)
     {
         var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
         var them = isWhite ? position.BlackPieces : position.WhitePieces;
@@ -649,77 +665,118 @@ internal static class MoveGeneration
         var east = isWhite ? 9 : -7;
 
         var quiet = singlePushes & ~promotionRank;
-        while (quiet.IsNotEmpty())
+        if (quiet.IsNotEmpty())
         {
-            var to = quiet.GetFirstSquare();
-            moves[count++] = Move.CreateQuiet(to - push, to, pieceType);
-            quiet &= quiet - 1;
+            var batch = MoveBatch.Reserve(moves, count, quiet);
+            do
+            {
+                var to = quiet.GetFirstSquare();
+                batch.Add(Move.CreateQuiet(to - push, to, pieceType));
+                quiet &= quiet - 1;
+            }
+            while (quiet.IsNotEmpty());
+
+            count = batch.Count;
         }
 
-        while (doublePushes.IsNotEmpty())
+        if (doublePushes.IsNotEmpty())
         {
-            var to = doublePushes.GetFirstSquare();
-            moves[count++] = Move.CreateDoublePawnPush(to - 2 * push, to, pieceType);
-            doublePushes &= doublePushes - 1;
+            var batch = MoveBatch.Reserve(moves, count, doublePushes);
+            do
+            {
+                var to = doublePushes.GetFirstSquare();
+                batch.Add(Move.CreateDoublePawnPush(to - 2 * push, to, pieceType));
+                doublePushes &= doublePushes - 1;
+            }
+            while (doublePushes.IsNotEmpty());
+
+            count = batch.Count;
         }
 
-        AddPawnCaptures(position, moves, ref count, westCaptures & ~promotionRank, west, pieceType);
-        AddPawnCaptures(position, moves, ref count, eastCaptures & ~promotionRank, east, pieceType);
+        count = AddPawnCaptures(position, moves, count, westCaptures & ~promotionRank, west, pieceType);
+        count = AddPawnCaptures(position, moves, count, eastCaptures & ~promotionRank, east, pieceType);
 
         if (((singlePushes | westCaptures | eastCaptures) & promotionRank).IsEmpty())
         {
-            return;
+            return count;
         }
 
         var promotions = singlePushes & promotionRank;
-        while (promotions.IsNotEmpty())
+        if (promotions.IsNotEmpty())
         {
-            var to = promotions.GetFirstSquare();
-            AddPromotions(moves, ref count, to - push, to, pieceType, PieceType.None);
-            promotions &= promotions - 1;
+            var batch = MoveBatch.Reserve(moves, count, promotions.Count() * 4);
+            do
+            {
+                var to = promotions.GetFirstSquare();
+                AddQuietPromotions(ref batch, to - push, to, pieceType);
+                promotions &= promotions - 1;
+            }
+            while (promotions.IsNotEmpty());
+
+            count = batch.Count;
         }
 
-        AddPawnPromotionCaptures(position, moves, ref count, westCaptures & promotionRank, west, pieceType);
-        AddPawnPromotionCaptures(position, moves, ref count, eastCaptures & promotionRank, east, pieceType);
+        count = AddPawnPromotionCaptures(position, moves, count, westCaptures & promotionRank, west, pieceType);
+        return AddPawnPromotionCaptures(position, moves, count, eastCaptures & promotionRank, east, pieceType);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void AddPawnCaptures(Position position, Span<Move> moves, ref int count, Bitboard destinations, int offset, PieceType pieceType)
+    private static int AddPawnCaptures(Position position, Span<Move> moves, int count, Bitboard destinations, int offset, PieceType pieceType)
     {
-        while (destinations.IsNotEmpty())
+        if (destinations.IsEmpty())
+        {
+            return count;
+        }
+
+        var batch = MoveBatch.Reserve(moves, count, destinations);
+        ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
+        do
         {
             var to = destinations.GetFirstSquare();
-            moves[count++] = Move.CreateCapture(to - offset, to, pieceType, position.Mailbox[(int)to]);
+            batch.Add(Move.CreateCapture(to - offset, to, pieceType, PieceOn(ref mailbox, to)));
             destinations &= destinations - 1;
         }
+        while (destinations.IsNotEmpty());
+
+        return batch.Count;
     }
 
-    private static void AddPawnPromotionCaptures(Position position, Span<Move> moves, ref int count, Bitboard destinations, int offset, PieceType pieceType)
+    private static int AddPawnPromotionCaptures(Position position, Span<Move> moves, int count, Bitboard destinations, int offset, PieceType pieceType)
     {
-        while (destinations.IsNotEmpty())
+        if (destinations.IsEmpty())
+        {
+            return count;
+        }
+
+        var batch = MoveBatch.Reserve(moves, count, destinations.Count() * 4);
+        ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
+        do
         {
             var to = destinations.GetFirstSquare();
-            AddPromotions(moves, ref count, to - offset, to, pieceType, position.Mailbox[(int)to]);
+            AddCapturePromotions(ref batch, to - offset, to, pieceType, PieceOn(ref mailbox, to));
             destinations &= destinations - 1;
         }
+        while (destinations.IsNotEmpty());
+
+        return batch.Count;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void AddPromotions(Span<Move> moves, ref int count, Square from, Square to, PieceType pieceType, PieceType capturedPieceType)
+    private static void AddQuietPromotions(ref MoveBatch batch, Square from, Square to, PieceType pieceType)
     {
-        if (capturedPieceType == PieceType.None)
-        {
-            moves[count++] = Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Queen);
-            moves[count++] = Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Rook);
-            moves[count++] = Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Bishop);
-            moves[count++] = Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Knight);
-            return;
-        }
+        batch.Add(Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Queen));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Rook));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Bishop));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, PromotedPieceType.Knight));
+    }
 
-        moves[count++] = Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Queen);
-        moves[count++] = Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Rook);
-        moves[count++] = Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Bishop);
-        moves[count++] = Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Knight);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddCapturePromotions(ref MoveBatch batch, Square from, Square to, PieceType pieceType, PieceType capturedPieceType)
+    {
+        batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Queen));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Rook));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Bishop));
+        batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Knight));
     }
 
     /// <summary>
@@ -733,38 +790,36 @@ internal static class MoveGeneration
         return !IsKingAttackedAfterMove(position, isWhite, kingSquare, from, to, Bitboard.Mask(capturedSquare));
     }
 
-    private static void GenerateCastling(
+    private static int GenerateCastling(
         Position position,
         Span<Move> moves,
-        ref int count,
+        int count,
         bool isWhite,
         Bitboard occupied,
         Bitboard kingDanger)
     {
         if (isWhite)
         {
-            AddCastle(position, moves, ref count, CastlingRights.WhiteKingside, occupied, kingDanger);
-            AddCastle(position, moves, ref count, CastlingRights.WhiteQueenside, occupied, kingDanger);
+            count = AddCastle(position, moves, count, CastlingRights.WhiteKingside, occupied, kingDanger);
+            return AddCastle(position, moves, count, CastlingRights.WhiteQueenside, occupied, kingDanger);
         }
-        else
-        {
-            AddCastle(position, moves, ref count, CastlingRights.BlackKingside, occupied, kingDanger);
-            AddCastle(position, moves, ref count, CastlingRights.BlackQueenside, occupied, kingDanger);
-        }
+
+        count = AddCastle(position, moves, count, CastlingRights.BlackKingside, occupied, kingDanger);
+        return AddCastle(position, moves, count, CastlingRights.BlackQueenside, occupied, kingDanger);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void AddCastle(
+    private static int AddCastle(
         Position position,
         Span<Move> moves,
-        ref int count,
+        int count,
         CastlingRights right,
         Bitboard occupied,
         Bitboard kingDanger)
     {
         if (!position.CastlingRights.Contains(right))
         {
-            return;
+            return count;
         }
 
         ref readonly var path = ref position.CastlingLayout.GetCastlePath(right);
@@ -772,8 +827,10 @@ internal static class MoveGeneration
             && kingDanger.DoesNotIntersect(path.MustBeSafe)
             && !IsCastlingRookAShield(position, CastlingLayout.WhiteRights.Contains(right), path.ShieldedFrom))
         {
-            moves[count++] = path.Castle;
+            return MoveBatch.Write(moves, count, path.Castle);
         }
+
+        return count;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -828,5 +885,67 @@ internal static class MoveGeneration
         }
 
         return checkers;
+    }
+
+    private ref struct MoveBatch
+    {
+        private const int MaxBitsPerBitboard = 64;
+
+        private readonly ref Move _origin;
+        private int _count;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private MoveBatch(ref Move origin, int count)
+        {
+            _origin = ref origin;
+            _count = count;
+        }
+
+        internal readonly int Count => _count;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void Add(Move move)
+        {
+            Unsafe.Add(ref _origin, (nint)(uint)_count) = move;
+            _count++;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static MoveBatch Reserve(Span<Move> moves, int count, Bitboard destinations)
+        {
+            var remaining = moves.Length - count;
+            if (remaining < MaxBitsPerBitboard && destinations.Count() > remaining)
+            {
+                throw CreateIndexOutOfRangeException();
+            }
+
+            return new MoveBatch(ref MemoryMarshal.GetReference(moves), count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static MoveBatch Reserve(Span<Move> moves, int count, int exactCount)
+        {
+            if (exactCount > moves.Length - count)
+            {
+                throw CreateIndexOutOfRangeException();
+            }
+
+            return new MoveBatch(ref MemoryMarshal.GetReference(moves), count);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int Write(Span<Move> moves, int count, Move move)
+        {
+            if ((uint)count >= (uint)moves.Length)
+            {
+                throw CreateIndexOutOfRangeException();
+            }
+
+            Unsafe.Add(ref MemoryMarshal.GetReference(moves), (nint)(uint)count) = move;
+            return count + 1;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IndexOutOfRangeException CreateIndexOutOfRangeException() => new();
     }
 }
