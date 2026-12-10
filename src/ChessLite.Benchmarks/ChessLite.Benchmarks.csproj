@@ -15,4 +15,8 @@
     <ProjectReference Include="..\ChessLite\ChessLite.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\ChessLite.Tests\TestData\Syzygy\*.rtbw" Link="TestData\Syzygy\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
