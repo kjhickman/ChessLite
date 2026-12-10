@@ -63,6 +63,21 @@ public class PgnTests
     }
 
     [Test]
+    [Arguments(Constants.StartingPosition, false)]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN1 w Qkq - 0 1", true)]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", true)]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w Kkq - 0 1", true)]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1 1", true)]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2", true)]
+    public async Task Parse_FenTag_KeepsSetUpAndFenUnlessItIsTheStartingPosition(string fen, bool kept)
+    {
+        var record = Pgn.Parse($"[FEN \"{fen}\"]\n\n*");
+
+        await Assert.That(record.Headers.ContainsKey("SetUp")).IsEqualTo(kept);
+        await Assert.That(record.Headers.ContainsKey("FEN")).IsEqualTo(kept);
+    }
+
+    [Test]
     public async Task TryParse_WhenMovetextIsInvalid_ReturnsFalseAndNull()
     {
         var success = Pgn.TryParse("1. d4 d5 2. Qz4", out var record);
