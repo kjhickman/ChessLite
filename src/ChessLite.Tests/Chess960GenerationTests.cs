@@ -1,5 +1,7 @@
 using ChessLite.Movement;
+using ChessLite.Parsing;
 using ChessLite.Primitives;
+using ChessLite.State;
 
 namespace ChessLite.Tests;
 
@@ -75,8 +77,155 @@ public class Chess960GenerationTests
         await Assert.That(game.GetOutcome()).IsNull();
     }
 
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task GetLegalMoves_EveryBackRankLayoutWithAnEnemyRookOrQueenAndAnOwnKnight_ContainsTheCastleExactlyWhenTheRulesAllowIt(
+        bool whiteCastles)
+    {
+        var mismatches = new List<string>();
+        var legalCastles = 0;
+
+        foreach (var layout in BackRankLayout.Every(whiteCastles))
+        {
+            var expected = layout.RulesAllowTheCastle();
+            var generated = new Game(layout.Position).GetLegalMoves().Contains(layout.Castle);
+            legalCastles += expected ? 1 : 0;
+            if (generated != expected)
+            {
+                mismatches.Add($"{Fen.Format(layout.Position)} rook {layout.Rook}: generated={generated}, rules={expected}");
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(legalCastles).IsGreaterThan(0);
+    }
+
     private static bool IsCastle(Move move)
     {
         return move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle;
+    }
+
+    private sealed class BackRankLayout
+    {
+        private const int NoFile = -1;
+
+        private readonly bool _whiteCastles;
+        private readonly int _rank;
+        private readonly int _kingFile;
+        private readonly int _rookFile;
+
+        internal static IEnumerable<BackRankLayout> Every(bool whiteCastles)
+        {
+            PieceType[] enemyPieces = whiteCastles
+                ? [PieceType.BlackRook, PieceType.BlackQueen]
+                : [PieceType.WhiteRook, PieceType.WhiteQueen];
+
+            for (var kingFile = 0; kingFile < 8; kingFile++)
+            {
+                for (var rookFile = 0; rookFile < 8; rookFile++)
+                {
+                    for (var enemyFile = NoFile; enemyFile < 8; enemyFile++)
+                    {
+                        for (var knightFile = NoFile; knightFile < 8; knightFile++)
+                        {
+                            var files = new[] { kingFile, rookFile, enemyFile, knightFile }.Where(file => file != NoFile).ToArray();
+                            if (files.Distinct().Count() != files.Length)
+                            {
+                                continue;
+                            }
+
+                            foreach (var enemyPiece in enemyFile == NoFile ? enemyPieces[..1] : enemyPieces)
+                            {
+                                yield return new BackRankLayout(whiteCastles, kingFile, rookFile, enemyPiece, enemyFile, knightFile);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private BackRankLayout(bool whiteCastles, int kingFile, int rookFile, PieceType enemyPiece, int enemyFile, int knightFile)
+        {
+            _whiteCastles = whiteCastles;
+            _rank = whiteCastles ? 0 : 7;
+            _kingFile = kingFile;
+            _rookFile = rookFile;
+
+            var setup = PositionSetup.CreateEmpty();
+            setup.WhiteToMove = whiteCastles;
+            setup.SetPiece(At(kingFile), whiteCastles ? PieceType.WhiteKing : PieceType.BlackKing);
+            setup.SetPiece(At(rookFile), whiteCastles ? PieceType.WhiteRook : PieceType.BlackRook);
+            if (enemyFile != NoFile)
+            {
+                setup.SetPiece(At(enemyFile), enemyPiece);
+            }
+
+            if (knightFile != NoFile)
+            {
+                setup.SetPiece(At(knightFile), whiteCastles ? PieceType.WhiteKnight : PieceType.BlackKnight);
+            }
+
+            var otherKing = SquareExtensions.FromRankFile(7 - _rank, rookFile == 0 ? 1 : 0);
+            setup.SetPiece(otherKing, whiteCastles ? PieceType.BlackKing : PieceType.WhiteKing);
+            switch (whiteCastles, rookFile > kingFile)
+            {
+                case (true, true):
+                    setup.CastlingRights = CastlingRights.WhiteKingside;
+                    setup.WhiteKingsideRook = Rook;
+                    break;
+                case (true, false):
+                    setup.CastlingRights = CastlingRights.WhiteQueenside;
+                    setup.WhiteQueensideRook = Rook;
+                    break;
+                case (false, true):
+                    setup.CastlingRights = CastlingRights.BlackKingside;
+                    setup.BlackKingsideRook = Rook;
+                    break;
+                case (false, false):
+                    setup.CastlingRights = CastlingRights.BlackQueenside;
+                    setup.BlackQueensideRook = Rook;
+                    break;
+            }
+
+            Position = setup.Build();
+            Castle = Move.CreateCastle(At(kingFile), Rook);
+        }
+
+        internal Position Position { get; }
+
+        internal Move Castle { get; }
+
+        internal Square Rook => At(_rookFile);
+
+        internal bool RulesAllowTheCastle()
+        {
+            var isShort = _rookFile > _kingFile;
+            var kingTo = isShort ? 6 : 2;
+            var rookTo = isShort ? 5 : 3;
+            for (var file = 0; file < 8; file++)
+            {
+                var kingPasses = IsBetween(file, _kingFile, kingTo);
+                var rookPasses = IsBetween(file, _rookFile, rookTo);
+                var holdsAnotherPiece = file != _kingFile && file != _rookFile && Position.PieceAt(At(file)) != PieceType.None;
+                if ((kingPasses || rookPasses) && holdsAnotherPiece)
+                {
+                    return false;
+                }
+
+                if (kingPasses && AttackGeneration.IsSquareAttacked(Position, At(file), byWhite: !_whiteCastles))
+                {
+                    return false;
+                }
+            }
+
+            var game = new Game(Position, historyCapacity: 1);
+            game.MakeMoveUnchecked(Castle);
+            return !AttackGeneration.IsSquareAttacked(game.Position, At(kingTo), byWhite: !_whiteCastles);
+        }
+
+        private Square At(int file) => SquareExtensions.FromRankFile(_rank, file);
+
+        private static bool IsBetween(int file, int from, int to) => file >= Math.Min(from, to) && file <= Math.Max(from, to);
     }
 }
