@@ -67,6 +67,31 @@ public class GivesCheckTests
     }
 
     [Test]
+    [Arguments("KingStays", "5k2/8/8/8/8/8/8/6KR w - - 0 1", Square.g1, Square.h1, true)]
+    [Arguments("KingStays", "4k3/8/8/8/8/8/8/6KR w - - 0 1", Square.g1, Square.h1, false)]
+    [Arguments("RookStays", "3k4/8/8/8/8/8/8/3RK3 w - - 0 1", Square.e1, Square.d1, true)]
+    [Arguments("Swap", "5k2/8/8/8/8/8/8/5KR1 w - - 0 1", Square.f1, Square.g1, true)]
+    [Arguments("Swap", "4k3/8/8/8/8/8/8/5KR1 w - - 0 1", Square.f1, Square.g1, false)]
+    [Arguments("KingLandsOnRookSquare", "4k1r1/8/8/8/8/8/8/5K2 b - - 0 1", Square.e8, Square.g8, true)]
+    [Arguments("RookLandsOnKingSquare", "r2k4/8/8/8/8/8/8/3K4 b - - 0 1", Square.d8, Square.a8, true)]
+    public async Task GivesCheck_WhenChess960CastleOverlapsItsOwnSquares_MatchesCheckAfterMakingMove(
+        string _,
+        string fen,
+        Square king,
+        Square rook,
+        bool expected)
+    {
+        var game = new Game(Chess960.BuildPosition(fen, rook));
+        var castle = Move.CreateCastle(king, rook);
+
+        var givesCheck = game.Position.GivesCheck(castle);
+        game.MakeMoveUnchecked(castle);
+
+        await Assert.That(givesCheck).IsEqualTo(expected);
+        await Assert.That(game.IsInCheck()).IsEqualTo(expected);
+    }
+
+    [Test]
     [Arguments("8/2k5/8/3pP3/8/8/8/7K w - d6 0 1", "e5d6", true)]
     [Arguments("8/8/8/R2Pp2k/8/8/8/7K w - e6 0 1", "d5e6", true)]
     [Arguments("7k/8/8/3pP3/8/2B5/8/7K w - d6 0 1", "e5d6", true)]
