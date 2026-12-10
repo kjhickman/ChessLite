@@ -21,6 +21,23 @@ public class MoveTests
     }
 
     [Test]
+    [Arguments("4k3/8/8/8/4P3/8/8/4K3 w - - 0 1", "e4e5", PieceType.None)]
+    [Arguments("4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1", "e4d5", PieceType.BlackKnight)]
+    [Arguments("4k3/8/8/8/3p4/4N3/8/4K3 b - - 0 1", "d4e3", PieceType.WhiteKnight)]
+    [Arguments("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", PieceType.BlackPawn)]
+    [Arguments("1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7b8q", PieceType.BlackKnight)]
+    [Arguments("1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q", PieceType.None)]
+    public async Task CapturedPieceType_LegalMove_ReturnsThePieceTheMoveRemoves(string fen, string uci, PieceType expected)
+    {
+        var game = new Game(Fen.Parse(fen));
+
+        var found = game.TryParseUciMove(uci, out var move);
+
+        await Assert.That(found).IsTrue();
+        await Assert.That(move.CapturedPieceType).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task CaptureSquare_WhiteEnPassant_ReturnsSquareBehindTarget()
     {
         var game = new Game(Fen.Parse("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"));
