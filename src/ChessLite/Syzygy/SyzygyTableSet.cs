@@ -1,31 +1,22 @@
 namespace ChessLite.Syzygy;
 
-internal sealed class SyzygyTableSet(SyzygyMaterial material, string wdlPath, string? dtzPath) : IDisposable
+internal sealed class SyzygyTableSet(SyzygyMaterial material, string wdlPath, string? dtzPath, TimeProvider clock) : IDisposable
 {
-    private readonly Lazy<WdlTable?> _wdl = new(
-        () => WdlTable.TryOpen(wdlPath, material),
-        LazyThreadSafetyMode.ExecutionAndPublication);
+    private readonly LazyTable<WdlTable> _wdl = new(() => WdlTable.Open(wdlPath, material), clock);
 
-    private readonly Lazy<DtzTable?>? _dtz = dtzPath is null
+    private readonly LazyTable<DtzTable>? _dtz = dtzPath is null
         ? null
-        : new Lazy<DtzTable?>(() => DtzTable.TryOpen(dtzPath, material), LazyThreadSafetyMode.ExecutionAndPublication);
+        : new LazyTable<DtzTable>(() => DtzTable.Open(dtzPath, material), clock);
 
     public bool HasDtz => _dtz is not null;
 
-    public WdlTable? Wdl => _wdl.Value;
+    public WdlTable? Wdl => _wdl.Table;
 
-    public DtzTable? Dtz => _dtz?.Value;
+    public DtzTable? Dtz => _dtz?.Table;
 
     public void Dispose()
     {
-        if (_wdl.IsValueCreated)
-        {
-            _wdl.Value?.Dispose();
-        }
-
-        if (_dtz is { IsValueCreated: true })
-        {
-            _dtz.Value?.Dispose();
-        }
+        _wdl.Dispose();
+        _dtz?.Dispose();
     }
 }

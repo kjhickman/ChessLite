@@ -38,7 +38,7 @@ public sealed class SyzygyTablebases : IDisposable
     private readonly List<SyzygyTableSet> _tableSets = [];
     private bool _disposed;
 
-    private SyzygyTablebases(string[] directories)
+    private SyzygyTablebases(string[] directories, TimeProvider clock)
     {
         foreach (var material in SyzygyMaterial.AllTables())
         {
@@ -47,7 +47,7 @@ public sealed class SyzygyTablebases : IDisposable
                 continue;
             }
 
-            var tables = new SyzygyTableSet(material, wdlPath, FindCompleteFile(directories, material.Name + DtzSuffix));
+            var tables = new SyzygyTableSet(material, wdlPath, FindCompleteFile(directories, material.Name + DtzSuffix), clock);
             _tableSets.Add(tables);
             _tables[material.Key] = tables;
             _tables[material.MirroredKey] = tables;
@@ -81,19 +81,23 @@ public sealed class SyzygyTablebases : IDisposable
     /// <remarks>
     /// For each table the first directory that holds its file wins, and the table is skipped when that file's size
     /// is not a complete Syzygy file. A missing directory holds no tables. Files are not opened until a probe needs
-    /// them, so a corrupt table makes those probes fail rather than this method.
+    /// them, so a corrupt table makes those probes fail rather than this method. A corrupt table is not read again.
+    /// A table that an I/O error kept from opening reads as missing for one second, and the next probe that needs it
+    /// after that opens it again.
     /// </remarks>
     /// <param name="syzygyPath">
     /// The directories to search, separated by <see cref="Path.PathSeparator"/>. <see langword="null"/>, an empty or
     /// whitespace string, or <c>&lt;empty&gt;</c> loads no tables.
     /// </param>
     /// <returns>The tablebases found, possibly none.</returns>
-    public static SyzygyTablebases Load(string? syzygyPath)
+    public static SyzygyTablebases Load(string? syzygyPath) => Load(syzygyPath, TimeProvider.System);
+
+    internal static SyzygyTablebases Load(string? syzygyPath, TimeProvider clock)
     {
         var directories = string.IsNullOrWhiteSpace(syzygyPath) || syzygyPath == NoPath
             ? []
             : syzygyPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new SyzygyTablebases(directories);
+        return new SyzygyTablebases(directories, clock);
     }
 
     /// <summary>
