@@ -195,13 +195,49 @@ public class PgnTests
     }
 
     [Test]
-    public async Task FromGame_WithChess960VariantHeader_PreservesHeader()
+    [Arguments(Constants.StartingPosition, "Chess960")]
+    [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1", "Fischerandom")]
+    public async Task FromGame_WithVariantHeader_KeepsTheCallersVariant(string fen, string variant)
     {
-        var headers = new[] { new KeyValuePair<string, string>("Variant", "Chess960") };
+        var headers = new[] { new KeyValuePair<string, string>("Variant", variant) };
 
-        var record = Pgn.FromGame(new Game(), headers: headers);
+        var record = Pgn.FromGame(new Game(Fen.Parse(fen)), headers: headers);
 
-        await Assert.That(record.Headers["Variant"]).IsEqualTo("Chess960");
+        await Assert.That(record.Headers["Variant"]).IsEqualTo(variant);
+    }
+
+    [Test]
+    public async Task FromGame_Chess960CastlingRights_TagsTheVariantAndRoundTrips()
+    {
+        var game = new Game(Fen.Parse("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1"));
+        game.MakeSanMove("O-O-O");
+        game.MakeSanMove("O-O");
+
+        var formatted = Pgn.Format(Pgn.FromGame(game));
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(formatted).IsEqualTo("""
+            [Result "*"]
+            [Variant "Chess960"]
+            [SetUp "1"]
+            [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
+
+            1. O-O-O O-O *
+            """);
+        await Assert.That(reparsed.Headers["Variant"]).IsEqualTo("Chess960");
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(game.GetMoveHistory(), CollectionOrdering.Matching);
+        await Assert.That(reparsed.FinalPosition.ZobristHash).IsEqualTo(game.Position.ZobristHash);
+    }
+
+    [Test]
+    [Arguments(Constants.StartingPosition)]
+    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")]
+    [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w - - 0 1")]
+    public async Task FromGame_CastlingRightsWithOrthodoxGeometryOrNone_WritesNoVariant(string fen)
+    {
+        var record = Pgn.FromGame(new Game(Fen.Parse(fen)));
+
+        await Assert.That(record.Headers.ContainsKey("Variant")).IsFalse();
     }
 
     [Test]
