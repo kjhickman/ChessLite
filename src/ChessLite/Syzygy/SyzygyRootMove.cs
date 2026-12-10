@@ -3,7 +3,7 @@ using ChessLite.Movement;
 namespace ChessLite.Syzygy;
 
 /// <summary>
-/// Describes one legal root move ranked by <see cref="SyzygyTablebases.ProbeRoot"/>.
+/// Describes one legal root move ranked by <see cref="SyzygyTablebases.TryProbeRoot"/>.
 /// </summary>
 /// <remarks>
 /// A higher <see cref="Rank"/> is better for the side to move at the root, and moves that share the highest rank
@@ -24,7 +24,7 @@ namespace ChessLite.Syzygy;
 public readonly record struct SyzygyRootMove(Move Move, SyzygyWdl Wdl, int? Dtz, int Rank);
 
 /// <summary>
-/// Specifies which tables ranked the root moves in <see cref="SyzygyTablebases.ProbeRoot"/>.
+/// Specifies which tables ranked the root moves in <see cref="SyzygyTablebases.TryProbeRoot"/>.
 /// </summary>
 public enum SyzygyRootTables
 {

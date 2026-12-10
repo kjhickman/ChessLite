@@ -18,11 +18,10 @@ namespace ChessLite.Syzygy;
 public sealed class SyzygyTablebases : IDisposable
 {
     /// <summary>
-    /// The number of root moves <see cref="ProbeRoot"/> can write, equal to the maximum number of legal moves in any position.
+    /// The number of root moves <see cref="TryProbeRoot"/> can write, equal to the maximum number of legal moves in any position.
     /// </summary>
-    public const int MaxRootMoves = MaxMoves;
+    public const int MaxRootMoves = MoveGeneration.MaxLegalMoves;
 
-    private const int MaxMoves = 218;
     private const string NoPath = "<empty>";
     private const string WdlSuffix = ".rtbw";
     private const string DtzSuffix = ".rtbz";
@@ -179,47 +178,64 @@ public sealed class SyzygyTablebases : IDisposable
     /// <remarks>
     /// The moves are ranked by DTZ tables when they resolve every move, and by WDL tables otherwise. Moves are written
     /// in legal move generation order, not sorted by rank. See <see cref="SyzygyRootMove"/> for how ranks order moves.
-    /// A move that repeats a position in the game's history counts as a draw.
+    /// A move that repeats a position in the game's history counts as a draw. When a position has already repeated
+    /// since the last capture or pawn move, as <see cref="Game.HasRepeatedPosition"/> reports, DTZ ranking ranks no
+    /// win as certain under the fifty-move rule. WDL ranking ignores earlier repetitions.
     /// </remarks>
     /// <param name="game">The game whose current position to rank. Its history is used to detect repetitions.</param>
-    /// <param name="hasRepeated">
-    /// Whether a position has repeated since the last capture or pawn move. When it has, DTZ ranking ranks no win as
-    /// certain under the fifty-move rule. WDL ranking ignores it.
-    /// </param>
     /// <param name="useRule50">
     /// Whether the fifty-move rule decides each move's <see cref="SyzygyRootMove.Wdl"/>. When <see langword="false"/>,
     /// a cursed win counts as a win and a blessed loss as a loss.
     /// </param>
-    /// <param name="rootMoves">The span to write the ranked moves to. Should have a minimum size of <see cref="MaxRootMoves"/>.</param>
-    /// <param name="rootMoveCount">The number of moves written to <paramref name="rootMoves"/>, or zero when none were ranked.</param>
+    /// <param name="rootMoves">The span to write the ranked moves to. Must hold at least <see cref="MaxRootMoves"/> moves.</param>
+    /// <param name="rootMoveCount">
+    /// When this method returns <see langword="true"/>, the number of moves written to <paramref name="rootMoves"/>. Otherwise zero.
+    /// </param>
+    /// <param name="tables">
+    /// When this method returns <see langword="true"/>, the tables that ranked the moves. Otherwise <see cref="SyzygyRootTables.None"/>.
+    /// </param>
     /// <returns>
-    /// The tables that ranked the moves. <see cref="SyzygyRootTables.None"/> if the position has castling rights, more
+    /// <see langword="true"/> if the moves were ranked. <see langword="false"/> if the position has castling rights, more
     /// pieces than <see cref="MaxPieces"/>, the side not to move in check, or no legal moves, or if a WDL table it needs
     /// is missing or unreadable.
     /// </returns>
-    public SyzygyRootTables ProbeRoot(Game game, bool hasRepeated, bool useRule50, Span<SyzygyRootMove> rootMoves, out int rootMoveCount)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="rootMoves"/> holds fewer than <see cref="MaxRootMoves"/> moves.</exception>
+    public bool TryProbeRoot(Game game, bool useRule50, Span<SyzygyRootMove> rootMoves, out int rootMoveCount, out SyzygyRootTables tables)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(game);
+        if (rootMoves.Length < MaxRootMoves)
+        {
+            throw new ArgumentException($"The span must hold at least {MaxRootMoves} moves.", nameof(rootMoves));
+        }
+
         rootMoveCount = 0;
+        tables = SyzygyRootTables.None;
         if (!Covers(game.Position))
         {
-            return SyzygyRootTables.None;
+            return false;
         }
 
         var probeGame = game.Clone();
-        Span<Move> moves = stackalloc Move[MaxMoves];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = probeGame.WriteLegalMoves(moves);
         if (moveCount == 0)
         {
-            return SyzygyRootTables.None;
+            return false;
         }
 
         moves = moves[..moveCount];
-        var tables = TryRankByDtz(probeGame, moves, hasRepeated, useRule50, rootMoves) ? SyzygyRootTables.Dtz
+        tables = TryRankByDtz(probeGame, moves, game.HasRepeatedPosition(), useRule50, rootMoves) ? SyzygyRootTables.Dtz
             : TryRankByWdl(probeGame, moves, useRule50, rootMoves) ? SyzygyRootTables.Wdl
             : SyzygyRootTables.None;
-        rootMoveCount = tables == SyzygyRootTables.None ? 0 : moveCount;
-        return tables;
+        if (tables == SyzygyRootTables.None)
+        {
+            return false;
+        }
+
+        rootMoveCount = moveCount;
+        return true;
     }
 
     /// <summary>
@@ -368,7 +384,7 @@ public sealed class SyzygyTablebases : IDisposable
             return DtzBeforeZeroing[wdl + 2];
         }
 
-        Span<Move> moves = stackalloc Move[MaxMoves];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = 0;
         if (wdl > 0)
         {
@@ -453,7 +469,7 @@ public sealed class SyzygyTablebases : IDisposable
     private int ProbeWdl(Game game, ref ProbeState state)
     {
         state = ProbeState.Ok;
-        Span<Move> captures = stackalloc Move[MaxMoves];
+        Span<Move> captures = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var captureCount = game.WriteLegalCaptures(captures);
         var bestCapture = NoCapture;
         var bestEnPassant = NoCapture;
@@ -524,7 +540,7 @@ public sealed class SyzygyTablebases : IDisposable
 
     private int ProbeCaptures(Game game, int alpha, int beta, ref ProbeState state)
     {
-        Span<Move> captures = stackalloc Move[MaxMoves];
+        Span<Move> captures = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var captureCount = game.WriteLegalCaptures(captures);
         for (var i = 0; i < captureCount; i++)
         {
@@ -588,7 +604,7 @@ public sealed class SyzygyTablebases : IDisposable
 
     private static bool OnlyEnPassantIsLegal(Game game)
     {
-        Span<Move> moves = stackalloc Move[MaxMoves];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
         for (var i = 0; i < moveCount; i++)
         {

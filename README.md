@@ -87,10 +87,10 @@ if (tables.TryProbeWdl(endgame, out var wdl) && tables.TryProbeDtz(endgame, out 
 }
 
 // Rank every legal move; the highest rank keeps the best result, and all wins within the fifty-move rule share it.
-// ProbeRoot takes a Game because the game's history counts a repeating move as a draw.
+// TryProbeRoot takes a Game because the game's history counts a repeating move as a draw.
 var game = new Game(endgame);
 Span<SyzygyRootMove> rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
-if (tables.ProbeRoot(game, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount) != SyzygyRootTables.None)
+if (tables.TryProbeRoot(game, useRule50: true, rootMoves, out var rootMoveCount, out _))
 {
     var best = rootMoves[..rootMoveCount].ToArray().MaxBy(rootMove => rootMove.Rank);
 }
