@@ -704,6 +704,24 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task Probe_TablesOpenedByAProbe_HoldNoHandleToTheirFiles()
+    {
+        using var directory = new TempDirectory();
+        var wdlPath = directory.Write(QueenTable, File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable)));
+        var dtzPath = directory.Write(QueenDtzTable, File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenDtzTable)));
+        using var tables = SyzygyTablebases.Load(directory.Path);
+
+        var probed = tables.TryProbeDtz(Fen.Parse(QueenWin), out var dtz);
+
+        await Assert.That(probed).IsTrue();
+        await Assert.That(dtz).IsEqualTo(7);
+        await Assert.That(() => OpenWithoutSharing(wdlPath)).ThrowsNothing();
+        await Assert.That(() => OpenWithoutSharing(dtzPath)).ThrowsNothing();
+        await Assert.That(tables.TryProbeDtz(Fen.Parse(QueenLoss), out var lossDtz)).IsTrue();
+        await Assert.That(lossDtz).IsEqualTo(-12);
+    }
+
+    [Test]
     public async Task Probe_AfterDispose_ThrowsObjectDisposedException()
     {
         var tables = SyzygyTablebases.Load(ThreePieceTables);
@@ -871,6 +889,11 @@ public class SyzygyTablebasesTests
             await Assert.That(tables.TryProbeDtz(parsed, out var dtz)).IsTrue();
             await Assert.That(dtz).IsEqualTo(expectedDtz);
         }
+    }
+
+    private static void OpenWithoutSharing(string path)
+    {
+        File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None).Dispose();
     }
 
     private static TempDirectory CopyWdlTables()

@@ -9,8 +9,8 @@ namespace ChessLite.Syzygy;
 /// Reads Syzygy endgame tablebases: WDL (<c>.rtbw</c>) and DTZ (<c>.rtbz</c>) files of up to seven pieces.
 /// </summary>
 /// <remarks>
-/// Tables are memory-mapped and opened lazily on their first probe. One instance can be shared and probed from
-/// many threads at once. Every probe only reads the position or game it is given, so threads can probe the same
+/// Tables are memory-mapped and opened lazily on their first probe. A mapped table keeps no file handle open.
+/// One instance can be shared and probed from many threads at once. Every probe only reads the position or game it is given, so threads can probe the same
 /// object at once, but nothing may modify it during a call. Do not call <see cref="Dispose"/> while a probe is
 /// running. A probe never covers a position with castling rights, with more pieces than <see cref="MaxPieces"/>,
 /// or with the side not to move in check.

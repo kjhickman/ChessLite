@@ -4,35 +4,24 @@ namespace ChessLite.Syzygy;
 
 internal sealed unsafe class MappedFile : IDisposable
 {
-    private readonly FileStream _stream;
-    private readonly MemoryMappedFile? _file;
-    private readonly MemoryMappedViewAccessor? _view;
-    private bool _holdsPointer;
+    private readonly MemoryMappedViewAccessor _view;
+    private bool _isDisposed;
 
     public MappedFile(string path)
     {
-        _stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1, FileOptions.RandomAccess);
-        try
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1, FileOptions.RandomAccess);
+        Length = stream.Length;
+        if (Length == 0)
         {
-            Length = _stream.Length;
-            if (Length == 0)
-            {
-                throw new InvalidDataException("Empty tablebase file.");
-            }
-
-            _file = MemoryMappedFile.CreateFromFile(_stream, mapName: null, capacity: 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
-            _view = _file.CreateViewAccessor(offset: 0, size: 0, MemoryMappedFileAccess.Read);
-
-            byte* viewStart = null;
-            _view.SafeMemoryMappedViewHandle.AcquirePointer(ref viewStart);
-            _holdsPointer = true;
-            Start = viewStart + _view.PointerOffset;
+            throw new InvalidDataException("Empty tablebase file.");
         }
-        catch
-        {
-            Dispose();
-            throw;
-        }
+
+        using var file = MemoryMappedFile.CreateFromFile(stream, mapName: null, capacity: 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
+        _view = file.CreateViewAccessor(offset: 0, size: 0, MemoryMappedFileAccess.Read);
+
+        byte* viewStart = null;
+        _view.SafeMemoryMappedViewHandle.AcquirePointer(ref viewStart);
+        Start = viewStart + _view.PointerOffset;
     }
 
     public byte* Start { get; }
@@ -41,14 +30,13 @@ internal sealed unsafe class MappedFile : IDisposable
 
     public void Dispose()
     {
-        if (_holdsPointer)
+        if (_isDisposed)
         {
-            _holdsPointer = false;
-            _view!.SafeMemoryMappedViewHandle.ReleasePointer();
+            return;
         }
 
-        _view?.Dispose();
-        _file?.Dispose();
-        _stream.Dispose();
+        _isDisposed = true;
+        _view.SafeMemoryMappedViewHandle.ReleasePointer();
+        _view.Dispose();
     }
 }
