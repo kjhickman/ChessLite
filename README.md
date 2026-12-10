@@ -67,6 +67,29 @@ foreach (var move in chess960Game.GetLegalMoves())
 }
 ```
 
+## Syzygy Tablebases
+
+`ChessLite.Syzygy` probes Syzygy endgame tablebases (`.rtbw` and `.rtbz` files). It is a C# port of [Fathom](https://github.com/jdart1/Fathom), whose MIT notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+```csharp
+using ChessLite.Syzygy;
+
+// Separate several directories with Path.PathSeparator
+using var tables = SyzygyTablebases.Load("/path/to/syzygy");
+var endgame = new Game(Fen.Parse("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"));
+
+// Win, draw, or loss for the side to move, and plies to the next capture or pawn move
+if (tables.TryProbeWdl(endgame, out var wdl) && tables.TryProbeDtz(endgame, out var dtz))
+{
+    Console.WriteLine($"{wdl} {dtz}");
+}
+
+// Rank every legal move; the highest rank keeps the best result
+Span<SyzygyRootMove> rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
+tables.ProbeRoot(endgame, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount);
+var best = rootMoves[..rootMoveCount].ToArray().MaxBy(rootMove => rootMove.Rank);
+```
+
 ## Acknowledgments
 
 - For the inspiration to start this project, [this video](https://youtu.be/w4FFX_otR-4?si=gOWyYTxIoEBOXrBn) by [Bartek Spitza](https://github.com/bartekspitza)
