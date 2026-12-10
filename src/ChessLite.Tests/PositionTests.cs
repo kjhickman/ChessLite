@@ -59,6 +59,45 @@ public class PositionTests
     }
 
     [Test]
+    public async Task CastlingRooks_StartingPosition_AreTheStandardRookSquares()
+    {
+        var position = new Position();
+
+        await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.h1);
+        await Assert.That(position.WhiteQueensideRook).IsEqualTo(Square.a1);
+        await Assert.That(position.BlackKingsideRook).IsEqualTo(Square.h8);
+        await Assert.That(position.BlackQueensideRook).IsEqualTo(Square.a8);
+    }
+
+    [Test]
+    public async Task CastlingRooks_WhenRightIsAbsent_AreNone()
+    {
+        var position = Fen.Parse("r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1");
+
+        await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.h1);
+        await Assert.That(position.WhiteQueensideRook).IsEqualTo(Square.None);
+        await Assert.That(position.BlackKingsideRook).IsEqualTo(Square.None);
+        await Assert.That(position.BlackQueensideRook).IsEqualTo(Square.a8);
+    }
+
+    [Test]
+    public async Task CastlingRooks_Chess960Position_SurviveCloneAndToSetup()
+    {
+        var position = Chess960.BuildPosition("1r3kr1/8/8/8/8/8/8/R1K4R w - - 0 1", Square.a1, Square.h1, Square.b8, Square.g8);
+
+        var clone = position.Clone();
+        var setup = position.ToSetup();
+        var rebuilt = setup.BuildUnchecked();
+
+        await Assert.That((clone.WhiteKingsideRook, clone.WhiteQueensideRook, clone.BlackKingsideRook, clone.BlackQueensideRook))
+            .IsEqualTo((Square.h1, Square.a1, Square.g8, Square.b8));
+        await Assert.That((setup.WhiteKingsideRook, setup.WhiteQueensideRook, setup.BlackKingsideRook, setup.BlackQueensideRook))
+            .IsEqualTo((Square.h1, Square.a1, Square.g8, Square.b8));
+        await Assert.That(clone.ZobristHash).IsEqualTo(position.ZobristHash);
+        await Assert.That(rebuilt.ZobristHash).IsEqualTo(position.ZobristHash);
+    }
+
+    [Test]
     public async Task PieceAt_InvalidSquare_Throws()
     {
         var position = new Position();

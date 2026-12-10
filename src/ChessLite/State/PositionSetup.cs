@@ -69,6 +69,30 @@ public sealed class PositionSetup
     public CastlingRights CastlingRights { get; set; }
 
     /// <summary>
+    /// Gets or sets the square of the rook White castles kingside with. Defaults to <see cref="Square.h1"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteKingside"/>.
+    /// </summary>
+    public Square WhiteKingsideRook { get; set; } = Square.h1;
+
+    /// <summary>
+    /// Gets or sets the square of the rook White castles queenside with. Defaults to <see cref="Square.a1"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteQueenside"/>.
+    /// </summary>
+    public Square WhiteQueensideRook { get; set; } = Square.a1;
+
+    /// <summary>
+    /// Gets or sets the square of the rook Black castles kingside with. Defaults to <see cref="Square.h8"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackKingside"/>.
+    /// </summary>
+    public Square BlackKingsideRook { get; set; } = Square.h8;
+
+    /// <summary>
+    /// Gets or sets the square of the rook Black castles queenside with. Defaults to <see cref="Square.a8"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackQueenside"/>.
+    /// </summary>
+    public Square BlackQueensideRook { get; set; } = Square.a8;
+
+    /// <summary>
     /// Gets or sets the raw FEN en passant target square.
     /// An adjacent pawn capable of capturing is not required.
     /// </summary>
@@ -312,13 +336,13 @@ public sealed class PositionSetup
         }
 
         return (!CastlingRights.Contains(CastlingRights.WhiteKingside)
-                || (WhiteKing.Intersects(Square.e1) && WhiteRooks.Intersects(Square.h1)))
+                || (WhiteKing.Intersects(Square.e1) && WhiteKingsideRook == Square.h1 && WhiteRooks.Intersects(Square.h1)))
             && (!CastlingRights.Contains(CastlingRights.WhiteQueenside)
-                || (WhiteKing.Intersects(Square.e1) && WhiteRooks.Intersects(Square.a1)))
+                || (WhiteKing.Intersects(Square.e1) && WhiteQueensideRook == Square.a1 && WhiteRooks.Intersects(Square.a1)))
             && (!CastlingRights.Contains(CastlingRights.BlackKingside)
-                || (BlackKing.Intersects(Square.e8) && BlackRooks.Intersects(Square.h8)))
+                || (BlackKing.Intersects(Square.e8) && BlackKingsideRook == Square.h8 && BlackRooks.Intersects(Square.h8)))
             && (!CastlingRights.Contains(CastlingRights.BlackQueenside)
-                || (BlackKing.Intersects(Square.e8) && BlackRooks.Intersects(Square.a8)));
+                || (BlackKing.Intersects(Square.e8) && BlackQueensideRook == Square.a8 && BlackRooks.Intersects(Square.a8)));
     }
 
     private bool HasValidEnPassantTarget()
