@@ -15,45 +15,101 @@ namespace ChessLite.State;
 /// </remarks>
 public sealed class PositionSetup
 {
+    private PieceBitboards _pieces;
+
     private PositionSetup()
     {
     }
 
+    internal PieceBitboards Pieces
+    {
+        get => _pieces;
+        set => _pieces = value;
+    }
+
     /// <summary>Gets or sets the white pawn bitboard.</summary>
-    public Bitboard WhitePawns { get; set; }
+    public Bitboard WhitePawns
+    {
+        get => _pieces[PieceType.WhitePawn];
+        set => _pieces[PieceType.WhitePawn] = value;
+    }
 
     /// <summary>Gets or sets the white knight bitboard.</summary>
-    public Bitboard WhiteKnights { get; set; }
+    public Bitboard WhiteKnights
+    {
+        get => _pieces[PieceType.WhiteKnight];
+        set => _pieces[PieceType.WhiteKnight] = value;
+    }
 
     /// <summary>Gets or sets the white bishop bitboard.</summary>
-    public Bitboard WhiteBishops { get; set; }
+    public Bitboard WhiteBishops
+    {
+        get => _pieces[PieceType.WhiteBishop];
+        set => _pieces[PieceType.WhiteBishop] = value;
+    }
 
     /// <summary>Gets or sets the white rook bitboard.</summary>
-    public Bitboard WhiteRooks { get; set; }
+    public Bitboard WhiteRooks
+    {
+        get => _pieces[PieceType.WhiteRook];
+        set => _pieces[PieceType.WhiteRook] = value;
+    }
 
     /// <summary>Gets or sets the white queen bitboard.</summary>
-    public Bitboard WhiteQueens { get; set; }
+    public Bitboard WhiteQueens
+    {
+        get => _pieces[PieceType.WhiteQueen];
+        set => _pieces[PieceType.WhiteQueen] = value;
+    }
 
     /// <summary>Gets or sets the white king bitboard.</summary>
-    public Bitboard WhiteKing { get; set; }
+    public Bitboard WhiteKing
+    {
+        get => _pieces[PieceType.WhiteKing];
+        set => _pieces[PieceType.WhiteKing] = value;
+    }
 
     /// <summary>Gets or sets the black pawn bitboard.</summary>
-    public Bitboard BlackPawns { get; set; }
+    public Bitboard BlackPawns
+    {
+        get => _pieces[PieceType.BlackPawn];
+        set => _pieces[PieceType.BlackPawn] = value;
+    }
 
     /// <summary>Gets or sets the black knight bitboard.</summary>
-    public Bitboard BlackKnights { get; set; }
+    public Bitboard BlackKnights
+    {
+        get => _pieces[PieceType.BlackKnight];
+        set => _pieces[PieceType.BlackKnight] = value;
+    }
 
     /// <summary>Gets or sets the black bishop bitboard.</summary>
-    public Bitboard BlackBishops { get; set; }
+    public Bitboard BlackBishops
+    {
+        get => _pieces[PieceType.BlackBishop];
+        set => _pieces[PieceType.BlackBishop] = value;
+    }
 
     /// <summary>Gets or sets the black rook bitboard.</summary>
-    public Bitboard BlackRooks { get; set; }
+    public Bitboard BlackRooks
+    {
+        get => _pieces[PieceType.BlackRook];
+        set => _pieces[PieceType.BlackRook] = value;
+    }
 
     /// <summary>Gets or sets the black queen bitboard.</summary>
-    public Bitboard BlackQueens { get; set; }
+    public Bitboard BlackQueens
+    {
+        get => _pieces[PieceType.BlackQueen];
+        set => _pieces[PieceType.BlackQueen] = value;
+    }
 
     /// <summary>Gets or sets the black king bitboard.</summary>
-    public Bitboard BlackKing { get; set; }
+    public Bitboard BlackKing
+    {
+        get => _pieces[PieceType.BlackKing];
+        set => _pieces[PieceType.BlackKing] = value;
+    }
 
     /// <summary>Gets or sets a value indicating whether it is White's turn to move.</summary>
     public bool WhiteToMove { get; set; } = true;
@@ -111,22 +167,21 @@ public sealed class PositionSetup
     /// <returns>The standard starting position setup.</returns>
     public static PositionSetup CreateInitial()
     {
-        return new PositionSetup
+        ReadOnlySpan<PieceKind> backRank =
+        [
+            PieceKind.Rook, PieceKind.Knight, PieceKind.Bishop, PieceKind.Queen,
+            PieceKind.King, PieceKind.Bishop, PieceKind.Knight, PieceKind.Rook,
+        ];
+        var setup = new PositionSetup { CastlingRights = CastlingLayout.AllRights };
+        for (var file = 0; file < backRank.Length; file++)
         {
-            WhitePawns = Constants.Rank2,
-            WhiteKnights = Bitboard.Mask(Square.b1) | Bitboard.Mask(Square.g1),
-            WhiteBishops = Bitboard.Mask(Square.c1) | Bitboard.Mask(Square.f1),
-            WhiteRooks = Bitboard.Mask(Square.a1) | Bitboard.Mask(Square.h1),
-            WhiteQueens = Bitboard.Mask(Square.d1),
-            WhiteKing = Bitboard.Mask(Square.e1),
-            BlackPawns = Constants.Rank7,
-            BlackKnights = Bitboard.Mask(Square.b8) | Bitboard.Mask(Square.g8),
-            BlackBishops = Bitboard.Mask(Square.c8) | Bitboard.Mask(Square.f8),
-            BlackRooks = Bitboard.Mask(Square.a8) | Bitboard.Mask(Square.h8),
-            BlackQueens = Bitboard.Mask(Square.d8),
-            BlackKing = Bitboard.Mask(Square.e8),
-            CastlingRights = CastlingLayout.AllRights,
-        };
+            setup._pieces[PieceType.Of(PlayerColor.White, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(0, file));
+            setup._pieces[PieceType.Of(PlayerColor.Black, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(7, file));
+        }
+
+        setup._pieces[PieceType.WhitePawn] = Constants.Rank2;
+        setup._pieces[PieceType.BlackPawn] = Constants.Rank7;
+        return setup;
     }
 
     /// <summary>Gets the piece occupying the specified square.</summary>
@@ -140,20 +195,7 @@ public sealed class PositionSetup
             throw new ArgumentOutOfRangeException(nameof(square));
         }
 
-        var mask = Bitboard.Mask(square);
-        if ((WhitePawns & mask).IsNotEmpty()) return PieceType.WhitePawn;
-        if ((WhiteKnights & mask).IsNotEmpty()) return PieceType.WhiteKnight;
-        if ((WhiteBishops & mask).IsNotEmpty()) return PieceType.WhiteBishop;
-        if ((WhiteRooks & mask).IsNotEmpty()) return PieceType.WhiteRook;
-        if ((WhiteQueens & mask).IsNotEmpty()) return PieceType.WhiteQueen;
-        if ((WhiteKing & mask).IsNotEmpty()) return PieceType.WhiteKing;
-        if ((BlackPawns & mask).IsNotEmpty()) return PieceType.BlackPawn;
-        if ((BlackKnights & mask).IsNotEmpty()) return PieceType.BlackKnight;
-        if ((BlackBishops & mask).IsNotEmpty()) return PieceType.BlackBishop;
-        if ((BlackRooks & mask).IsNotEmpty()) return PieceType.BlackRook;
-        if ((BlackQueens & mask).IsNotEmpty()) return PieceType.BlackQueen;
-        if ((BlackKing & mask).IsNotEmpty()) return PieceType.BlackKing;
-        return PieceType.None;
+        return _pieces.PieceAt(square);
     }
 
     /// <summary>Places a piece on a square, replacing any piece already there.</summary>
@@ -171,24 +213,10 @@ public sealed class PositionSetup
             throw new ArgumentOutOfRangeException(nameof(pieceType));
         }
 
-        ClearSquare(square);
-        var mask = Bitboard.Mask(square);
-        switch (pieceType)
+        _pieces.ClearSquare(square);
+        if (pieceType != PieceType.None)
         {
-            case PieceType.None: break;
-            case PieceType.WhitePawn: WhitePawns |= mask; break;
-            case PieceType.WhiteKnight: WhiteKnights |= mask; break;
-            case PieceType.WhiteBishop: WhiteBishops |= mask; break;
-            case PieceType.WhiteRook: WhiteRooks |= mask; break;
-            case PieceType.WhiteQueen: WhiteQueens |= mask; break;
-            case PieceType.WhiteKing: WhiteKing |= mask; break;
-            case PieceType.BlackPawn: BlackPawns |= mask; break;
-            case PieceType.BlackKnight: BlackKnights |= mask; break;
-            case PieceType.BlackBishop: BlackBishops |= mask; break;
-            case PieceType.BlackRook: BlackRooks |= mask; break;
-            case PieceType.BlackQueen: BlackQueens |= mask; break;
-            case PieceType.BlackKing: BlackKing |= mask; break;
-            default: throw new ArgumentOutOfRangeException(nameof(pieceType));
+            _pieces[pieceType] |= Bitboard.Mask(square);
         }
     }
 
@@ -202,19 +230,7 @@ public sealed class PositionSetup
             throw new ArgumentOutOfRangeException(nameof(square));
         }
 
-        var inverseMask = ~Bitboard.Mask(square);
-        WhitePawns &= inverseMask;
-        WhiteKnights &= inverseMask;
-        WhiteBishops &= inverseMask;
-        WhiteRooks &= inverseMask;
-        WhiteQueens &= inverseMask;
-        WhiteKing &= inverseMask;
-        BlackPawns &= inverseMask;
-        BlackKnights &= inverseMask;
-        BlackBishops &= inverseMask;
-        BlackRooks &= inverseMask;
-        BlackQueens &= inverseMask;
-        BlackKing &= inverseMask;
+        _pieces.ClearSquare(square);
     }
 
     /// <summary>Validates the setup's source-data invariants without constructing a position.</summary>
@@ -229,7 +245,7 @@ public sealed class PositionSetup
         if (whiteKingCount > 1) errors |= PositionValidationError.MultipleWhiteKings;
         if (blackKingCount > 1) errors |= PositionValidationError.MultipleBlackKings;
 
-        if (HasOverlappingPieces()) errors |= PositionValidationError.OverlappingPieces;
+        if (_pieces.HasOverlap) errors |= PositionValidationError.OverlappingPieces;
         if (!HasValidPieceCounts()) errors |= PositionValidationError.InvalidPieceCounts;
         if (((WhitePawns | BlackPawns) & (Constants.Rank1 | Constants.Rank8)).IsNotEmpty()) errors |= PositionValidationError.PawnsOnBackRank;
         if (!HasValidCastlingRights()) errors |= PositionValidationError.InvalidCastlingRights;
@@ -284,23 +300,6 @@ public sealed class PositionSetup
         var position = new Position(initializeStartingPosition: false);
         position.Initialize(this);
         return position;
-    }
-
-    private bool HasOverlappingPieces()
-    {
-        Bitboard occupied = 0;
-        return AddAndIntersects(ref occupied, WhitePawns)
-            || AddAndIntersects(ref occupied, WhiteKnights)
-            || AddAndIntersects(ref occupied, WhiteBishops)
-            || AddAndIntersects(ref occupied, WhiteRooks)
-            || AddAndIntersects(ref occupied, WhiteQueens)
-            || AddAndIntersects(ref occupied, WhiteKing)
-            || AddAndIntersects(ref occupied, BlackPawns)
-            || AddAndIntersects(ref occupied, BlackKnights)
-            || AddAndIntersects(ref occupied, BlackBishops)
-            || AddAndIntersects(ref occupied, BlackRooks)
-            || AddAndIntersects(ref occupied, BlackQueens)
-            || AddAndIntersects(ref occupied, BlackKing);
     }
 
     private bool HasValidPieceCounts()
@@ -372,25 +371,12 @@ public sealed class PositionSetup
             return false;
         }
 
-        var occupied = GetOccupied();
+        var occupied = _pieces.Occupied;
         var pushedTo = WhiteToMove ? EnPassantTarget - 8 : EnPassantTarget + 8;
         var pushedFrom = WhiteToMove ? EnPassantTarget + 8 : EnPassantTarget - 8;
         var movedPawns = WhiteToMove ? BlackPawns : WhitePawns;
         return !occupied.Intersects(EnPassantTarget)
             && movedPawns.Intersects(pushedTo)
             && !occupied.Intersects(pushedFrom);
-    }
-
-    private Bitboard GetOccupied()
-    {
-        return WhitePawns | WhiteKnights | WhiteBishops | WhiteRooks | WhiteQueens | WhiteKing
-            | BlackPawns | BlackKnights | BlackBishops | BlackRooks | BlackQueens | BlackKing;
-    }
-
-    private static bool AddAndIntersects(ref Bitboard occupied, Bitboard pieces)
-    {
-        var intersects = (occupied & pieces).IsNotEmpty();
-        occupied |= pieces;
-        return intersects;
     }
 }

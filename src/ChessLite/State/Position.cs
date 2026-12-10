@@ -17,54 +17,93 @@ public sealed class Position
 {
     #region Fields and Properties
 
-    private Bitboard _whitePawns;
-    private Bitboard _whiteKnights;
-    private Bitboard _whiteBishops;
-    private Bitboard _whiteRooks;
-    private Bitboard _whiteQueens;
-    private Bitboard _whiteKing;
-    private Bitboard _blackPawns;
-    private Bitboard _blackKnights;
-    private Bitboard _blackBishops;
-    private Bitboard _blackRooks;
-    private Bitboard _blackQueens;
-    private Bitboard _blackKing;
+    private const string PieceLetters = ".PNBRQKpnbrqk";
+
+    private PieceBitboards _pieces;
 
     /// <summary>Gets the bitboard representing the positions of all white pawns.</summary>
-    public Bitboard WhitePawns { get => _whitePawns; internal set => _whitePawns = value; }
+    public Bitboard WhitePawns
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhitePawn];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all white knights.</summary>
-    public Bitboard WhiteKnights { get => _whiteKnights; internal set => _whiteKnights = value; }
+    public Bitboard WhiteKnights
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhiteKnight];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all white bishops.</summary>
-    public Bitboard WhiteBishops { get => _whiteBishops; internal set => _whiteBishops = value; }
+    public Bitboard WhiteBishops
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhiteBishop];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all white rooks.</summary>
-    public Bitboard WhiteRooks { get => _whiteRooks; internal set => _whiteRooks = value; }
+    public Bitboard WhiteRooks
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhiteRook];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all white queens.</summary>
-    public Bitboard WhiteQueens { get => _whiteQueens; internal set => _whiteQueens = value; }
+    public Bitboard WhiteQueens
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhiteQueen];
+    }
 
     /// <summary>Gets the bitboard representing the position of the white king.</summary>
-    public Bitboard WhiteKing { get => _whiteKing; internal set => _whiteKing = value; }
+    public Bitboard WhiteKing
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.WhiteKing];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all black pawns.</summary>
-    public Bitboard BlackPawns { get => _blackPawns; internal set => _blackPawns = value; }
+    public Bitboard BlackPawns
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackPawn];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all black knights.</summary>
-    public Bitboard BlackKnights { get => _blackKnights; internal set => _blackKnights = value; }
+    public Bitboard BlackKnights
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackKnight];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all black bishops.</summary>
-    public Bitboard BlackBishops { get => _blackBishops; internal set => _blackBishops = value; }
+    public Bitboard BlackBishops
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackBishop];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all black rooks.</summary>
-    public Bitboard BlackRooks { get => _blackRooks; internal set => _blackRooks = value; }
+    public Bitboard BlackRooks
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackRook];
+    }
 
     /// <summary>Gets the bitboard representing the positions of all black queens.</summary>
-    public Bitboard BlackQueens { get => _blackQueens; internal set => _blackQueens = value; }
+    public Bitboard BlackQueens
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackQueen];
+    }
 
     /// <summary>Gets the bitboard representing the position of the black king.</summary>
-    public Bitboard BlackKing { get => _blackKing; internal set => _blackKing = value; }
+    public Bitboard BlackKing
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _pieces[PieceType.BlackKing];
+    }
 
     private bool _whiteToMove = true;
 
@@ -174,10 +213,28 @@ public sealed class Position
 
     #region Mailbox
 
-    /// <summary>
-    /// Array-based board representation mapping each square index (0-63) to the piece type occupying it.
-    /// </summary>
-    internal readonly PieceType[] Mailbox = new PieceType[64];
+    private Mailbox _mailbox;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal PieceType PieceOn(Square square) => _mailbox[square];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetPieceOn(Square square, PieceType pieceType) => _mailbox[square] = pieceType;
+
+    [InlineArray(Length)]
+    private struct Mailbox
+    {
+        private const int Length = 64;
+
+        private PieceType _first;
+
+        [UnscopedRef]
+        internal ref PieceType this[Square square]
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => ref Unsafe.Add(ref _first, (int)square & (Length - 1));
+        }
+    }
 
     #endregion
 
@@ -205,25 +262,6 @@ public sealed class Position
     /// <returns>A string displaying the board with file and rank labels.</returns>
     public override string ToString()
     {
-        Span<char> boardArray = stackalloc char[64];
-
-        for (var i = 0; i < 64; i++)
-            boardArray[i] = '.';
-
-        PlacePieces(WhitePawns, 'P', ref boardArray);
-        PlacePieces(WhiteKnights, 'N', ref boardArray);
-        PlacePieces(WhiteBishops, 'B', ref boardArray);
-        PlacePieces(WhiteRooks, 'R', ref boardArray);
-        PlacePieces(WhiteQueens, 'Q', ref boardArray);
-        PlacePieces(WhiteKing, 'K', ref boardArray);
-
-        PlacePieces(BlackPawns, 'p', ref boardArray);
-        PlacePieces(BlackKnights, 'n', ref boardArray);
-        PlacePieces(BlackBishops, 'b', ref boardArray);
-        PlacePieces(BlackRooks, 'r', ref boardArray);
-        PlacePieces(BlackQueens, 'q', ref boardArray);
-        PlacePieces(BlackKing, 'k', ref boardArray);
-
         var sb = new StringBuilder();
         sb.AppendLine("  a b c d e f g h");
         sb.AppendLine("  ----------------");
@@ -232,24 +270,13 @@ public sealed class Position
             sb.Append($"{rank + 1}| ");
             for (var file = 0; file < 8; file++)
             {
-                sb.Append(boardArray[rank * 8 + file]);
+                sb.Append(PieceLetters[(int)PieceOn((Square)(rank * 8 + file))]);
                 sb.Append(' ');
             }
             sb.AppendLine("|");
         }
         sb.AppendLine("  ----------------");
         return sb.ToString();
-
-        void PlacePieces(Bitboard bitboard, char pieceChar, ref Span<char> boardArray)
-        {
-            for (var i = 0; i < 64; i++)
-            {
-                if (bitboard.Intersects((Square)i))
-                {
-                    boardArray[i] = pieceChar;
-                }
-            }
-        }
     }
 
     /// <summary>
@@ -260,29 +287,16 @@ public sealed class Position
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="pieceType"/> is <see cref="PieceType.None"/>.</exception>
     public Bitboard GetPieceBitboard(PieceType pieceType)
     {
-        return GetMutablePieceBitboard(pieceType);
+        if (pieceType is < PieceType.WhitePawn or > PieceType.BlackKing)
+        {
+            throw new InvalidOperationException("No matching piece found for given piece type.");
+        }
+
+        return _pieces[pieceType];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ref Bitboard GetMutablePieceBitboard(PieceType pieceType)
-    {
-        switch (pieceType)
-        {
-            case PieceType.WhitePawn: return ref _whitePawns;
-            case PieceType.WhiteKnight: return ref _whiteKnights;
-            case PieceType.WhiteBishop: return ref _whiteBishops;
-            case PieceType.WhiteRook: return ref _whiteRooks;
-            case PieceType.WhiteQueen: return ref _whiteQueens;
-            case PieceType.WhiteKing: return ref _whiteKing;
-            case PieceType.BlackPawn: return ref _blackPawns;
-            case PieceType.BlackKnight: return ref _blackKnights;
-            case PieceType.BlackBishop: return ref _blackBishops;
-            case PieceType.BlackRook: return ref _blackRooks;
-            case PieceType.BlackQueen: return ref _blackQueens;
-            case PieceType.BlackKing: return ref _blackKing;
-            default: throw new InvalidOperationException("No matching piece found for given piece type.");
-        }
-    }
+    internal ref Bitboard GetMutablePieceBitboard(PieceType pieceType) => ref _pieces[pieceType];
 
     /// <summary>
     /// Gets the piece occupying the specified square, or <see cref="PieceType.None"/> if the square is empty.
@@ -297,7 +311,7 @@ public sealed class Position
             throw new ArgumentOutOfRangeException(nameof(square));
         }
 
-        return Mailbox[(int)square];
+        return PieceOn(square);
     }
 
     /// <summary>Gets the squares attacked by the specified side in the current position.</summary>
@@ -386,10 +400,30 @@ public sealed class Position
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowNullMove(string paramName) => throw new ArgumentException("Move cannot be a null move.", paramName);
 
-    internal void UpdateCombinedBitboards()
+    private void RebuildDerivedBoards()
     {
-        WhitePieces = WhitePawns | WhiteKnights | WhiteBishops | WhiteRooks | WhiteQueens | WhiteKing;
-        BlackPieces = BlackPawns | BlackKnights | BlackBishops | BlackRooks | BlackQueens | BlackKing;
+        WhitePieces = 0;
+        BlackPieces = 0;
+        _mailbox = default;
+        for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
+        {
+            var squares = _pieces[piece];
+            if (piece.IsWhite())
+            {
+                WhitePieces |= squares;
+            }
+            else
+            {
+                BlackPieces |= squares;
+            }
+
+            while (squares.IsNotEmpty())
+            {
+                SetPieceOn(squares.GetFirstSquare(), piece);
+                squares &= squares - 1;
+            }
+        }
+
         AllPieces = WhitePieces | BlackPieces;
     }
 
@@ -410,26 +444,14 @@ public sealed class Position
 
     internal void Initialize(PositionSetup setup)
     {
-        WhitePawns = setup.WhitePawns;
-        WhiteKnights = setup.WhiteKnights;
-        WhiteBishops = setup.WhiteBishops;
-        WhiteRooks = setup.WhiteRooks;
-        WhiteQueens = setup.WhiteQueens;
-        WhiteKing = setup.WhiteKing;
-        BlackPawns = setup.BlackPawns;
-        BlackKnights = setup.BlackKnights;
-        BlackBishops = setup.BlackBishops;
-        BlackRooks = setup.BlackRooks;
-        BlackQueens = setup.BlackQueens;
-        BlackKing = setup.BlackKing;
+        _pieces = setup.Pieces;
         SetWhiteToMove(setup.WhiteToMove);
         CastlingRights = setup.CastlingRights;
         CastlingLayout = CastlingLayout.Create(setup);
         SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
         HalfmoveClock = setup.HalfmoveClock;
         FullmoveNumber = setup.FullmoveNumber;
-        UpdateCombinedBitboards();
-        UpdateMailbox();
+        RebuildDerivedBoards();
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);
         PawnKey = Zobrist.ComputePawnKey(this);
@@ -440,18 +462,7 @@ public sealed class Position
     public PositionSetup ToSetup()
     {
         var setup = PositionSetup.CreateEmpty();
-        setup.WhitePawns = WhitePawns;
-        setup.WhiteKnights = WhiteKnights;
-        setup.WhiteBishops = WhiteBishops;
-        setup.WhiteRooks = WhiteRooks;
-        setup.WhiteQueens = WhiteQueens;
-        setup.WhiteKing = WhiteKing;
-        setup.BlackPawns = BlackPawns;
-        setup.BlackKnights = BlackKnights;
-        setup.BlackBishops = BlackBishops;
-        setup.BlackRooks = BlackRooks;
-        setup.BlackQueens = BlackQueens;
-        setup.BlackKing = BlackKing;
+        setup.Pieces = _pieces;
         setup.WhiteToMove = WhiteToMove;
         setup.CastlingRights = CastlingRights;
         setup.WhiteKingsideRook = GetSetupCastlingRook(CastlingRights.WhiteKingside);
@@ -473,36 +484,6 @@ public sealed class Position
     }
 
     /// <summary>
-    /// Rebuilds the mailbox array from the current bitboard state.
-    /// </summary>
-    internal void UpdateMailbox()
-    {
-        Array.Fill(Mailbox, PieceType.None);
-        SetMailboxForPieces(WhitePawns, PieceType.WhitePawn);
-        SetMailboxForPieces(WhiteKnights, PieceType.WhiteKnight);
-        SetMailboxForPieces(WhiteBishops, PieceType.WhiteBishop);
-        SetMailboxForPieces(WhiteRooks, PieceType.WhiteRook);
-        SetMailboxForPieces(WhiteQueens, PieceType.WhiteQueen);
-        SetMailboxForPieces(WhiteKing, PieceType.WhiteKing);
-        SetMailboxForPieces(BlackPawns, PieceType.BlackPawn);
-        SetMailboxForPieces(BlackKnights, PieceType.BlackKnight);
-        SetMailboxForPieces(BlackBishops, PieceType.BlackBishop);
-        SetMailboxForPieces(BlackRooks, PieceType.BlackRook);
-        SetMailboxForPieces(BlackQueens, PieceType.BlackQueen);
-        SetMailboxForPieces(BlackKing, PieceType.BlackKing);
-    }
-
-    private void SetMailboxForPieces(Bitboard bb, PieceType pieceType)
-    {
-        while (bb != 0)
-        {
-            var square = bb.GetFirstSquare();
-            Mailbox[(int)square] = pieceType;
-            bb &= bb - 1;
-        }
-    }
-
-    /// <summary>
     /// Creates a deep copy of the current position.
     /// </summary>
     /// <returns>A new <see cref="Position"/> instance with identical state.</returns>
@@ -515,19 +496,8 @@ public sealed class Position
 
     internal void CopyFrom(Position source)
     {
-        _whitePawns = source._whitePawns;
-        _whiteKnights = source._whiteKnights;
-        _whiteBishops = source._whiteBishops;
-        _whiteRooks = source._whiteRooks;
-        _whiteQueens = source._whiteQueens;
-        _whiteKing = source._whiteKing;
-        _blackPawns = source._blackPawns;
-        _blackKnights = source._blackKnights;
-        _blackBishops = source._blackBishops;
-        _blackRooks = source._blackRooks;
-        _blackQueens = source._blackQueens;
-        _blackKing = source._blackKing;
-
+        _pieces = source._pieces;
+        _mailbox = source._mailbox;
         _whiteToMove = source._whiteToMove;
         CastlingRights = source.CastlingRights;
         CastlingLayout = source.CastlingLayout;
@@ -540,7 +510,5 @@ public sealed class Position
         WhitePieces = source.WhitePieces;
         BlackPieces = source.BlackPieces;
         AllPieces = source.AllPieces;
-
-        Array.Copy(source.Mailbox, Mailbox, 64);
     }
 }

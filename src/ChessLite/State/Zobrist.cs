@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Runtime.CompilerServices;
 using ChessLite.Movement;
 using ChessLite.Primitives;
@@ -49,18 +48,10 @@ internal static class Zobrist
     internal static ulong ComputeHash(Position pos)
     {
         ulong hash = 0;
-        AddPieceHash(ref hash, pos.WhitePawns, 0);
-        AddPieceHash(ref hash, pos.WhiteKnights, 1);
-        AddPieceHash(ref hash, pos.WhiteBishops, 2);
-        AddPieceHash(ref hash, pos.WhiteRooks, 3);
-        AddPieceHash(ref hash, pos.WhiteQueens, 4);
-        AddPieceHash(ref hash, pos.WhiteKing, 5);
-        AddPieceHash(ref hash, pos.BlackPawns, 6);
-        AddPieceHash(ref hash, pos.BlackKnights, 7);
-        AddPieceHash(ref hash, pos.BlackBishops, 8);
-        AddPieceHash(ref hash, pos.BlackRooks, 9);
-        AddPieceHash(ref hash, pos.BlackQueens, 10);
-        AddPieceHash(ref hash, pos.BlackKing, 11);
+        for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
+        {
+            AddPieceHash(ref hash, pos.GetPieceBitboard(piece), piece);
+        }
 
         hash ^= pos.CastlingLayout.GetCastlingKey(pos.CastlingRights);
         if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))
@@ -73,8 +64,8 @@ internal static class Zobrist
     internal static ulong ComputePawnKey(Position pos)
     {
         ulong key = 0;
-        AddPieceHash(ref key, pos.WhitePawns, 0);
-        AddPieceHash(ref key, pos.BlackPawns, 6);
+        AddPieceHash(ref key, pos.WhitePawns, PieceType.WhitePawn);
+        AddPieceHash(ref key, pos.BlackPawns, PieceType.BlackPawn);
         return key;
     }
 
@@ -103,12 +94,11 @@ internal static class Zobrist
 
     internal static ulong SideToMoveKey => SideKey;
 
-    private static void AddPieceHash(ref ulong hash, Bitboard board, int pieceIndex)
+    private static void AddPieceHash(ref ulong hash, Bitboard board, PieceType pieceType)
     {
         while (board != 0)
         {
-            var square = BitOperations.TrailingZeroCount(board);
-            hash ^= PieceKeys[pieceIndex * 64 + square];
+            hash ^= GetPieceKey(pieceType, board.GetFirstSquare());
             board &= board - 1;
         }
     }

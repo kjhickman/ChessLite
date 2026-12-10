@@ -211,7 +211,7 @@ internal static class MoveGeneration
         }
 
         var isWhite = position.WhiteToMove;
-        var piece = position.Mailbox[(int)from];
+        var piece = position.PieceOn(from);
         if (!IsOwnPiece(piece, isWhite))
         {
             return false;
@@ -222,7 +222,7 @@ internal static class MoveGeneration
             return TryGetKingMove(position, isWhite, from, to, promotion, out move);
         }
 
-        var captured = position.Mailbox[(int)to];
+        var captured = position.PieceOn(to);
         if (IsOwnPiece(captured, isWhite) || captured == (isWhite ? PieceType.BlackKing : PieceType.WhiteKing))
         {
             return false;
@@ -244,7 +244,7 @@ internal static class MoveGeneration
         out Move move)
     {
         var piece = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
-        var captured = position.Mailbox[(int)to];
+        var captured = position.PieceOn(to);
         var forward = isWhite ? 8 : -8;
         var delta = (int)to - (int)from;
         move = Move.NullMove;
@@ -253,7 +253,7 @@ internal static class MoveGeneration
         {
             if (from.GetRank() != (isWhite ? 1 : 6)
                 || promotion != PromotedPieceType.None
-                || position.Mailbox[(int)from + forward] != PieceType.None)
+                || position.PieceOn(from + forward) != PieceType.None)
             {
                 return false;
             }
@@ -318,7 +318,7 @@ internal static class MoveGeneration
             return false;
         }
 
-        var captured = position.Mailbox[(int)to];
+        var captured = position.PieceOn(to);
         if (!AttackTables.KingAttacks[(int)from].Intersects(to) || IsOwnPiece(captured, isWhite))
         {
             return TryGetCastlingMove(position, isWhite, from, to, out move);
@@ -345,7 +345,7 @@ internal static class MoveGeneration
         out Move move)
     {
         move = Move.NullMove;
-        var piece = position.Mailbox[(int)from];
+        var piece = position.PieceOn(from);
         if (promotion != PromotedPieceType.None
             || !GetPieceAttacks(piece, from, position.AllPieces).Intersects(to)
             || IsKingAttackedAfterMove(position, isWhite, kingSquare, from, to, Bitboard.Mask(to)))
@@ -353,7 +353,7 @@ internal static class MoveGeneration
             return false;
         }
 
-        move = CreateStandardMove(from, to, piece, position.Mailbox[(int)to], PromotedPieceType.None);
+        move = CreateStandardMove(from, to, piece, position.PieceOn(to), PromotedPieceType.None);
         return true;
     }
 
@@ -495,12 +495,6 @@ internal static class MoveGeneration
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static PieceType PieceOn(ref PieceType mailbox, Square square)
-    {
-        return Unsafe.Add(ref mailbox, (int)square & 63);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int AddMoves(Position position, Span<Move> moves, int count, Square from, Bitboard destinations, Bitboard them, PieceType pieceType)
     {
         if (destinations.IsEmpty())
@@ -512,11 +506,10 @@ internal static class MoveGeneration
         var captures = destinations & them;
         if (captures.IsNotEmpty())
         {
-            ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
             do
             {
                 var to = captures.GetFirstSquare();
-                batch.Add(Move.CreateCapture(from, to, pieceType, PieceOn(ref mailbox, to)));
+                batch.Add(Move.CreateCapture(from, to, pieceType, position.PieceOn(to)));
                 captures &= captures - 1;
             }
             while (captures.IsNotEmpty());
@@ -724,11 +717,10 @@ internal static class MoveGeneration
         }
 
         var batch = MoveBatch.Reserve(moves, count, destinations);
-        ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
         do
         {
             var to = destinations.GetFirstSquare();
-            batch.Add(Move.CreateCapture(to - offset, to, pieceType, PieceOn(ref mailbox, to)));
+            batch.Add(Move.CreateCapture(to - offset, to, pieceType, position.PieceOn(to)));
             destinations &= destinations - 1;
         }
         while (destinations.IsNotEmpty());
@@ -744,11 +736,10 @@ internal static class MoveGeneration
         }
 
         var batch = MoveBatch.Reserve(moves, count, destinations.Count() * 4);
-        ref var mailbox = ref MemoryMarshal.GetArrayDataReference(position.Mailbox);
         do
         {
             var to = destinations.GetFirstSquare();
-            AddCapturePromotions(ref batch, to - offset, to, pieceType, PieceOn(ref mailbox, to));
+            AddCapturePromotions(ref batch, to - offset, to, pieceType, position.PieceOn(to));
             destinations &= destinations - 1;
         }
         while (destinations.IsNotEmpty());

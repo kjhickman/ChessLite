@@ -76,7 +76,7 @@ public class MakeMoveTests
         await Assert.That(position.WhitePieces).IsEqualTo(expected.WhitePieces);
         await Assert.That(position.BlackPieces).IsEqualTo(expected.BlackPieces);
         await Assert.That(position.AllPieces).IsEqualTo(expected.AllPieces);
-        await Assert.That(position.Mailbox).IsEquivalentTo(expected.Mailbox);
+        await Assert.That(PiecesBySquare(position)).IsEquivalentTo(PiecesBySquare(expected));
     }
 
     [Test]
@@ -297,8 +297,13 @@ public class MakeMoveTests
         await Assert.That(position.WhitePieces).IsEqualTo(rebuilt.WhitePieces);
         await Assert.That(position.BlackPieces).IsEqualTo(rebuilt.BlackPieces);
         await Assert.That(position.AllPieces).IsEqualTo(rebuilt.AllPieces);
-        await Assert.That(position.Mailbox).IsEquivalentTo(rebuilt.Mailbox);
+        await Assert.That(PiecesBySquare(position)).IsEquivalentTo(PiecesBySquare(rebuilt));
         await Assert.That(position.EnPassantState).IsEqualTo(rebuilt.EnPassantState);
         await Assert.That(position.ZobristHash).IsEqualTo(rebuilt.ZobristHash);
+    }
+
+    private static PieceType[] PiecesBySquare(Position position)
+    {
+        return [.. Enumerable.Range(0, 64).Select(square => position.PieceAt((Square)square))];
     }
 }

@@ -49,7 +49,6 @@ internal class MoveExecutor
         var special = move.SpecialMoveType;
         var placed = move.PlacedPieceType;
         var movedByWhite = position.WhiteToMove;
-        var mailbox = position.Mailbox;
         var hash = position.ZobristHash ^ Zobrist.SideToMoveKey;
         Bitboard enemy = 0;
 
@@ -59,7 +58,7 @@ internal class MoveExecutor
             var capturedSquare = move.CaptureSquare;
             enemy = Bitboard.Mask(capturedSquare);
             position.GetMutablePieceBitboard(captured) ^= enemy;
-            mailbox[(int)capturedSquare] = PieceType.None;
+            position.SetPieceOn(capturedSquare, PieceType.None);
             var capturedKey = Zobrist.GetPieceKey(captured, capturedSquare);
             hash ^= capturedKey;
             if (captured is PieceType.WhitePawn or PieceType.BlackPawn)
@@ -81,7 +80,7 @@ internal class MoveExecutor
             position.GetMutablePieceBitboard(placed) ^= toMask;
         }
 
-        mailbox[(int)from] = PieceType.None;
+        position.SetPieceOn(from, PieceType.None);
         var fromKey = Zobrist.GetPieceKey(piece, from);
         var toKey = Zobrist.GetPieceKey(placed, to);
         hash ^= fromKey ^ toKey;
@@ -99,12 +98,12 @@ internal class MoveExecutor
             var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
             own ^= rookMask;
-            mailbox[(int)rookFrom] = PieceType.None;
-            mailbox[(int)rookTo] = rook;
+            position.SetPieceOn(rookFrom, PieceType.None);
+            position.SetPieceOn(rookTo, rook);
             hash ^= Zobrist.GetPieceKey(rook, rookFrom) ^ Zobrist.GetPieceKey(rook, rookTo);
         }
 
-        mailbox[(int)to] = placed;
+        position.SetPieceOn(to, placed);
 
         if (movedByWhite)
         {
@@ -258,7 +257,6 @@ internal class MoveExecutor
         var special = previousMove.SpecialMoveType;
         var placed = previousMove.PlacedPieceType;
         var movedByWhite = !position.WhiteToMove;
-        var mailbox = position.Mailbox;
         Bitboard enemy = 0;
 
         var fromMask = Bitboard.Mask(from);
@@ -274,7 +272,7 @@ internal class MoveExecutor
             position.GetMutablePieceBitboard(placed) ^= toMask;
         }
 
-        mailbox[(int)to] = PieceType.None;
+        position.SetPieceOn(to, PieceType.None);
 
         if (piece is PieceType.WhitePawn or PieceType.BlackPawn)
         {
@@ -288,7 +286,7 @@ internal class MoveExecutor
             var capturedSquare = previousMove.CaptureSquare;
             enemy = Bitboard.Mask(capturedSquare);
             position.GetMutablePieceBitboard(captured) ^= enemy;
-            mailbox[(int)capturedSquare] = captured;
+            position.SetPieceOn(capturedSquare, captured);
             if (captured is PieceType.WhitePawn or PieceType.BlackPawn)
             {
                 position.PawnKey ^= Zobrist.GetPieceKey(captured, capturedSquare);
@@ -302,11 +300,11 @@ internal class MoveExecutor
             var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
             own ^= rookMask;
-            mailbox[(int)rookTo] = PieceType.None;
-            mailbox[(int)rookFrom] = rook;
+            position.SetPieceOn(rookTo, PieceType.None);
+            position.SetPieceOn(rookFrom, rook);
         }
 
-        mailbox[(int)from] = piece;
+        position.SetPieceOn(from, piece);
 
         if (movedByWhite)
         {
