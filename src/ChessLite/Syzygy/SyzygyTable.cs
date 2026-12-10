@@ -13,6 +13,7 @@ internal abstract unsafe class SyzygyTable : IDisposable
     private const int SplitFlag = 1;
     private const int HasPawnsFlag = 2;
     private const int ChecksumSize = 16;
+    private const int DataAlignment = 64;
     private const int RankMirror = 0x38;
 
     private readonly MappedFile _file;
@@ -78,27 +79,38 @@ internal abstract unsafe class SyzygyTable : IDisposable
         return sizes;
     }
 
-    protected void PlaceTables(PairsData[] pairs, int sides, ref long offset)
+    protected PairsHeader[] ReadPairsHeaders(long[] tableSizes, int sides, bool isWdl, ref long offset)
     {
+        var headers = new PairsHeader[tableSizes.Length];
         foreach (var index in LayoutOrder(sides))
         {
-            pairs[index].PlaceIndexTable(ref offset);
+            headers[index] = PairsHeader.Read(_file, ref offset, tableSizes[index], isWdl);
         }
 
-        foreach (var index in LayoutOrder(sides))
-        {
-            pairs[index].PlaceSizeTable(ref offset);
-        }
-
-        foreach (var index in LayoutOrder(sides))
-        {
-            pairs[index].PlaceData(ref offset);
-        }
-
-        Require(checked(offset + ChecksumSize));
+        return headers;
     }
 
-    protected int[] LayoutOrder(int sides)
+    protected PairsData[] PlacePairs(PairsHeader[] headers, int sides, long offset)
+    {
+        var indexTable = offset;
+        var sizeTable = checked(indexTable + headers.Sum(header => header.IndexTableSize));
+        var data = checked(sizeTable + headers.Sum(header => header.SizeTableSize));
+        var pairs = new PairsData[headers.Length];
+        foreach (var index in LayoutOrder(sides))
+        {
+            var header = headers[index];
+            data = checked(data + DataAlignment - 1) & ~(DataAlignment - 1L);
+            pairs[index] = new PairsData(header, _file.Start + indexTable, _file.Start + sizeTable, _file.Start + data);
+            indexTable += header.IndexTableSize;
+            sizeTable += header.SizeTableSize;
+            data = checked(data + header.DataSize);
+        }
+
+        Require(checked(data + ChecksumSize));
+        return pairs;
+    }
+
+    private int[] LayoutOrder(int sides)
     {
         var order = new int[FileCount * sides];
         for (var file = 0; file < FileCount; file++)
@@ -180,15 +192,10 @@ internal sealed class WdlTable : SyzygyTable
     {
         var sides = material.IsSymmetric ? 1 : 2;
         _encodings = new SyzygyEncoding[FileCount * sides];
-        _pairs = new PairsData[_encodings.Length];
 
         var sizes = ReadEncodings(_encodings, sides, out var offset);
-        foreach (var index in LayoutOrder(sides))
-        {
-            _pairs[index] = PairsData.Read(file, ref offset, sizes[index], isWdl: true, out _);
-        }
-
-        PlaceTables(_pairs, sides, ref offset);
+        var headers = ReadPairsHeaders(sizes, sides, isWdl: true, ref offset);
+        _pairs = PlacePairs(headers, sides, offset);
     }
 
     public static WdlTable Open(string path, SyzygyMaterial material)
@@ -249,15 +256,11 @@ internal sealed unsafe class DtzTable : SyzygyTable
         : base(file, material, Magic)
     {
         _encodings = new SyzygyEncoding[FileCount];
-        _pairs = new PairsData[FileCount];
-        _flags = new byte[FileCount];
         _maps = new DtzMap[FileCount * MapsPerFile];
 
         var sizes = ReadEncodings(_encodings, sides: 1, out var offset);
-        for (var i = 0; i < FileCount; i++)
-        {
-            _pairs[i] = PairsData.Read(file, ref offset, sizes[i], isWdl: false, out _flags[i]);
-        }
+        var headers = ReadPairsHeaders(sizes, sides: 1, isWdl: false, ref offset);
+        _flags = Array.ConvertAll(headers, header => header.Flags);
 
         var mapStart = offset;
         _map = file.Start + mapStart;
@@ -294,7 +297,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
         }
 
         offset += offset & 1;
-        PlaceTables(_pairs, sides: 1, ref offset);
+        _pairs = PlacePairs(headers, sides: 1, offset);
     }
 
     private readonly record struct DtzMap(int FirstEntryOffset, int Length);
