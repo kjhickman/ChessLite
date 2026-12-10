@@ -64,7 +64,18 @@ public class HasRepeatedPositionTests
         var mismatches = new List<string>();
         var repeated = 0;
 
-        var nodes = CompareTree(game, depth: 4, mismatches, ref repeated);
+        var nodes = LegalMoveTree.VisitPositions(game, depth: 4, _ =>
+        {
+            var expected = HasRepeatedSinceLastIrreversibleMove(game);
+            if (expected)
+            {
+                repeated++;
+            }
+            if (game.HasRepeatedPosition() != expected)
+            {
+                mismatches.Add(string.Join(' ', game.GetMoveHistory()));
+            }
+        });
 
         await Assert.That(mismatches).IsEmpty();
         await Assert.That(nodes).IsEqualTo(206_604);
@@ -143,36 +154,6 @@ public class HasRepeatedPositionTests
         }
 
         return game;
-    }
-
-    private static int CompareTree(Game game, int depth, List<string> mismatches, ref int repeated)
-    {
-        var expected = HasRepeatedSinceLastIrreversibleMove(game);
-        if (expected)
-        {
-            repeated++;
-        }
-        if (game.HasRepeatedPosition() != expected)
-        {
-            mismatches.Add(string.Join(' ', game.GetMoveHistory()));
-        }
-
-        if (depth == 0)
-        {
-            return 1;
-        }
-
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        var count = game.WriteLegalMoves(moves);
-        var nodes = 1;
-        for (var i = 0; i < count; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            nodes += CompareTree(game, depth - 1, mismatches, ref repeated);
-            game.UndoMove();
-        }
-
-        return nodes;
     }
 
     private static Game PlayRandomGame(Random random)

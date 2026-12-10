@@ -80,7 +80,14 @@ public class HasAnyLegalMoveTests
         var game = new Game(Fen.Parse(fen));
         var mismatches = new List<string>();
 
-        var positions = Walk(game, depth, mismatches);
+        var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves =>
+        {
+            var hasAnyLegalMove = game.HasAnyLegalMove();
+            if (hasAnyLegalMove != legalMoves.Length > 0)
+            {
+                mismatches.Add($"{Fen.Format(game.Position)}: HasAnyLegalMove returned {hasAnyLegalMove} with {legalMoves.Length} legal moves");
+            }
+        });
 
         await Assert.That(positions).IsGreaterThan(0);
         await Assert.That(mismatches).IsEmpty();
@@ -105,31 +112,5 @@ public class HasAnyLegalMoveTests
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(positionsWithMoves).IsEqualTo(1_000);
-    }
-
-    private static int Walk(Game game, int depth, List<string> mismatches)
-    {
-        var moves = new Move[MoveGeneration.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
-        var hasAnyLegalMove = game.HasAnyLegalMove();
-        if (hasAnyLegalMove != moveCount > 0)
-        {
-            mismatches.Add($"{Fen.Format(game.Position)}: HasAnyLegalMove returned {hasAnyLegalMove} with {moveCount} legal moves");
-        }
-
-        if (depth == 0)
-        {
-            return 1;
-        }
-
-        var positions = 1;
-        for (var i = 0; i < moveCount; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            positions += Walk(game, depth - 1, mismatches);
-            game.UndoMove();
-        }
-
-        return positions;
     }
 }
