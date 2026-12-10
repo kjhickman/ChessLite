@@ -2,9 +2,10 @@
 default:
     @just --list --unsorted
 
-# Run benchmarks in release mode
-bench:
-    dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj --configuration Release
+# Run benchmarks in release mode, passing any arguments to BenchmarkDotNet
+[positional-arguments]
+bench *args:
+    dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj --configuration Release -- "$@"
 
 # Run dotnet-trace at its pinned version
 [positional-arguments]
