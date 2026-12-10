@@ -189,6 +189,18 @@ public class Chess960UciTests
     }
 
     [Test]
+    [MethodDataSource(typeof(Chess960PerftCase), nameof(Chess960PerftCase.All))]
+    public async Task TryParseUciMove_EveryMoveToDepthTwoOfAReferencePosition_RoundTripsInEachMode(
+        Chess960PerftCase reference)
+    {
+        var mismatches = new List<string>();
+
+        CollectRoundTripMismatches(new Game(Fen.Parse(reference.Fen)), depth: 2, mismatches);
+
+        await Assert.That(mismatches).IsEmpty();
+    }
+
+    [Test]
     public async Task TryParseUciMove_Chess960AfterWarmup_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse(KingOnB1));
@@ -206,6 +218,43 @@ public class Chess960UciTests
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(found).IsEqualTo(4 * iterations);
+    }
+
+    private static void CollectRoundTripMismatches(Game game, int depth, List<string> mismatches)
+    {
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        foreach (var move in moves[..game.WriteLegalMoves(moves)])
+        {
+            var standard = Uci.Format(move, chess960: false);
+            var chess960 = Uci.Format(move, chess960: true);
+            var standardNamesTheMove = !move.IsCastleAmbiguousBySquares;
+
+            if (ParsesTo(game, standard, chess960: false, move) != standardNamesTheMove
+                || !ParsesTo(game, chess960, chess960: true, move)
+                || (standard != chess960 && (ParsesToACastle(game, standard, chess960: true)
+                    || ParsesToACastle(game, chess960, chess960: false))))
+            {
+                mismatches.Add($"{Fen.Format(game.Position)} {standard} {chess960}");
+            }
+
+            if (depth > 1)
+            {
+                game.MakeMoveUnchecked(move);
+                CollectRoundTripMismatches(game, depth - 1, mismatches);
+                game.UndoMove();
+            }
+        }
+    }
+
+    private static bool ParsesTo(Game game, string uci, bool chess960, Move expected)
+    {
+        return game.TryParseUciMove(uci, chess960, out var parsed) && parsed == expected;
+    }
+
+    private static bool ParsesToACastle(Game game, string uci, bool chess960)
+    {
+        return game.TryParseUciMove(uci, chess960, out var parsed)
+            && parsed.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle;
     }
 
     private static int CountParsedChess960Moves(Game game, string[] tokens)
