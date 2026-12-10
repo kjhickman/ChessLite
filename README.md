@@ -84,10 +84,12 @@ if (tables.TryProbeWdl(endgame, out var wdl) && tables.TryProbeDtz(endgame, out 
     Console.WriteLine($"{wdl} {dtz}");
 }
 
-// Rank every legal move; the highest rank keeps the best result
+// Rank every legal move; the highest rank keeps the best result, and all wins within the fifty-move rule share it
 Span<SyzygyRootMove> rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
-tables.ProbeRoot(endgame, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount);
-var best = rootMoves[..rootMoveCount].ToArray().MaxBy(rootMove => rootMove.Rank);
+if (tables.ProbeRoot(endgame, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount) != SyzygyRootTables.None)
+{
+    var best = rootMoves[..rootMoveCount].ToArray().MaxBy(rootMove => rootMove.Rank);
+}
 ```
 
 ## Acknowledgments

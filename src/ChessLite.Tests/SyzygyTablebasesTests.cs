@@ -497,12 +497,16 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
-    public async Task Dispose_CalledTwiceAfterProbing_DoesNotThrow()
+    public async Task Probe_AfterDispose_ThrowsObjectDisposedException()
     {
         var tables = SyzygyTablebases.Load(ThreePieceTables);
-        tables.TryProbeWdl(new Game(Fen.Parse(QueenWin)), out _);
+        var game = new Game(Fen.Parse(QueenWin));
+        tables.TryProbeWdl(game, out _);
         tables.Dispose();
 
+        await Assert.That(() => tables.TryProbeWdl(game, out _)).Throws<ObjectDisposedException>();
+        await Assert.That(() => tables.TryProbeDtz(game, out _)).Throws<ObjectDisposedException>();
+        await Assert.That(() => tables.ProbeRoot(game, hasRepeated: false, useRule50: true, new SyzygyRootMove[SyzygyTablebases.MaxRootMoves], out _)).Throws<ObjectDisposedException>();
         await Assert.That(tables.Dispose).ThrowsNothing();
     }
 
