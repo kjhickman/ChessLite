@@ -144,14 +144,83 @@ public class PositionSetupTests
     }
 
     [Test]
-    public async Task Validate_WhenCastlingRookIsOffItsStandardSquare_ReturnsInvalidCastlingRights()
+    public async Task Validate_WhenCastlingRookIsOffItsStandardSquare_ReturnsNone()
     {
         var setup = Fen.ParseSetup("4k3/8/8/8/8/8/8/4K1RR w K - 0 1");
         setup.WhiteKingsideRook = Square.g1;
 
         var errors = setup.Validate();
 
+        await Assert.That(errors).IsEqualTo(PositionValidationError.None);
+    }
+
+    [Test]
+    [Arguments("KingOffE1WithStandardRook", "4k3/8/8/8/8/8/8/3K3R w - - 0 1", CastlingRights.WhiteKingside, Square.h1)]
+    [Arguments("RookNextToTheKing", "4k3/8/8/8/8/8/8/RK6 w - - 0 1", CastlingRights.WhiteQueenside, Square.a1)]
+    [Arguments("InnerRookOfTwo", "4k3/8/8/8/8/8/8/RR2K3 w - - 0 1", CastlingRights.WhiteQueenside, Square.b1)]
+    [Arguments("KingInTheACorner", "4k3/8/8/8/8/8/8/K6R w - - 0 1", CastlingRights.WhiteKingside, Square.h1)]
+    [Arguments("KingInTheHCorner", "4k3/8/8/8/8/8/8/R6K w - - 0 1", CastlingRights.WhiteQueenside, Square.a1)]
+    [Arguments("BlackKingside", "5kr1/8/8/8/8/8/8/4K3 w - - 0 1", CastlingRights.BlackKingside, Square.g8)]
+    [Arguments("BlackQueenside", "1r4k1/8/8/8/8/8/8/4K3 b - - 0 1", CastlingRights.BlackQueenside, Square.b8)]
+    public async Task Validate_WhenCastlingRookSharesTheBackRankWithItsKingOnTheSideOfItsRight_ReturnsNone(
+        string _,
+        string fen,
+        CastlingRights right,
+        Square rook)
+    {
+        var setup = Fen.ParseSetup(fen);
+        SetCastlingRook(setup, right, rook);
+
+        var errors = setup.Validate();
+
+        await Assert.That(errors).IsEqualTo(PositionValidationError.None);
+    }
+
+    [Test]
+    [Arguments("KingOffItsBackRank", "4k3/8/8/8/8/8/4K3/7R w - - 0 1", CastlingRights.WhiteKingside, Square.h1)]
+    [Arguments("KingAndRookOffTheBackRank", "4k3/8/8/8/8/8/4K2R/8 w - - 0 1", CastlingRights.WhiteKingside, Square.h2)]
+    [Arguments("KingOnTheEnemyBackRank", "4K2R/8/8/8/8/8/8/4k3 w - - 0 1", CastlingRights.WhiteKingside, Square.h8)]
+    [Arguments("RookOnAnotherSquare", "4k3/8/8/8/8/8/8/4K2R w - - 0 1", CastlingRights.WhiteKingside, Square.g1)]
+    [Arguments("RookOfTheOtherColor", "4k3/8/8/8/8/8/8/4K1r1 w - - 0 1", CastlingRights.WhiteKingside, Square.g1)]
+    [Arguments("QueenOnTheRookSquare", "4k3/8/8/8/8/8/8/4K2Q w - - 0 1", CastlingRights.WhiteKingside, Square.h1)]
+    [Arguments("RookOnAnotherRank", "4k3/8/8/8/8/8/7R/4K3 w - - 0 1", CastlingRights.WhiteKingside, Square.h2)]
+    [Arguments("KingsideRookOnTheQueenside", "4k3/8/8/8/8/8/8/R3K3 w - - 0 1", CastlingRights.WhiteKingside, Square.a1)]
+    [Arguments("QueensideRookOnTheKingside", "4k3/8/8/8/8/8/8/4K2R w - - 0 1", CastlingRights.WhiteQueenside, Square.h1)]
+    [Arguments("RookSquareOffTheBoard", "4k3/8/8/8/8/8/8/4K2R w - - 0 1", CastlingRights.WhiteKingside, Square.None)]
+    [Arguments("BlackKingOffItsBackRank", "7r/4k3/8/8/8/8/8/4K3 b - - 0 1", CastlingRights.BlackKingside, Square.h8)]
+    [Arguments("BlackRookOnAnotherSquare", "4k2r/8/8/8/8/8/8/4K3 b - - 0 1", CastlingRights.BlackKingside, Square.g8)]
+    [Arguments("BlackRookOnWhitesBackRank", "4k3/8/8/8/8/8/8/4K2r b - - 0 1", CastlingRights.BlackKingside, Square.h1)]
+    [Arguments("BlackKingsideRookOnTheQueenside", "r3k3/8/8/8/8/8/8/4K3 b - - 0 1", CastlingRights.BlackKingside, Square.a8)]
+    [Arguments("BlackQueensideRookOnTheKingside", "4k2r/8/8/8/8/8/8/4K3 b - - 0 1", CastlingRights.BlackQueenside, Square.h8)]
+    public async Task Validate_WhenCastlingRightHasNoRookItsKingCanCastleWith_ReturnsInvalidCastlingRights(
+        string _,
+        string fen,
+        CastlingRights right,
+        Square rook)
+    {
+        var setup = Fen.ParseSetup(fen);
+        SetCastlingRook(setup, right, rook);
+
+        var errors = setup.Validate();
+
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+    }
+
+    [Test]
+    public async Task Build_Chess960Setup_BuildsAPositionThatReportsItsCastlingRooks()
+    {
+        var setup = Fen.ParseSetup("1r4kr/pppppppp/8/8/8/8/PPPPPPPP/RK5R w - - 0 1");
+        setup.CastlingRights = CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside
+            | CastlingRights.BlackKingside | CastlingRights.BlackQueenside;
+        setup.WhiteQueensideRook = Square.a1;
+        setup.WhiteKingsideRook = Square.h1;
+        setup.BlackQueensideRook = Square.b8;
+        setup.BlackKingsideRook = Square.h8;
+
+        var position = setup.Build();
+
+        await Assert.That((position.WhiteKingsideRook, position.WhiteQueensideRook, position.BlackKingsideRook, position.BlackQueensideRook))
+            .IsEqualTo((Square.h1, Square.a1, Square.h8, Square.b8));
     }
 
     [Test]
@@ -321,6 +390,18 @@ public class PositionSetupTests
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         _ = setup.BuildUnchecked();
         return GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+    }
+
+    private static void SetCastlingRook(PositionSetup setup, CastlingRights right, Square rook)
+    {
+        setup.CastlingRights = right;
+        switch (right)
+        {
+            case CastlingRights.WhiteKingside: setup.WhiteKingsideRook = rook; break;
+            case CastlingRights.WhiteQueenside: setup.WhiteQueensideRook = rook; break;
+            case CastlingRights.BlackKingside: setup.BlackKingsideRook = rook; break;
+            case CastlingRights.BlackQueenside: setup.BlackQueensideRook = rook; break;
+        }
     }
 
     private static PositionSetup CreateMinimalValidSetup()
