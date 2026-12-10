@@ -40,6 +40,11 @@ public class FenTests
     [Arguments("9/8/8/8/8/8/8/8 w - - 0 1")]
     [Arguments("71/8/8/8/8/8/8/8 w - - 0 1")]
     [Arguments("8/8/8/8/8/8/8/8 w KK - 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/4K1RR w KH - 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/4K1RR w HG - 0 1")]
+    [Arguments("rr2k3/8/8/8/8/8/8/4K3 w qb - 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/4K2R w I - 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/4K2R w K- - 0 1")]
     [Arguments("8/8/8/8/8/8/8/7X w - - 0 1")]
     public async Task TryParseSetup_WhenFenSyntaxIsInvalid_ReturnsFalse(string fen)
     {
