@@ -5,38 +5,37 @@ using ChessLite.Parsing;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 500_000)]
 public class MakeMoveBenchmarks
 {
     private const int MoveBufferSize = 218;
 
-    public static IEnumerable<MakeMoveScenario> MakeMoveScenarios =>
+    public static IEnumerable<FenScenario> MakeMoveScenarios =>
     [
-        new MakeMoveScenario(
+        new FenScenario(
             "StartingPosition",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
-        new MakeMoveScenario(
+        new FenScenario(
             "ComplexMiddlegame",
             "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"),
-        new MakeMoveScenario(
+        new FenScenario(
             "OpenPosition",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
-        new MakeMoveScenario(
+        new FenScenario(
             "PromotionPosition",
             "8/P6k/8/8/8/8/6Kp/8 w - - 0 1"),
-        new MakeMoveScenario(
+        new FenScenario(
             "EnPassantPosition",
             "8/8/8/3pP3/8/8/8/4K2k w - d6 0 1"),
     ];
 
     [ParamsSource(nameof(MakeMoveScenarios))]
-    public MakeMoveScenario Scenario { get; set; } = null!;
+    public FenScenario Scenario { get; set; } = null!;
 
     private readonly Move[] _moves = new Move[MoveBufferSize];
     private Game _game = null!;
     private int _moveCount;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
@@ -82,13 +81,5 @@ public class MakeMoveBenchmarks
         }
 
         return sum;
-    }
-
-    public class MakeMoveScenario(string label, string fen)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-
-        public override string ToString() => Label;
     }
 }

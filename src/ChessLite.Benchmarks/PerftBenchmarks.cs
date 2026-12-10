@@ -20,7 +20,7 @@ public class PerftBenchmarks
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Position.Fen));
@@ -29,35 +29,8 @@ public class PerftBenchmarks
     [Benchmark]
     public long Perft()
     {
-        return CountNodes(_game, Position.Depth);
+        return PerftCounter.CountNodes(_game, Position.Depth);
     }
 
-    private static long CountNodes(Game game, int depth)
-    {
-        if (depth == 0) return 1;
-
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = game.WriteLegalMoves(moves);
-
-        if (depth == 1) return moveCount;
-
-        long nodes = 0;
-        for (var i = 0; i < moveCount; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            nodes += CountNodes(game, depth - 1);
-            game.UndoMove();
-        }
-
-        return nodes;
-    }
-
-    public class PositionParam(string label, string fen, int depth)
-    {
-        public string Label { get; set; } = label;
-        public string Fen { get; set; } = fen;
-        public int Depth { get; set; } = depth;
-
-        public override string ToString() => Label;
-    }
+    public sealed record PositionParam(string Label, string Fen, int Depth) : Scenario(Label);
 }

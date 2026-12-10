@@ -6,7 +6,6 @@ using ChessLite.Primitives;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 5_000_000)]
 public class EnPassantIdentityBenchmarks
 {
     public static IEnumerable<DoublePawnPushScenario> DoublePawnPushScenarios =>
@@ -34,7 +33,7 @@ public class EnPassantIdentityBenchmarks
     private Game _game = null!;
     private Move _move;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
@@ -53,13 +52,5 @@ public class EnPassantIdentityBenchmarks
         return hash;
     }
 
-    public class DoublePawnPushScenario(string label, string fen, Square from, Square to)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-        public Square From { get; } = from;
-        public Square To { get; } = to;
-
-        public override string ToString() => Label;
-    }
+    public sealed record DoublePawnPushScenario(string Label, string Fen, Square From, Square To) : Scenario(Label);
 }

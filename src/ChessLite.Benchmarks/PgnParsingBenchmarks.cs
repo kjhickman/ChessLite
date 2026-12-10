@@ -34,11 +34,5 @@ public class PgnParsingBenchmarks
         return Pgn.Parse(Scenario.Pgn);
     }
 
-    public class PgnScenario(string label, string pgn)
-    {
-        public string Label { get; } = label;
-        public string Pgn { get; } = pgn;
-
-        public override string ToString() => Label;
-    }
+    public sealed record PgnScenario(string Label, string Pgn) : Scenario(Label);
 }

@@ -6,7 +6,6 @@ using ChessLite.State;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 750_000)]
 public class SanParsingBenchmarks
 {
     public static IEnumerable<SanScenario> SanScenarios =>
@@ -47,16 +46,13 @@ public class SanParsingBenchmarks
 
     public Position Position { get; set; } = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         var game = new Game(Fen.Parse(Scenario.Fen));
-        if (Scenario.UciMoves.Length > 0)
+        foreach (var move in Scenario.UciMoves ?? [])
         {
-            foreach (var move in Scenario.UciMoves)
-            {
-                game.MakeUciMove(move);
-            }
+            game.MakeUciMove(move);
         }
 
         Position = game.Position.Clone();
@@ -68,13 +64,5 @@ public class SanParsingBenchmarks
         return SanParser.MatchMove(Position, Scenario.San);
     }
 
-    public class SanScenario(string label, string fen, string san, string[]? uciMoves = null)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-        public string San { get; } = san;
-        public string[] UciMoves { get; } = uciMoves ?? Array.Empty<string>();
-
-        public override string ToString() => Label;
-    }
+    public sealed record SanScenario(string Label, string Fen, string San, string[]? UciMoves = null) : Scenario(Label);
 }
