@@ -4,7 +4,6 @@ using ChessLite.Parsing;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 25_000)]
 public class PgnWritingBenchmarks
 {
     public static IEnumerable<PgnWriteScenario> PgnWriteScenarios =>
@@ -49,11 +48,5 @@ public class PgnWritingBenchmarks
         return Pgn.Format(Record);
     }
 
-    public class PgnWriteScenario(string label, string[] uciMoves)
-    {
-        public string Label { get; } = label;
-        public string[] UciMoves { get; } = uciMoves;
-
-        public override string ToString() => Label;
-    }
+    public sealed record PgnWriteScenario(string Label, string[] UciMoves) : Scenario(Label);
 }

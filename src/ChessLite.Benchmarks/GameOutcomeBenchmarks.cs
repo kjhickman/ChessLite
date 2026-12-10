@@ -4,7 +4,6 @@ using ChessLite.Parsing;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 1_000_000)]
 public class GameOutcomeBenchmarks
 {
     private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
@@ -32,8 +31,8 @@ public class GameOutcomeBenchmarks
         new GameOutcomeScenario(
             "SeventyFiveMoveRule",
             "4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"),
-        new GameOutcomeScenario("ThreefoldRepetition", RepetitionFen, repetitionCycles: 2),
-        new GameOutcomeScenario("FivefoldRepetition", RepetitionFen, repetitionCycles: 4),
+        new GameOutcomeScenario("ThreefoldRepetition", RepetitionFen, RepetitionCycles: 2),
+        new GameOutcomeScenario("FivefoldRepetition", RepetitionFen, RepetitionCycles: 4),
     ];
 
     [ParamsSource(nameof(GetOutcomeScenarios))]
@@ -41,7 +40,7 @@ public class GameOutcomeBenchmarks
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(OutcomeScenario.Fen));
@@ -67,12 +66,5 @@ public class GameOutcomeBenchmarks
         return _game.IsSearchDraw(plyFromRoot: 0);
     }
 
-    public class GameOutcomeScenario(string label, string fen, int repetitionCycles = 0)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-        public int RepetitionCycles { get; } = repetitionCycles;
-
-        public override string ToString() => Label;
-    }
+    public sealed record GameOutcomeScenario(string Label, string Fen, int RepetitionCycles = 0) : Scenario(Label);
 }

@@ -4,7 +4,6 @@ using ChessLite.Movement;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 500_000)]
 public class MoveHistoryBenchmarks
 {
     public static IEnumerable<MoveHistoryScenario> MoveHistoryScenarios =>
@@ -19,7 +18,7 @@ public class MoveHistoryBenchmarks
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game();
@@ -45,11 +44,5 @@ public class MoveHistoryBenchmarks
         return _game.GetMoveHistory().ToArray();
     }
 
-    public class MoveHistoryScenario(string label, int moveCount)
-    {
-        public string Label { get; } = label;
-        public int MoveCount { get; } = moveCount;
-
-        public override string ToString() => Label;
-    }
+    public sealed record MoveHistoryScenario(string Label, int MoveCount) : Scenario(Label);
 }

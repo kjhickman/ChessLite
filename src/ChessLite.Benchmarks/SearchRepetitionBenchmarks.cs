@@ -6,7 +6,6 @@ using ChessLite.Primitives;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 5_000_000)]
 public class SearchRepetitionBenchmarks
 {
     private Game _game = null!;

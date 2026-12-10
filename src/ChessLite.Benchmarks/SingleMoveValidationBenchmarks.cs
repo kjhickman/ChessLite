@@ -6,7 +6,6 @@ using ChessLite.Primitives;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 1_000_000)]
 public class SingleMoveValidationBenchmarks
 {
     public static IEnumerable<ValidationScenario> ValidationScenarios =>
@@ -48,7 +47,7 @@ public class SingleMoveValidationBenchmarks
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
@@ -74,14 +73,5 @@ public class SingleMoveValidationBenchmarks
     [Benchmark]
     public bool TryGetLegalMove() => _game.TryGetLegalMove(Scenario.From, Scenario.To, Scenario.Promotion, out _);
 
-    public class ValidationScenario(string label, string fen, Square from, Square to, PromotedPieceType promotion)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-        public Square From { get; } = from;
-        public Square To { get; } = to;
-        public PromotedPieceType Promotion { get; } = promotion;
-
-        public override string ToString() => Label;
-    }
+    public sealed record ValidationScenario(string Label, string Fen, Square From, Square To, PromotedPieceType Promotion) : Scenario(Label);
 }

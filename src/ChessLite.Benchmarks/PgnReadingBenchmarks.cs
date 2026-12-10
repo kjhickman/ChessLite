@@ -61,11 +61,5 @@ public class PgnReadingBenchmarks
         return count;
     }
 
-    public class PgnFileScenario(string label, string game)
-    {
-        public string Label { get; } = label;
-        public string Game { get; } = game;
-
-        public override string ToString() => Label;
-    }
+    public sealed record PgnFileScenario(string Label, string Game) : Scenario(Label);
 }

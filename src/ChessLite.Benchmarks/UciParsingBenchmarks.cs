@@ -5,7 +5,6 @@ using ChessLite.Parsing;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 15_000_000)]
 public class UciParsingBenchmarks
 {
     public static IEnumerable<UciScenario> UciScenarios =>
@@ -41,7 +40,7 @@ public class UciParsingBenchmarks
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
@@ -54,12 +53,5 @@ public class UciParsingBenchmarks
         return move;
     }
 
-    public class UciScenario(string label, string fen, string uci)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-        public string Uci { get; } = uci;
-
-        public override string ToString() => Label;
-    }
+    public sealed record UciScenario(string Label, string Fen, string Uci) : Scenario(Label);
 }

@@ -5,34 +5,33 @@ using ChessLite.Parsing;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 1_000_000)]
 public class MoveGenerationBenchmarks
 {
-    public static IEnumerable<MoveGenerationScenario> MoveGenerationScenarios =>
+    public static IEnumerable<FenScenario> MoveGenerationScenarios =>
     [
-        new MoveGenerationScenario(
+        new FenScenario(
             "StartingPosition",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
-        new MoveGenerationScenario(
+        new FenScenario(
             "ComplexMiddlegame",
             "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"),
-        new MoveGenerationScenario(
+        new FenScenario(
             "OpenPosition",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
-        new MoveGenerationScenario(
+        new FenScenario(
             "UnavailableEnPassant",
             "4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1"),
-        new MoveGenerationScenario(
+        new FenScenario(
             "SamePositionWithoutEnPassant",
             "4k3/8/8/8/4P3/8/8/4K3 b - - 0 1"),
     ];
 
     [ParamsSource(nameof(MoveGenerationScenarios))]
-    public MoveGenerationScenario MoveGenScenario { get; set; } = null!;
+    public FenScenario MoveGenScenario { get; set; } = null!;
 
     private Game _game = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(MoveGenScenario.Fen));
@@ -72,12 +71,4 @@ public class MoveGenerationBenchmarks
 
     [Benchmark]
     public bool HasAnyLegalMove() => _game.HasAnyLegalMove();
-
-    public class MoveGenerationScenario(string label, string fen)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-
-        public override string ToString() => Label;
-    }
 }

@@ -34,12 +34,4 @@ public class FenParsingBenchmarks
     {
         return Fen.Parse(Scenario.Fen);
     }
-
-    public class FenScenario(string label, string fen)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-
-        public override string ToString() => Label;
-    }
 }

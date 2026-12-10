@@ -5,7 +5,6 @@ using ChessLite.State;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 1_000_000)]
 public class FenWritingBenchmarks
 {
     public static IEnumerable<FenScenario> FenScenarios =>
@@ -32,7 +31,7 @@ public class FenWritingBenchmarks
 
     public Position Position { get; set; } = null!;
 
-    [IterationSetup]
+    [GlobalSetup]
     public void Setup()
     {
         Position = Fen.Parse(Scenario.Fen);
@@ -42,13 +41,5 @@ public class FenWritingBenchmarks
     public string WriteFen()
     {
         return Fen.Format(Position);
-    }
-
-    public class FenScenario(string label, string fen)
-    {
-        public string Label { get; } = label;
-        public string Fen { get; } = fen;
-
-        public override string ToString() => Label;
     }
 }
