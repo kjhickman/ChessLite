@@ -4,31 +4,52 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build --configuration Release -warnaserror
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
   publish:
+    needs: test
     runs-on: ubuntu-slim
     permissions:
       contents: read
       id-token: write
-    
+
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
 
       - name: Pack
         run: |
           VERSION_FROM_TAG=${GITHUB_REF_NAME#v}
-          dotnet pack src/ChessLite/ChessLite.csproj -c Release -p:PackageVersion=$VERSION_FROM_TAG -o ./dist
-      
+          dotnet pack src/ChessLite/ChessLite.csproj -c Release -p:ContinuousIntegrationBuild=true -p:PackageVersion=$VERSION_FROM_TAG -o ./dist
+
       - name: NuGet login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: login
         with:
           user: kjhickman
 
       - name: Publish
-        run: dotnet nuget push ./dist/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push ./dist/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
