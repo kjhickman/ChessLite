@@ -118,6 +118,43 @@ public class GameHistoryTests
     }
 
     [Test]
+    public async Task Game_StartingPositionWithReservedHistoryCapacity_MakeAndUndoDoNotAllocate()
+    {
+        const int plyCount = 64;
+        Move[] knightShuffle =
+        [
+            Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight),
+            Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
+            Move.CreateQuiet(Square.f3, Square.g1, PieceType.WhiteKnight),
+            Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
+        ];
+        var game = new Game(plyCount);
+
+        game.MakeMoveUnchecked(knightShuffle[0]);
+        game.MakeNullMoveUnchecked();
+        game.UndoMove();
+        game.UndoMove();
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < plyCount / 2; i++)
+        {
+            game.MakeMoveUnchecked(knightShuffle[i % knightShuffle.Length]);
+        }
+        for (var i = 0; i < plyCount / 2; i++)
+        {
+            game.MakeNullMoveUnchecked();
+        }
+        for (var i = 0; i < plyCount; i++)
+        {
+            game.UndoMove();
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(Fen.Format(game)).IsEqualTo(Fen.Format(new Game()));
+    }
+
+    [Test]
     public async Task Game_WhenHistoryCapacityIsInvalid_ThrowsArgumentOutOfRangeException()
     {
         var negativeException = Assert.Throws<ArgumentOutOfRangeException>(() => new Game(-1));
