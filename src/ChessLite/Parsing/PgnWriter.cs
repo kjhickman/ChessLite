@@ -1,7 +1,5 @@
 using System.Text;
 using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
@@ -89,6 +87,7 @@ internal static class PgnWriter
         var position = record.InitialPosition.Clone();
         var moves = record.Mainline;
         var numberBlackMove = true;
+        Span<char> san = stackalloc char[SanWriter.MaxLength];
 
         for (var ply = 0; ply < moves.Count; ply++)
         {
@@ -105,8 +104,15 @@ internal static class PgnWriter
                 builder.Append("... ");
             }
 
-            builder.Append(FormatSan(position, move));
+            var sanLength = SanWriter.WriteMove(position, move, san);
+            var givesCheck = AttackGeneration.GivesCheck(position, move);
             MoveExecutor.MakeMove(position, move);
+            if (givesCheck)
+            {
+                san[sanLength++] = SanWriter.GetCheckSuffix(position);
+            }
+
+            builder.Append(san[..sanLength]);
 
             var comment = record.GetComment(ply);
             numberBlackMove = comment is not null;
@@ -156,156 +162,5 @@ internal static class PgnWriter
         }
 
         builder.Append('\n');
-    }
-
-    internal static string FormatSan(Position position, Move move)
-    {
-        if (move.SpecialMoveType == SpecialMoveType.ShortCastle)
-        {
-            return AppendCheckSuffix(position, move, "O-O");
-        }
-
-        if (move.SpecialMoveType == SpecialMoveType.LongCastle)
-        {
-            return AppendCheckSuffix(position, move, "O-O-O");
-        }
-
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
-
-        var pieceChar = GetPieceLetter(move.PieceType);
-        var requiresFile = false;
-        var requiresRank = false;
-
-        if (pieceChar != '\0')
-        {
-            Bitboard otherOrigins = 0;
-            for (var i = 0; i < moveCount; i++)
-            {
-                var candidate = moves[i];
-                if (candidate == move || candidate.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
-                {
-                    continue;
-                }
-
-                if (candidate.PieceType != move.PieceType || candidate.To != move.To)
-                {
-                    continue;
-                }
-
-                if (candidate.PromotedPieceType != move.PromotedPieceType)
-                {
-                    continue;
-                }
-
-                if (candidate.IsCapture != move.IsCapture)
-                {
-                    continue;
-                }
-
-                otherOrigins |= Bitboard.Mask(candidate.From);
-            }
-
-            if (otherOrigins.IsNotEmpty())
-            {
-                var sharesFile = otherOrigins.Intersects(Constants.FileA << GetFile(move.From));
-                var sharesRank = otherOrigins.Intersects(Bitboard.GetRankMask(GetRank(move.From)));
-                requiresFile = !sharesFile || sharesRank;
-                requiresRank = sharesFile;
-            }
-        }
-
-        var builder = new StringBuilder();
-        if (pieceChar != '\0')
-        {
-            builder.Append(pieceChar);
-            if (requiresFile)
-            {
-                builder.Append((char)('a' + GetFile(move.From)));
-            }
-            if (requiresRank)
-            {
-                builder.Append((char)('1' + GetRank(move.From)));
-            }
-        }
-        else if (move.IsCapture)
-        {
-            builder.Append((char)('a' + GetFile(move.From)));
-        }
-
-        if (move.IsCapture)
-        {
-            builder.Append('x');
-        }
-
-        AppendSquare(builder, move.To);
-
-        if (move.PromotedPieceType != PromotedPieceType.None)
-        {
-            builder.Append('=');
-            builder.Append(GetPromotionLetter(move.PromotedPieceType));
-        }
-
-        return AppendCheckSuffix(position, move, builder.ToString());
-    }
-
-    private static string AppendCheckSuffix(Position position, Move move, string san)
-    {
-        if (!AttackGeneration.GivesCheck(position, move))
-        {
-            return san;
-        }
-
-        var next = position.Clone();
-        MoveExecutor.MakeMove(next, move);
-        Span<Move> moves = stackalloc Move[218];
-        var replyCount = MoveGeneration.GenerateLegalMoves(next, moves);
-        return replyCount == 0 ? san + '#' : san + '+';
-    }
-
-    private static void AppendSquare(StringBuilder builder, Square square)
-    {
-        builder.Append((char)('a' + GetFile(square)));
-        builder.Append((char)('1' + GetRank(square)));
-    }
-
-    private static char GetPieceLetter(PieceType pieceType)
-    {
-        return pieceType switch
-        {
-            PieceType.WhiteKnight => 'N',
-            PieceType.WhiteBishop => 'B',
-            PieceType.WhiteRook => 'R',
-            PieceType.WhiteQueen => 'Q',
-            PieceType.WhiteKing => 'K',
-            PieceType.BlackKnight => 'N',
-            PieceType.BlackBishop => 'B',
-            PieceType.BlackRook => 'R',
-            PieceType.BlackQueen => 'Q',
-            PieceType.BlackKing => 'K',
-            _ => '\0'
-        };
-    }
-
-    private static char GetPromotionLetter(PromotedPieceType promotedPieceType)
-    {
-        return promotedPieceType switch
-        {
-            PromotedPieceType.Queen => 'Q',
-            PromotedPieceType.Rook => 'R',
-            PromotedPieceType.Bishop => 'B',
-            PromotedPieceType.Knight => 'N',
-            _ => throw new ArgumentOutOfRangeException(nameof(promotedPieceType), promotedPieceType, "Invalid promotion type.")
-        };
-    }
-
-    private static int GetFile(Square square)
-    {
-        return (int)square % 8;
-    }
-
-    private static int GetRank(Square square)
-    {
-        return (int)square / 8;
     }
 }

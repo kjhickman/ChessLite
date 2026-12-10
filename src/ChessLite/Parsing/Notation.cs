@@ -23,6 +23,8 @@ internal static class Notation
         return piece != PieceType.None;
     }
 
+    internal static char GetSanPieceLetter(PieceType piece) => char.ToUpperInvariant(GetPieceLetter(piece));
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSanPiece(char letter, bool isWhite, out PieceType piece)
     {
@@ -39,6 +41,10 @@ internal static class Notation
 
         return true;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static char GetPromotionLetter(PromotedPieceType promotion, bool lowercase) =>
+        GetPieceLetter((PieceType)promotion + (lowercase ? BlackOffset : 0));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParsePromotion(char letter, bool lowercase, out PromotedPieceType promotion)
@@ -98,6 +104,14 @@ internal static class Notation
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static char GetRankDigit(int rank) => (char)('1' + rank);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static int WriteSquare(Square square, Span<char> destination)
+    {
+        destination[0] = GetFileLetter(square.GetFile());
+        destination[1] = GetRankDigit(square.GetRank());
+        return SquareLength;
+    }
 
     private static PieceType[] CreatePieceByLetter()
     {
