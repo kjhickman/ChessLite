@@ -8,9 +8,9 @@ namespace ChessLite.Tests;
 public class MakeMoveTests
 {
     [Test]
-    [Arguments("StartingPosition", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")]
+    [Arguments("StartingPosition", KnownFens.Initial)]
     [Arguments("ComplexMiddlegame", "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")]
-    [Arguments("OpenPosition", "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")]
+    [Arguments("OpenPosition", KnownFens.Kiwipete)]
     [Arguments("PromotionPosition", "8/P6k/8/8/8/8/6Kp/8 w - - 0 1")]
     [Arguments("EnPassantPosition", "8/8/8/8/3pP3/8/8/4K2k b - e3 0 1")]
     public async Task MakeMove_AllLegalMoves_IncrementalZobristMatchesFullRecompute(string _, string fen)

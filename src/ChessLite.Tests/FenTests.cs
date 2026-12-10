@@ -19,7 +19,7 @@ public class FenTests
     [Test]
     public async Task Format_Position_ReturnsFullFen()
     {
-        const string fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        const string fen = KnownFens.Initial;
         var position = Fen.Parse(fen);
 
         var writtenFen = Fen.Format(position);
@@ -32,7 +32,7 @@ public class FenTests
     [Arguments("r3k2r/8/8/8/8/8/8/R3K2R b Qk - 0 1")]
     [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1")]
     [Arguments("r3k1rr/8/8/8/8/8/8/RR2K2R w KQkq - 0 1")]
-    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")]
+    [Arguments(KnownFens.Kiwipete)]
     public async Task Format_OrthodoxCastlingRights_WritesTheParsedFen(string fen)
     {
         var position = Fen.Parse(fen);
