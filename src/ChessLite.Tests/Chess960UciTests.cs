@@ -108,9 +108,9 @@ public class Chess960UciTests
     }
 
     [Test]
-    [MethodDataSource(typeof(Chess960PerftCase), nameof(Chess960PerftCase.All))]
+    [MethodDataSource(typeof(PerftCase), nameof(PerftCase.Chess960))]
     public async Task TryParseUciMove_EveryMoveToDepthTwoOfAReferencePosition_RoundTripsInEachMode(
-        Chess960PerftCase reference)
+        PerftCase reference)
     {
         var mismatches = new List<string>();
 
