@@ -23,6 +23,7 @@ public readonly struct Move : IEquatable<Move>
     /// - Bits 20-23: Captured piece type (0-11)
     /// - Bit 24:     Is capture
     /// - Bits 25-27: Move type
+    /// - Bits 28-30: Castling rook file XOR its standard file, h short or a long (0 when not a castle)
     /// </summary>
     private readonly int _packed;
 
@@ -32,6 +33,15 @@ public readonly struct Move : IEquatable<Move>
     private const int CapturedPieceTypeOffset = 20;
     private const int IsCaptureOffset = 24;
     private const int MoveTypeOffset = 25;
+    private const int CastlingRookFileOffset = 28;
+
+    private const int RankBits = 0x38;
+    private const int ShortCastleStandardRookFile = 7;
+    private const int ShortCastleKingFile = 6;
+    private const int ShortCastleRookFile = 5;
+    private const int LongCastleStandardRookFile = 0;
+    private const int LongCastleKingFile = 2;
+    private const int LongCastleRookFile = 3;
 
     /// <summary>
     /// Gets the source square of the move.
@@ -97,8 +107,14 @@ public readonly struct Move : IEquatable<Move>
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal (Square From, Square To) GetCastlingRookSquares() =>
-        SpecialMoveType == SpecialMoveType.ShortCastle ? (From + 3, From + 1) : (From - 4, From - 1);
+    internal (Square From, Square To) GetCastlingRookSquares()
+    {
+        var rank = _packed & RankBits;
+        var encodedRookFile = (_packed >> CastlingRookFileOffset) & 0x7;
+        return SpecialMoveType == SpecialMoveType.ShortCastle
+            ? ((Square)(rank | (encodedRookFile ^ ShortCastleStandardRookFile)), (Square)(rank | ShortCastleRookFile))
+            : ((Square)(rank | (encodedRookFile ^ LongCastleStandardRookFile)), (Square)(rank | LongCastleRookFile));
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Move"/> struct with all move details.
@@ -265,6 +281,18 @@ public readonly struct Move : IEquatable<Move>
         var from = isWhite ? Square.e1 : Square.e8;
         var to = isWhite ? Square.c1 : Square.c8;
         return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, false, SpecialMoveType.LongCastle);
+    }
+
+    internal static Move CreateCastle(Square kingFrom, Square rookFrom)
+    {
+        var pieceType = kingFrom.GetRank() == 0 ? PieceType.WhiteKing : PieceType.BlackKing;
+        var rank = (int)kingFrom & RankBits;
+        var isShort = rookFrom > kingFrom;
+        var kingTo = (Square)(rank | (isShort ? ShortCastleKingFile : LongCastleKingFile));
+        var moveType = isShort ? SpecialMoveType.ShortCastle : SpecialMoveType.LongCastle;
+        var encodedRookFile = rookFrom.GetFile() ^ (isShort ? ShortCastleStandardRookFile : LongCastleStandardRookFile);
+        var castle = new Move(kingFrom, kingTo, PromotedPieceType.None, pieceType, PieceType.None, false, moveType);
+        return new Move(castle._packed | (encodedRookFile << CastlingRookFileOffset));
     }
 
     /// <summary>

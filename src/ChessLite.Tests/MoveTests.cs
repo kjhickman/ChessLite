@@ -1,3 +1,4 @@
+using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 
@@ -36,5 +37,59 @@ public class MoveTests
 
         await Assert.That(found).IsTrue();
         await Assert.That(move.CaptureSquare).IsEqualTo(Square.e5);
+    }
+
+    [Test]
+    [Arguments(Square.e1, Square.h1, true)]
+    [Arguments(Square.e8, Square.h8, false)]
+    public async Task CreateCastle_OrthodoxKingsideSquares_EqualsCreateShortCastle(Square king, Square rook, bool isWhite)
+    {
+        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateShortCastle(isWhite));
+    }
+
+    [Test]
+    [Arguments(Square.e1, Square.a1, true)]
+    [Arguments(Square.e8, Square.a8, false)]
+    public async Task CreateCastle_OrthodoxQueensideSquares_EqualsCreateLongCastle(Square king, Square rook, bool isWhite)
+    {
+        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateLongCastle(isWhite));
+    }
+
+    [Test]
+    [Arguments(0, PieceType.WhiteKing)]
+    [Arguments(7, PieceType.BlackKing)]
+    public async Task CreateCastle_EveryKingAndRookSquareOnABackRank_KeepsTheKingDestinationAndRookSquares(int rank, PieceType king)
+    {
+        var mismatches = new List<string>();
+        for (var kingFile = 0; kingFile < 8; kingFile++)
+        {
+            for (var rookFile = 0; rookFile < 8; rookFile++)
+            {
+                if (rookFile == kingFile)
+                {
+                    continue;
+                }
+
+                var kingFrom = SquareExtensions.FromRankFile(rank, kingFile);
+                var rookFrom = SquareExtensions.FromRankFile(rank, rookFile);
+                var isShort = rookFile > kingFile;
+                var expected = (
+                    kingFrom,
+                    SquareExtensions.FromRankFile(rank, isShort ? 6 : 2),
+                    king,
+                    isShort ? SpecialMoveType.ShortCastle : SpecialMoveType.LongCastle,
+                    (rookFrom, SquareExtensions.FromRankFile(rank, isShort ? 5 : 3)));
+
+                var move = Move.CreateCastle(kingFrom, rookFrom);
+
+                var actual = (move.From, move.To, move.PieceType, move.SpecialMoveType, move.GetCastlingRookSquares());
+                if (actual != expected || move.IsCapture || move.PromotedPieceType != PromotedPieceType.None)
+                {
+                    mismatches.Add($"{kingFrom} {rookFrom}: expected {expected}, got {actual}");
+                }
+            }
+        }
+
+        await Assert.That(mismatches).IsEmpty();
     }
 }
