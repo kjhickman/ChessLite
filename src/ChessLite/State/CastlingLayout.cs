@@ -13,7 +13,7 @@ internal sealed class CastlingLayout
     private const Square StandardBlackKing = Square.e8;
     internal const CastlingRights WhiteRights = CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside;
     internal const CastlingRights BlackRights = CastlingRights.BlackKingside | CastlingRights.BlackQueenside;
-    private const CastlingRights AllRights = WhiteRights | BlackRights;
+    internal const CastlingRights AllRights = WhiteRights | BlackRights;
 
     internal static readonly CastlingLayout Standard = new(StandardWhiteKing, StandardBlackKing, StandardRookSquares);
 

@@ -177,7 +177,7 @@ public readonly struct Bitboard : IEquatable<Bitboard>
         if (rank is < 0 or > 7)
             throw new ArgumentOutOfRangeException(nameof(rank), "Rank must be between 0 and 7");
 
-        return 0xFFUL << (rank * 8);
+        return Constants.Rank1 << (rank * 8);
     }
 
     #endregion

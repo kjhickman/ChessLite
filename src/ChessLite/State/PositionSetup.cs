@@ -15,15 +15,6 @@ namespace ChessLite.State;
 /// </remarks>
 public sealed class PositionSetup
 {
-    private const ulong WhiteBackRank = 0xFFUL;
-    private const ulong BlackBackRank = 0xFF00000000000000UL;
-    private const ulong BackRanks = WhiteBackRank | BlackBackRank;
-    private const byte KnownCastlingRights = (byte)(
-        CastlingRights.WhiteKingside
-        | CastlingRights.WhiteQueenside
-        | CastlingRights.BlackKingside
-        | CastlingRights.BlackQueenside);
-
     private PositionSetup()
     {
     }
@@ -122,22 +113,19 @@ public sealed class PositionSetup
     {
         return new PositionSetup
         {
-            WhitePawns = Constants.SecondRank,
+            WhitePawns = Constants.Rank2,
             WhiteKnights = Bitboard.Mask(Square.b1) | Bitboard.Mask(Square.g1),
             WhiteBishops = Bitboard.Mask(Square.c1) | Bitboard.Mask(Square.f1),
             WhiteRooks = Bitboard.Mask(Square.a1) | Bitboard.Mask(Square.h1),
             WhiteQueens = Bitboard.Mask(Square.d1),
             WhiteKing = Bitboard.Mask(Square.e1),
-            BlackPawns = Constants.SeventhRank,
+            BlackPawns = Constants.Rank7,
             BlackKnights = Bitboard.Mask(Square.b8) | Bitboard.Mask(Square.g8),
             BlackBishops = Bitboard.Mask(Square.c8) | Bitboard.Mask(Square.f8),
             BlackRooks = Bitboard.Mask(Square.a8) | Bitboard.Mask(Square.h8),
             BlackQueens = Bitboard.Mask(Square.d8),
             BlackKing = Bitboard.Mask(Square.e8),
-            CastlingRights = CastlingRights.WhiteKingside
-                | CastlingRights.WhiteQueenside
-                | CastlingRights.BlackKingside
-                | CastlingRights.BlackQueenside,
+            CastlingRights = CastlingLayout.AllRights,
         };
     }
 
@@ -243,7 +231,7 @@ public sealed class PositionSetup
 
         if (HasOverlappingPieces()) errors |= PositionValidationError.OverlappingPieces;
         if (!HasValidPieceCounts()) errors |= PositionValidationError.InvalidPieceCounts;
-        if (((WhitePawns | BlackPawns) & BackRanks).IsNotEmpty()) errors |= PositionValidationError.PawnsOnBackRank;
+        if (((WhitePawns | BlackPawns) & (Constants.Rank1 | Constants.Rank8)).IsNotEmpty()) errors |= PositionValidationError.PawnsOnBackRank;
         if (!HasValidCastlingRights()) errors |= PositionValidationError.InvalidCastlingRights;
         if (!HasValidEnPassantTarget()) errors |= PositionValidationError.InvalidEnPassantTarget;
         if (HalfmoveClock < 0) errors |= PositionValidationError.InvalidHalfmoveClock;
@@ -338,15 +326,15 @@ public sealed class PositionSetup
 
     private bool HasValidCastlingRights()
     {
-        if (((byte)CastlingRights & ~KnownCastlingRights) != 0)
+        if ((CastlingRights & ~CastlingLayout.AllRights) != CastlingRights.None)
         {
             return false;
         }
 
-        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKing, WhiteRooks, WhiteKingsideRook, WhiteBackRank)
-            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteKing, WhiteRooks, WhiteQueensideRook, WhiteBackRank)
-            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKing, BlackRooks, BlackKingsideRook, BlackBackRank)
-            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackKing, BlackRooks, BlackQueensideRook, BlackBackRank);
+        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKing, WhiteRooks, WhiteKingsideRook, Constants.Rank1)
+            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteKing, WhiteRooks, WhiteQueensideRook, Constants.Rank1)
+            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKing, BlackRooks, BlackKingsideRook, Constants.Rank8)
+            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackKing, BlackRooks, BlackQueensideRook, Constants.Rank8);
     }
 
     private bool HasValidCastlingRook(CastlingRights right, Bitboard king, Bitboard rooks, Square rook, Bitboard backRank)
