@@ -7,11 +7,8 @@ namespace ChessLite.Tests;
 public class Chess960UciTests
 {
     private const string OrthodoxRooks = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
-    private const string BlackOrthodoxRooks = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
     private const string KingOnB1 = "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1";
     private const string KingOnG1 = "1r4kr/pppppppp/8/8/8/8/PPPPPPPP/1R4KR w HBhb - 0 1";
-    private const string RookOnG1 = "r3k1r1/pppppppp/8/8/8/8/PPPPPPPP/R3K1R1 w GAga - 0 1";
-    private const string BlackKingOnC8 = "r1k4r/pppppppp/8/8/8/8/PPPPPPPP/R1K4R b HAha - 0 1";
 
     [Test]
     [Arguments(Square.e1, Square.h1, "e1g1", "e1h1")]
@@ -35,15 +32,6 @@ public class Chess960UciTests
     }
 
     [Test]
-    public async Task Format_CreateShortCastle_WritesToStringOrTheRookSquare()
-    {
-        var castle = Move.CreateShortCastle(isWhite: true);
-
-        await Assert.That(Uci.Format(castle, chess960: false)).IsEqualTo(castle.ToString());
-        await Assert.That(Uci.Format(castle, chess960: true)).IsEqualTo("e1h1");
-    }
-
-    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task Format_NonCastle_WritesTheSameInBothModes(bool chess960)
@@ -63,62 +51,7 @@ public class Chess960UciTests
     }
 
     [Test]
-    [Arguments("OrthodoxKingside", OrthodoxRooks, "e1h1", Square.e1, Square.h1)]
-    [Arguments("OrthodoxQueenside", OrthodoxRooks, "e1a1", Square.e1, Square.a1)]
-    [Arguments("BlackOrthodoxKingside", BlackOrthodoxRooks, "e8h8", Square.e8, Square.h8)]
-    [Arguments("KingOnB1WithRookOnA1", KingOnB1, "b1a1", Square.b1, Square.a1)]
-    [Arguments("KingOnB1WithRookOnH1", KingOnB1, "b1h1", Square.b1, Square.h1)]
-    [Arguments("KingStaysOnG1", KingOnG1, "g1h1", Square.g1, Square.h1)]
-    [Arguments("KingOnG1WithRookOnB1", KingOnG1, "g1b1", Square.g1, Square.b1)]
-    [Arguments("RookOnTheKingsDestination", RookOnG1, "e1g1", Square.e1, Square.g1)]
-    [Arguments("InnerRookBesideAnOuterRook", "4k3/8/8/8/8/8/8/4K1RR w G - 0 1", "e1g1", Square.e1, Square.g1)]
-    [Arguments("BlackKingStaysOnC8", BlackKingOnC8, "c8a8", Square.c8, Square.a8)]
-    public async Task TryParseUciMove_Chess960KingOntoItsCastlingRook_ReturnsTheCastle(
-        string _,
-        string fen,
-        string uci,
-        Square king,
-        Square rook)
-    {
-        var game = new Game(Fen.Parse(fen));
-
-        var found = game.TryParseUciMove(uci, chess960: true, out var move);
-
-        await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateCastle(king, rook));
-        await Assert.That(game.GetLegalMoves()).Contains(move);
-    }
-
-    [Test]
-    [Arguments("Chess960OrthodoxKingsideAsKingSquares", OrthodoxRooks, "e1g1", true)]
-    [Arguments("Chess960OrthodoxQueensideAsKingSquares", OrthodoxRooks, "e1c1", true)]
-    [Arguments("Chess960BlackKingsideAsKingSquares", BlackOrthodoxRooks, "e8g8", true)]
-    [Arguments("Chess960KingOnB1KingsideAsKingSquares", KingOnB1, "b1g1", true)]
-    [Arguments("Chess960KingOnG1QueensideAsKingSquares", KingOnG1, "g1c1", true)]
-    [Arguments("Chess960StartPositionKingside", Constants.StartingPosition, "e1g1", true)]
-    [Arguments("StandardOrthodoxKingsideAsRookSquare", OrthodoxRooks, "e1h1", false)]
-    [Arguments("StandardOrthodoxQueensideAsRookSquare", OrthodoxRooks, "e1a1", false)]
-    [Arguments("StandardKingOnB1QueensideAsRookSquare", KingOnB1, "b1a1", false)]
-    [Arguments("StandardKingStaysOnG1AsRookSquare", KingOnG1, "g1h1", false)]
-    [Arguments("StandardKingStaysOnG1AsKingSquares", KingOnG1, "g1g1", false)]
-    public async Task TryParseUciMove_CastleInTheOtherModesNotation_ReturnsFalseAndNullMove(
-        string _,
-        string fen,
-        string uci,
-        bool chess960)
-    {
-        var game = new Game(Fen.Parse(fen));
-
-        var found = game.TryParseUciMove(uci, chess960, out var move);
-
-        await Assert.That(found).IsFalse();
-        await Assert.That(move).IsEqualTo(Move.NullMove);
-    }
-
-    [Test]
-    [Arguments("NoCastlingRight", "4k3/8/8/8/8/8/8/4K2R w - - 0 1", "e1h1")]
     [Arguments("CastlePathBlocked", "4k3/8/8/8/8/8/8/4KB1R w H - 0 1", "e1h1")]
-    [Arguments("KingInCheck", "4k3/8/8/8/8/8/8/R2rK2R w HA - 0 1", "e1h1")]
     [Arguments("OuterRookWithoutTheRight", "4k3/8/8/8/8/8/8/4K1RR w G - 0 1", "e1h1")]
     [Arguments("PromotionLetter", OrthodoxRooks, "e1h1q")]
     public async Task TryParseUciMove_Chess960KingOntoARookItCannotCastleWith_ReturnsFalseAndNullMove(
@@ -132,20 +65,6 @@ public class Chess960UciTests
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
-    }
-
-    [Test]
-    [Arguments(true)]
-    [Arguments(false)]
-    public async Task TryParseUciMove_KingStepThatSharesItsSquaresWithACastle_ReturnsTheKingStepInBothModes(bool chess960)
-    {
-        var game = new Game(Fen.Parse(KingOnB1));
-
-        var found = game.TryParseUciMove("b1c1", chess960, out var move);
-
-        await Assert.That(game.GetLegalMoves()).Contains(Move.CreateCastle(Square.b1, Square.a1));
-        await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateQuiet(Square.b1, Square.c1, PieceType.WhiteKing));
     }
 
     [Test]

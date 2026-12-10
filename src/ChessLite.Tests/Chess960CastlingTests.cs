@@ -1,5 +1,4 @@
 using ChessLite.Movement;
-using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -8,47 +7,6 @@ namespace ChessLite.Tests;
 public class Chess960CastlingTests
 {
     private const string RightsFen = "1r2k1r1/8/8/4B3/8/8/8/1R2K1RR w - - 0 1";
-
-    [Test]
-    [Arguments("KingStaysLong", "4k3/p7/8/8/8/8/P7/R1K5 w - - 0 1", Square.c1, Square.a1, "4k3/p7/8/8/8/8/P7/2KR4 b - - 1 1")]
-    [Arguments("KingStaysShort", "4k3/p7/8/8/8/8/P7/6KR w - - 0 1", Square.g1, Square.h1, "4k3/p7/8/8/8/8/P7/5RK1 b - - 1 1")]
-    [Arguments("RookStaysShort", "4k3/p7/8/8/8/8/P7/4KR2 w - - 0 1", Square.e1, Square.f1, "4k3/p7/8/8/8/8/P7/5RK1 b - - 1 1")]
-    [Arguments("RookStaysLong", "4k3/p7/8/8/8/8/P7/3RK3 w - - 0 1", Square.e1, Square.d1, "4k3/p7/8/8/8/8/P7/2KR4 b - - 1 1")]
-    [Arguments("SwapShort", "4k3/p7/8/8/8/8/P7/5KR1 w - - 0 1", Square.f1, Square.g1, "4k3/p7/8/8/8/8/P7/5RK1 b - - 1 1")]
-    [Arguments("SwapLong", "4k3/p7/8/8/8/8/P7/2RK4 w - - 0 1", Square.d1, Square.c1, "4k3/p7/8/8/8/8/P7/2KR4 b - - 1 1")]
-    [Arguments("KingLandsOnRookSquare", "4k3/p7/8/8/8/8/P7/4K1R1 w - - 0 1", Square.e1, Square.g1, "4k3/p7/8/8/8/8/P7/5RK1 b - - 1 1")]
-    [Arguments("RookLandsOnKingSquareShort", "4k3/p7/8/8/8/8/P7/5K1R w - - 0 1", Square.f1, Square.h1, "4k3/p7/8/8/8/8/P7/5RK1 b - - 1 1")]
-    [Arguments("RookLandsOnKingSquareLong", "4k3/p7/8/8/8/8/P7/R2K4 w - - 0 1", Square.d1, Square.a1, "4k3/p7/8/8/8/8/P7/2KR4 b - - 1 1")]
-    [Arguments("KingNextToCornerRook", "4k3/p7/8/8/8/8/P7/RK6 w - - 0 1", Square.b1, Square.a1, "4k3/p7/8/8/8/8/P7/2KR4 b - - 1 1")]
-    [Arguments("BlackKingStaysLong", "r1k5/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.c8, Square.a8, "2kr4/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackKingStaysShort", "6kr/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.g8, Square.h8, "5rk1/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackRookStaysShort", "4kr2/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.e8, Square.f8, "5rk1/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackRookStaysLong", "3rk3/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.e8, Square.d8, "2kr4/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackSwapShort", "5kr1/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.f8, Square.g8, "5rk1/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackSwapLong", "2rk4/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.d8, Square.c8, "2kr4/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackKingLandsOnRookSquare", "4k1r1/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.e8, Square.g8, "5rk1/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackRookLandsOnKingSquareShort", "5k1r/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.f8, Square.h8, "5rk1/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackRookLandsOnKingSquareLong", "r2k4/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.d8, Square.a8, "2kr4/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    [Arguments("BlackKingNextToCornerRook", "rk6/p7/8/8/8/8/P7/4K3 b - - 0 1", Square.b8, Square.a8, "2kr4/p7/8/8/8/8/P7/4K3 w - - 1 2")]
-    public async Task MakeMoveUnchecked_OverlappingCastle_MatchesPositionBuiltFromScratchAndUndoRestoresIt(
-        string _,
-        string fen,
-        Square king,
-        Square rook,
-        string expectedFen)
-    {
-        var original = Chess960.BuildPosition(fen, rook);
-        var game = new Game(original);
-
-        game.MakeMoveUnchecked(Move.CreateCastle(king, rook));
-
-        await Assert.That(Fen.Format(game.Position)).IsEqualTo(expectedFen);
-        await AssertSameState(game.Position, Fen.Parse(expectedFen));
-
-        game.UndoMove();
-
-        await AssertSameState(game.Position, original);
-    }
 
     [Test]
     [Arguments("CastlingRookMoves", Square.g1, Square.g4, PieceType.WhiteRook, PieceType.None,

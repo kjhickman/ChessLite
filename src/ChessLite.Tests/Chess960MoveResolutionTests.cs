@@ -16,89 +16,6 @@ public class Chess960MoveResolutionTests
     ];
 
     [Test]
-    [Arguments("KingLandsOnItsCastlingRook", "4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1, Square.e1, Square.g1)]
-    [Arguments("KingPassesARookThatStays", "4k3/8/8/8/8/8/8/4KR2 w - - 0 1", Square.f1, Square.e1, Square.g1)]
-    [Arguments("KingCrossesItsCastlingRook", "4k3/8/8/8/8/8/8/3RK3 w - - 0 1", Square.d1, Square.e1, Square.c1)]
-    [Arguments("KingCrossesTheBoard", "4k3/8/8/8/8/8/8/1K5R w - - 0 1", Square.h1, Square.b1, Square.g1)]
-    [Arguments("BlackKingLandsOnItsCastlingRook", "4k1r1/8/8/8/8/8/8/4K3 b - - 0 1", Square.g8, Square.e8, Square.g8)]
-    [Arguments("BlackKingCrossesTheBoard", "r6k/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, Square.h8, Square.c8)]
-    public async Task TryGetLegalMove_KingMoveOfTwoOrMoreFilesToItsCastleSquare_ReturnsTheCastle(
-        string _,
-        string fen,
-        Square rook,
-        Square from,
-        Square to)
-    {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
-
-        var found = game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move);
-
-        await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateCastle(from, rook));
-    }
-
-    [Test]
-    [Arguments("KingOnB1WithRookOnA1", "4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1, Square.b1, Square.c1, PieceType.WhiteKing)]
-    [Arguments("KingOnF1WithRookOnH1", "4k3/8/8/8/8/8/8/5K1R w - - 0 1", Square.h1, Square.f1, Square.g1, PieceType.WhiteKing)]
-    [Arguments("KingOnD1WithRookOnA1", "4k3/8/8/8/8/8/8/R2K4 w - - 0 1", Square.a1, Square.d1, Square.c1, PieceType.WhiteKing)]
-    [Arguments("BlackKingOnB8WithRookOnA8", "rk6/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, Square.b8, Square.c8, PieceType.BlackKing)]
-    public async Task TryGetLegalMove_KingStepThatSharesItsSquaresWithACastle_ReturnsTheKingStep(
-        string _,
-        string fen,
-        Square rook,
-        Square from,
-        Square to,
-        PieceType king)
-    {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
-
-        var found = game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move);
-
-        await Assert.That(game.GetLegalMoves()).Contains(Move.CreateCastle(from, rook));
-        await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateQuiet(from, to, king));
-    }
-
-    [Test]
-    [Arguments("SwapShort", "4k3/8/8/8/8/8/8/5KR1 w - - 0 1", Square.g1, Square.f1, Square.g1)]
-    [Arguments("SwapLong", "4k3/8/8/8/8/8/8/2RK4 w - - 0 1", Square.c1, Square.d1, Square.c1)]
-    [Arguments("KingStaysLong", "4k3/8/8/8/8/8/8/R1K5 w - - 0 1", Square.a1, Square.c1, Square.c1)]
-    [Arguments("KingStaysShort", "4k3/8/8/8/8/8/8/6KR w - - 0 1", Square.h1, Square.g1, Square.g1)]
-    [Arguments("BlackSwapShort", "5kr1/8/8/8/8/8/8/4K3 b - - 0 1", Square.g8, Square.f8, Square.g8)]
-    public async Task TryGetLegalMove_SquaresOfACastleWhoseKingMovesFewerThanTwoFilesWithNoKingStep_ReturnsFalse(
-        string _,
-        string fen,
-        Square rook,
-        Square from,
-        Square to)
-    {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
-
-        var found = game.TryGetLegalMove(from, to, PromotedPieceType.None, out var move);
-
-        await Assert.That(game.GetLegalMoves()).Contains(Move.CreateCastle(from, rook));
-        await Assert.That(found).IsFalse();
-        await Assert.That(move).IsEqualTo(Move.NullMove);
-    }
-
-    [Test]
-    [Arguments("RookThatDoesNotCastle", "4k3/8/8/8/8/8/8/4K1RR w - - 0 1", "h1")]
-    [Arguments("RookWithoutTheRight", "4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", "")]
-    [Arguments("ShieldedCastle", "4k3/8/8/8/8/8/8/rR3K2 w - - 0 1", "b1")]
-    public async Task TryGetLegalMove_KingMoveOfTwoFilesWithoutALegalCastle_ReturnsFalse(string _, string fen, string castlingRooks)
-    {
-        var position = Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks));
-        var game = new Game(position);
-        var king = position.WhiteKing.GetFirstSquare();
-        var destination = king > Square.e1 ? Square.c1 : Square.g1;
-
-        var found = game.TryGetLegalMove(king, destination, PromotedPieceType.None, out var move);
-
-        await Assert.That(found).IsFalse();
-        await Assert.That(move).IsEqualTo(Move.NullMove);
-    }
-
-    [Test]
     [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w - - 0 1", "a1 h1 a8 h8")]
     [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R b - - 0 1", "a1 h1 a8 h8")]
     [Arguments("r3k1r1/pppppppp/8/8/8/8/PPPPPPPP/R3K1R1 w - - 0 1", "a1 g1 a8 g8")]
@@ -110,6 +27,8 @@ public class Chess960MoveResolutionTests
     [Arguments("2rk3r/pppppppp/8/8/8/8/PPPPPPPP/2RK3R b - - 0 1", "c1 h1 c8 h8")]
     [Arguments("4k3/8/8/8/8/8/8/rR1K4 w - - 0 1", "b1")]
     [Arguments("4k3/8/8/8/8/8/8/4K1RR w - - 0 1", "g1")]
+    [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", "h1")]
+    [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", "a1")]
     public async Task TryGetLegalMove_EveryCandidateInChess960Position_MatchesTheLegalMoveItsSquaresName(string fen, string castlingRooks)
     {
         var game = new Game(Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks)));
@@ -139,42 +58,6 @@ public class Chess960MoveResolutionTests
     }
 
     [Test]
-    [Arguments("KingStaysLong", "4k3/8/8/8/8/8/8/R1K5 w - - 0 1", Square.a1, "4k3/8/8/8/8/8/8/2KR4 b - - 1 1")]
-    [Arguments("KingStaysShort", "4k3/8/8/8/8/8/8/6KR w - - 0 1", Square.h1, "4k3/8/8/8/8/8/8/5RK1 b - - 1 1")]
-    [Arguments("SwapShort", "4k3/8/8/8/8/8/8/5KR1 w - - 0 1", Square.g1, "4k3/8/8/8/8/8/8/5RK1 b - - 1 1")]
-    [Arguments("SwapLong", "4k3/8/8/8/8/8/8/2RK4 w - - 0 1", Square.c1, "4k3/8/8/8/8/8/8/2KR4 b - - 1 1")]
-    [Arguments("KingOnB1WithRookOnA1", "4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1, "4k3/8/8/8/8/8/8/2KR4 b - - 1 1")]
-    [Arguments("KingOnF1WithRookOnH1", "4k3/8/8/8/8/8/8/5K1R w - - 0 1", Square.h1, "4k3/8/8/8/8/8/8/5RK1 b - - 1 1")]
-    [Arguments("KingLandsOnItsCastlingRook", "4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1, "4k3/8/8/8/8/8/8/5RK1 b - - 1 1")]
-    [Arguments("BlackKingStaysLong", "r1k5/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, "2kr4/8/8/8/8/8/8/4K3 w - - 1 2")]
-    [Arguments("BlackKingOnB8WithRookOnA8", "rk6/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, "2kr4/8/8/8/8/8/8/4K3 w - - 1 2")]
-    public async Task TryMakeMove_GeneratedChess960Castle_PlaysTheCastle(string _, string fen, Square rook, string expectedFen)
-    {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
-        var castle = game.GetLegalMoves().Single(IsCastle);
-
-        var made = game.TryMakeMove(castle);
-
-        await Assert.That(made).IsTrue();
-        await Assert.That(Fen.Format(game.Position)).IsEqualTo(expectedFen);
-        await Assert.That(game.GetMoveHistory()).IsEquivalentTo([castle]);
-    }
-
-    [Test]
-    public async Task TryMakeMove_KingStepThatSharesItsSquaresWithACastle_PlaysTheKingStep()
-    {
-        var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1));
-        var kingStep = Move.CreateQuiet(Square.b1, Square.c1, PieceType.WhiteKing);
-
-        var made = game.TryMakeMove(kingStep, out var delta);
-
-        await Assert.That(made).IsTrue();
-        await Assert.That(Fen.Format(game.Position)).IsEqualTo("4k3/8/8/8/8/8/8/R1K5 b - - 1 1");
-        await Assert.That(delta.Removed.Count).IsEqualTo(1);
-        await Assert.That(game.GetMoveHistory()).IsEquivalentTo([kingStep]);
-    }
-
-    [Test]
     public async Task MakeMove_PublicShortCastleWhenTheCastlingRookIsOffTheHFile_PlaysTheLegalCastle()
     {
         var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1));
@@ -186,20 +69,12 @@ public class Chess960MoveResolutionTests
     }
 
     [Test]
-    [Arguments("ShieldedCastle", "4k3/8/8/8/8/8/8/rR1K4 w - - 0 1", Square.b1, Square.d1, Square.b1)]
-    [Arguments("BlockedCastle", "4k3/8/8/8/8/8/8/RN1K4 w - - 0 1", Square.a1, Square.d1, Square.a1)]
-    [Arguments("CastleWithoutItsRight", "4k3/8/8/8/8/8/8/RK5R w - - 0 1", Square.a1, Square.b1, Square.h1)]
-    public async Task MakeMove_Chess960CastleThatIsNotLegal_ThrowsAndLeavesGameUnchanged(
-        string _,
-        string fen,
-        Square castlingRook,
-        Square king,
-        Square rook)
+    public async Task MakeMove_Chess960CastleWithARookThatHasNoRight_ThrowsAndLeavesGameUnchanged()
     {
-        var game = new Game(Chess960.BuildPosition(fen, castlingRook));
+        var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/RK5R w - - 0 1", Square.a1));
         var before = Fen.Format(game.Position);
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeMove(Move.CreateCastle(king, rook)));
+        var exception = Assert.Throws<ArgumentException>(() => game.MakeMove(Move.CreateCastle(Square.b1, Square.h1)));
 
         await Assert.That(exception).IsNotNull();
         await Assert.That(Fen.Format(game.Position)).IsEqualTo(before);

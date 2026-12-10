@@ -16,6 +16,7 @@ public class Chess960InvariantTests
     [Arguments("RookStaysLong", "3rk2r/pppppppp/8/8/8/8/PPPPPPPP/3RK2R b - - 0 1", "d1 h1 d8 h8")]
     [Arguments("SwapShort", "r4kr1/pppppppp/8/8/8/8/PPPPPPPP/R4KR1 w - - 0 1", "a1 g1 a8 g8")]
     [Arguments("SwapLong", "2rk3r/pppppppp/8/8/8/8/PPPPPPPP/2RK3R b - - 0 1", "c1 h1 c8 h8")]
+    [Arguments("RookLandsOnKingSquare", "r4k1r/pppppppp/8/8/8/8/PPPPPPPP/R4K1R w - - 0 1", "a1 h1 a8 h8")]
     [Arguments("ShieldedOnBothSides", "Rr1k4/8/8/8/8/8/8/rR1K4 w - - 0 1", "b1 b8")]
     [Arguments("RooksThatCaptureCastlingRooks", "r3k1r1/8/8/8/8/8/8/R3K1R1 w - - 0 1", "a1 g1 a8 g8")]
     [Arguments("PawnsAndEnPassant", "1r2k1r1/2p3p1/8/1P3P2/1p3p2/8/2P3P1/1R2K1R1 w - - 0 1", "b1 g1 b8 g8")]
