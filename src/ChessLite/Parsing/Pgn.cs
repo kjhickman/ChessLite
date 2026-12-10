@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ChessLite.Movement;
+using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
@@ -81,6 +82,12 @@ public static class Pgn
     /// Each comment is trimmed, and one that is empty after trimming counts as none.
     /// </param>
     /// <returns>An immutable snapshot of the game record.</returns>
+    /// <remarks>
+    /// When the game starts with a castling right that needs Chess960 geometry, a king off <c>e1</c> or
+    /// <c>e8</c> or a castling rook off its corner, the record gets a <c>Variant</c> header of <c>Chess960</c>
+    /// so that standard PGN readers do not misread its castles. A <c>Variant</c> header in
+    /// <paramref name="headers"/> is kept instead.
+    /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// Thrown when the game contains a null move or duplicate header, when <paramref name="comments"/> does not
@@ -127,6 +134,11 @@ public static class Pgn
         normalizedHeaders["Result"] = PgnResultCodec.Format(recordedResult);
 
         var initialPosition = initialGame.Position;
+        if (initialPosition.CastlingLayout != CastlingLayout.Standard)
+        {
+            normalizedHeaders.TryAdd("Variant", "Chess960");
+        }
+
         var initialFen = Fen.Format(initialPosition);
         if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
         {
