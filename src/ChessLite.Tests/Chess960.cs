@@ -39,6 +39,6 @@ internal static class Chess960
             }
         }
 
-        return setup.BuildUnchecked();
+        return setup.Build();
     }
 }

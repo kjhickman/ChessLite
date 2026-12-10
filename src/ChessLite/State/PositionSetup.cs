@@ -15,7 +15,9 @@ namespace ChessLite.State;
 /// </remarks>
 public sealed class PositionSetup
 {
-    private const ulong BackRanks = 0xFF000000000000FFUL;
+    private const ulong WhiteBackRank = 0xFFUL;
+    private const ulong BlackBackRank = 0xFF00000000000000UL;
+    private const ulong BackRanks = WhiteBackRank | BlackBackRank;
     private const byte KnownCastlingRights = (byte)(
         CastlingRights.WhiteKingside
         | CastlingRights.WhiteQueenside
@@ -66,6 +68,12 @@ public sealed class PositionSetup
     public bool WhiteToMove { get; set; } = true;
 
     /// <summary>Gets or sets the castling rights.</summary>
+    /// <remarks>
+    /// A right is valid when the king of its color stands on its own back rank and the right's rook square holds
+    /// a rook of that color on the same rank, on the h-file side of the king for a kingside right and on the a-file side
+    /// for a queenside right. The king and the rooks need not stand on their standard squares, so a Chess960 position
+    /// is set up by placing them and pointing the rook squares at the castling rooks.
+    /// </remarks>
     public CastlingRights CastlingRights { get; set; }
 
     /// <summary>
@@ -335,14 +343,28 @@ public sealed class PositionSetup
             return false;
         }
 
-        return (!CastlingRights.Contains(CastlingRights.WhiteKingside)
-                || (WhiteKing.Intersects(Square.e1) && WhiteKingsideRook == Square.h1 && WhiteRooks.Intersects(Square.h1)))
-            && (!CastlingRights.Contains(CastlingRights.WhiteQueenside)
-                || (WhiteKing.Intersects(Square.e1) && WhiteQueensideRook == Square.a1 && WhiteRooks.Intersects(Square.a1)))
-            && (!CastlingRights.Contains(CastlingRights.BlackKingside)
-                || (BlackKing.Intersects(Square.e8) && BlackKingsideRook == Square.h8 && BlackRooks.Intersects(Square.h8)))
-            && (!CastlingRights.Contains(CastlingRights.BlackQueenside)
-                || (BlackKing.Intersects(Square.e8) && BlackQueensideRook == Square.a8 && BlackRooks.Intersects(Square.a8)));
+        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKing, WhiteRooks, WhiteKingsideRook, WhiteBackRank)
+            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteKing, WhiteRooks, WhiteQueensideRook, WhiteBackRank)
+            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKing, BlackRooks, BlackKingsideRook, BlackBackRank)
+            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackKing, BlackRooks, BlackQueensideRook, BlackBackRank);
+    }
+
+    private bool HasValidCastlingRook(CastlingRights right, Bitboard king, Bitboard rooks, Square rook, Bitboard backRank)
+    {
+        if (!CastlingRights.Contains(right))
+        {
+            return true;
+        }
+        if (!rook.IsValid() || !(rooks & backRank).Intersects(rook))
+        {
+            return false;
+        }
+
+        var rookMask = Bitboard.Mask(rook);
+        Bitboard lowerFiles = rookMask - 1;
+        var isKingside = right is CastlingRights.WhiteKingside or CastlingRights.BlackKingside;
+        var kingFiles = isKingside ? lowerFiles : ~(lowerFiles | rookMask);
+        return (king & backRank & kingFiles).IsNotEmpty();
     }
 
     private bool HasValidEnPassantTarget()
