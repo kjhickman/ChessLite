@@ -112,9 +112,10 @@ public class Chess960UciTests
     public async Task TryParseUciMove_EveryMoveToDepthTwoOfAReferencePosition_RoundTripsInEachMode(
         PerftCase reference)
     {
+        var game = new Game(Fen.Parse(reference.Fen));
         var mismatches = new List<string>();
 
-        CollectRoundTripMismatches(new Game(Fen.Parse(reference.Fen)), depth: 2, mismatches);
+        LegalMoveTree.VisitPositions(game, depth: 1, legalMoves => CollectRoundTripMismatches(game, legalMoves, mismatches));
 
         await Assert.That(mismatches).IsEmpty();
     }
@@ -139,10 +140,9 @@ public class Chess960UciTests
         await Assert.That(found).IsEqualTo(4 * iterations);
     }
 
-    private static void CollectRoundTripMismatches(Game game, int depth, List<string> mismatches)
+    private static void CollectRoundTripMismatches(Game game, ReadOnlySpan<Move> legalMoves, List<string> mismatches)
     {
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        foreach (var move in moves[..game.WriteLegalMoves(moves)])
+        foreach (var move in legalMoves)
         {
             var standard = Uci.Format(move, chess960: false);
             var chess960 = Uci.Format(move, chess960: true);
@@ -154,13 +154,6 @@ public class Chess960UciTests
                     || ParsesToACastle(game, chess960, chess960: false))))
             {
                 mismatches.Add($"{Fen.Format(game.Position)} {standard} {chess960}");
-            }
-
-            if (depth > 1)
-            {
-                game.MakeMoveUnchecked(move);
-                CollectRoundTripMismatches(game, depth - 1, mismatches);
-                game.UndoMove();
             }
         }
     }

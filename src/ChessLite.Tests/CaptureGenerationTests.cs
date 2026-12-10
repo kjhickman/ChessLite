@@ -27,39 +27,10 @@ public class CaptureGenerationTests
         var game = new Game(Fen.Parse(fen));
         var mismatches = new List<string>();
 
-        var positions = Walk(game, depth, mismatches);
+        var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves => LegalMoveTree.CompareGeneratedMoves(
+            game, legalMoves, move => move.IsCapture, moves => game.WriteLegalCaptures(moves), "captures", mismatches));
 
         await Assert.That(positions).IsGreaterThan(0);
         await Assert.That(mismatches).IsEmpty();
-    }
-
-    private static int Walk(Game game, int depth, List<string> mismatches)
-    {
-        var moves = new Move[218];
-        var captures = new Move[218];
-        var moveCount = game.WriteLegalMoves(moves);
-        var captureCount = game.WriteLegalCaptures(captures);
-
-        var expected = moves.Take(moveCount).Where(m => m.IsCapture).Select(m => m.ToString()).Order().ToArray();
-        var actual = captures.Take(captureCount).Select(m => m.ToString()).Order().ToArray();
-        if (!expected.SequenceEqual(actual))
-        {
-            mismatches.Add($"{Fen.Format(game.Position)}: expected [{string.Join(' ', expected)}] got [{string.Join(' ', actual)}]");
-        }
-
-        if (depth == 0)
-        {
-            return 1;
-        }
-
-        var positions = 1;
-        for (var i = 0; i < moveCount; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            positions += Walk(game, depth - 1, mismatches);
-            game.UndoMove();
-        }
-
-        return positions;
     }
 }

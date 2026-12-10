@@ -95,7 +95,13 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse(fen));
         var mismatches = new List<string>();
 
-        var positions = Walk(game, depth, mismatches);
+        var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves =>
+        {
+            LegalMoveTree.CompareGeneratedMoves(
+                game, legalMoves, IsTactical, moves => game.WriteLegalTacticalMoves(moves), "tactical", mismatches);
+            LegalMoveTree.CompareGeneratedMoves(
+                game, legalMoves, move => !IsTactical(move), moves => game.WriteLegalQuietMoves(moves), "quiet", mismatches);
+        });
 
         await Assert.That(positions).IsGreaterThan(0);
         await Assert.That(mismatches).IsEmpty();
@@ -118,41 +124,6 @@ public class TacticalAndQuietGenerationTests
         var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
         await Assert.That(allocated).IsEqualTo(0);
-    }
-
-    private static int Walk(Game game, int depth, List<string> mismatches)
-    {
-        var moves = new Move[MoveGeneration.MaxLegalMoves];
-        var tactical = new Move[MoveGeneration.MaxLegalMoves];
-        var quiet = new Move[MoveGeneration.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
-        var tacticalCount = game.WriteLegalTacticalMoves(tactical);
-        var quietCount = game.WriteLegalQuietMoves(quiet);
-
-        var expectedTactical = moves.Take(moveCount).Where(IsTactical).Select(m => m.ToString()).Order().ToArray();
-        var expectedQuiet = moves.Take(moveCount).Where(m => !IsTactical(m)).Select(m => m.ToString()).Order().ToArray();
-        var actualTactical = tactical.Take(tacticalCount).Select(m => m.ToString()).Order().ToArray();
-        var actualQuiet = quiet.Take(quietCount).Select(m => m.ToString()).Order().ToArray();
-        if (!expectedTactical.SequenceEqual(actualTactical) || !expectedQuiet.SequenceEqual(actualQuiet))
-        {
-            mismatches.Add($"{Fen.Format(game.Position)}: expected tactical [{string.Join(' ', expectedTactical)}] quiet [{string.Join(' ', expectedQuiet)}] "
-                + $"got tactical [{string.Join(' ', actualTactical)}] quiet [{string.Join(' ', actualQuiet)}]");
-        }
-
-        if (depth == 0)
-        {
-            return 1;
-        }
-
-        var positions = 1;
-        for (var i = 0; i < moveCount; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            positions += Walk(game, depth - 1, mismatches);
-            game.UndoMove();
-        }
-
-        return positions;
     }
 
     private static bool IsTactical(Move move) => move.IsCapture || move.PromotedPieceType != PromotedPieceType.None;

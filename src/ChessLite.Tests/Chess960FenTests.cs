@@ -119,41 +119,26 @@ public class Chess960FenTests
     [Arguments("InnerKingsideRookWithABishop", "1r2k1r1/8/8/4B3/8/8/8/1R2K1RR w GBgb - 0 1")]
     public async Task Format_EveryPositionToDepthThree_ParsesBackToTheSamePosition(string _, string fen)
     {
+        var game = new Game(Fen.Parse(fen));
         var mismatches = new List<string>();
-
-        var castles = WalkRoundTrips(new Game(Fen.Parse(fen)), depth: 3, mismatches);
-
-        await Assert.That(mismatches).IsEmpty();
-        await Assert.That(castles).IsGreaterThan(0);
-    }
-
-    private static int WalkRoundTrips(Game game, int depth, List<string> mismatches)
-    {
-        var written = Fen.Format(game.Position);
-        if (Chess960.StateOf(Fen.Parse(written)) != Chess960.StateOf(game.Position))
-        {
-            mismatches.Add(written);
-        }
-        if (depth == 0)
-        {
-            return 0;
-        }
-
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var castles = 0;
-        foreach (var move in moves[..game.WriteLegalMoves(moves)])
+
+        LegalMoveTree.VisitPositions(game, depth: 3, _ =>
         {
-            if (move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
+            var written = Fen.Format(game.Position);
+            if (Chess960.StateOf(Fen.Parse(written)) != Chess960.StateOf(game.Position))
+            {
+                mismatches.Add(written);
+            }
+
+            if (game.GetMoveHistory().LastOrDefault().SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
             {
                 castles++;
             }
+        });
 
-            game.MakeMoveUnchecked(move);
-            castles += WalkRoundTrips(game, depth - 1, mismatches);
-            game.UndoMove();
-        }
-
-        return castles;
+        await Assert.That(mismatches).IsEmpty();
+        await Assert.That(castles).IsGreaterThan(0);
     }
 
     private static string CastlingField(string fen) => fen.Split(' ')[2];

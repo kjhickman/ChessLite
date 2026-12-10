@@ -224,7 +224,25 @@ public class GivesCheckTests
         var game = new Game(Fen.Parse(fen));
         var mismatches = new List<string>();
 
-        var movesChecked = Walk(game, depth, mismatches);
+        var movesChecked = 0;
+
+        LegalMoveTree.VisitPositions(game, depth, legalMoves =>
+        {
+            foreach (var move in legalMoves)
+            {
+                var actual = game.Position.GivesCheck(move);
+                game.MakeMoveUnchecked(move);
+                var expected = game.IsInCheck();
+                game.UndoMove();
+
+                if (actual != expected)
+                {
+                    mismatches.Add($"{Fen.Format(game.Position)} {move}: expected {expected}, got {actual}");
+                }
+            }
+
+            movesChecked += legalMoves.Length;
+        });
 
         await Assert.That(movesChecked).IsGreaterThan(0);
         await Assert.That(mismatches).IsEmpty();
@@ -271,32 +289,6 @@ public class GivesCheckTests
 
     private static Move GetLegalMove(Game game, string uci) =>
         game.GetLegalMoves().Single(move => move.ToString() == uci);
-
-    private static int Walk(Game game, int depth, List<string> mismatches)
-    {
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = game.WriteLegalMoves(moves);
-        var movesChecked = moveCount;
-
-        foreach (var move in moves[..moveCount])
-        {
-            var actual = game.Position.GivesCheck(move);
-            game.MakeMoveUnchecked(move);
-            var expected = game.IsInCheck();
-            if (depth > 0)
-            {
-                movesChecked += Walk(game, depth - 1, mismatches);
-            }
-            game.UndoMove();
-
-            if (actual != expected)
-            {
-                mismatches.Add($"{Fen.Format(game.Position)} {move}: expected {expected}, got {actual}");
-            }
-        }
-
-        return movesChecked;
-    }
 
     private static int CountCheckingMoves(Position position, ReadOnlySpan<Move> moves)
     {
