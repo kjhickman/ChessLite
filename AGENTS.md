@@ -78,9 +78,9 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 
 ### Important Technical Details
 
-- **Chess-specific constants**: 218 max moves, 64 squares (see `src/ChessLite/Constants.cs`)
+- **Chess-specific constants**: 218 max legal moves (`MoveGeneration.MaxLegalMoves` in `src/ChessLite/Movement/MoveGeneration.cs`)
 - **Bitboard operations**: See `src/ChessLite/Primitives/Bitboard.cs` for common patterns
-- **Move construction**: Use static factory methods (e.g., `Move.CreateQuiet`, `Move.CreateCapture`) - see `src/ChessLite/Movement/Move.cs:138-239`
+- **Move construction**: Use static factory methods (e.g., `Move.CreateQuiet`, `Move.CreateCapture`) - see `src/ChessLite/Movement/Move.cs:200-314`
 
 ### Finding Information
 
