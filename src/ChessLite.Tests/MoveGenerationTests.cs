@@ -2,6 +2,7 @@ using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
+using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
 
@@ -78,5 +79,90 @@ public class GenerateLegalMovesTests
 
         await Assert.That(moveCount).IsEqualTo(7);
         await Assert.That(movesArray).Contains(x => x.SpecialMoveType == SpecialMoveType.EnPassant);
+    }
+
+    private static readonly Move Sentinel = Move.CreateCapture(Square.h8, Square.h8, PieceType.BlackKing, PieceType.WhiteKing);
+
+    [Test]
+    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")]
+    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")]
+    [Arguments("1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1")]
+    [Arguments("r1r1k3/1P6/8/8/8/8/8/4K3 w - - 0 1")]
+    [Arguments("4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1")]
+    [Arguments("4k3/8/8/8/4r3/3n4/8/4K3 w - - 0 1")]
+    [Arguments("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1")]
+    [Arguments("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1")]
+    public async Task WriteLegalMoves_WhenSpanIsTooShort_ThrowsWithoutWritingPastEnd(string fen)
+    {
+        var game = new Game(Fen.Parse(fen));
+        var reference = new Move[MoveGeneration.MaxLegalMoves];
+        var fullCount = game.WriteLegalMoves(reference);
+
+        await AssertTooShortSpanThrows(game.WriteLegalMoves);
+
+        var buffer = new Move[fullCount + 16];
+        Array.Fill(buffer, Sentinel);
+        var exactCount = game.WriteLegalMoves(buffer.AsSpan(0, fullCount));
+
+        await Assert.That(exactCount).IsEqualTo(fullCount);
+        await Assert.That(buffer[..fullCount]).IsEquivalentTo(reference[..fullCount], CollectionOrdering.Matching);
+        await AssertUntouchedFrom(buffer, fullCount);
+    }
+
+    [Test]
+    public async Task GenerateLegalMoves_WhenUncheckedPositionExceeds218Moves_ThrowsWithoutWritingPastEnd()
+    {
+        var position = Fen.ParseSetup("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1").BuildUnchecked();
+        var buffer = new Move[MoveGeneration.MaxPseudoLegalMoves + 16];
+        Array.Fill(buffer, Sentinel);
+
+        var exception = Assert.Throws<IndexOutOfRangeException>(
+            () => MoveGeneration.GenerateLegalMoves(position, buffer.AsSpan(0, MoveGeneration.MaxLegalMoves)));
+
+        await Assert.That(exception).IsNotNull();
+        await AssertUntouchedFrom(buffer, MoveGeneration.MaxLegalMoves);
+    }
+
+    [Test]
+    public async Task WriteLegalMoves_WhenPositionHasNoLegalMovesAndSpanIsEmpty_ReturnsZero()
+    {
+        var game = new Game(Fen.Parse("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"));
+
+        var count = game.WriteLegalMoves(Span<Move>.Empty);
+
+        await Assert.That(count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WriteLegalFilteredMoves_WhenSpanIsTooShort_ThrowsWithoutWritingPastEnd()
+    {
+        var game = new Game(Fen.Parse("r3k2r/p1ppqPb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/1PPBBPPP/R3K2R w KQkq - 0 1"));
+
+        await AssertTooShortSpanThrows(game.WriteLegalCaptures);
+        await AssertTooShortSpanThrows(game.WriteLegalTacticalMoves);
+        await AssertTooShortSpanThrows(game.WriteLegalQuietMoves);
+    }
+
+    private delegate int MoveWriterAction(Span<Move> moves);
+
+    private static async Task AssertTooShortSpanThrows(MoveWriterAction writeMoves)
+    {
+        var reference = new Move[MoveGeneration.MaxLegalMoves];
+        var fullCount = writeMoves(reference);
+        var buffer = new Move[fullCount + 16];
+
+        for (var sliceLength = 0; sliceLength < fullCount; sliceLength++)
+        {
+            Array.Fill(buffer, Sentinel);
+            var exception = Assert.Throws<IndexOutOfRangeException>(() => writeMoves(buffer.AsSpan(0, sliceLength)));
+
+            await Assert.That(exception).IsNotNull();
+            await AssertUntouchedFrom(buffer, sliceLength);
+        }
+    }
+
+    private static async Task AssertUntouchedFrom(Move[] buffer, int start)
+    {
+        await Assert.That(buffer[start..]).IsEquivalentTo(Enumerable.Repeat(Sentinel, buffer.Length - start).ToArray(), CollectionOrdering.Matching);
     }
 }
