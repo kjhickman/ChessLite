@@ -39,19 +39,18 @@ internal abstract unsafe class SyzygyTable : IDisposable
 
     public void Dispose() => _file.Dispose();
 
-    protected static T? TryOpen<T>(string path, Func<MappedFile, T> read)
+    protected static T Open<T>(string path, Func<MappedFile, T> read)
         where T : SyzygyTable
     {
-        MappedFile? file = null;
+        var file = new MappedFile(path);
         try
         {
-            file = new MappedFile(path);
             return read(file);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or OverflowException)
+        catch
         {
-            file?.Dispose();
-            return null;
+            file.Dispose();
+            throw;
         }
     }
 
@@ -192,9 +191,9 @@ internal sealed class WdlTable : SyzygyTable
         PlaceTables(_pairs, sides, ref offset);
     }
 
-    public static WdlTable? TryOpen(string path, SyzygyMaterial material)
+    public static WdlTable Open(string path, SyzygyMaterial material)
     {
-        return TryOpen(path, file => new WdlTable(file, material));
+        return Open(path, file => new WdlTable(file, material));
     }
 
     public bool TryProbe(Position position, ulong key, out int wdl)
@@ -303,9 +302,9 @@ internal sealed unsafe class DtzTable : SyzygyTable
 
     private static ReadOnlySpan<byte> PliesFlagByWdl => [LossPliesFlag, 0, 0, 0, WinPliesFlag];
 
-    public static DtzTable? TryOpen(string path, SyzygyMaterial material)
+    public static DtzTable Open(string path, SyzygyMaterial material)
     {
-        return TryOpen(path, file => new DtzTable(file, material));
+        return Open(path, file => new DtzTable(file, material));
     }
 
     public DtzLookup Probe(Position position, ulong key, int wdl, out int dtz)

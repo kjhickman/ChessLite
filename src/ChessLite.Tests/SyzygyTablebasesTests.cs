@@ -704,6 +704,52 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task Probe_TableFileOpenedWithoutSharingElsewhere_SucceedsOneSecondAfterTheFailedOpen()
+    {
+        using var directory = new TempDirectory();
+        var path = directory.Write(QueenTable, File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable)));
+        var clock = new ManualClock();
+        using var tables = SyzygyTablebases.Load(directory.Path, clock);
+        var position = Fen.Parse(QueenWin);
+
+        bool probedWhileHeld;
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            probedWhileHeld = tables.TryProbeWdl(position, out _);
+        }
+
+        var probedRightAfterRelease = tables.TryProbeWdl(position, out _);
+        clock.AdvanceSeconds(1);
+        var probedOneSecondLater = tables.TryProbeWdl(position, out var wdl);
+
+        await Assert.That(probedWhileHeld).IsFalse();
+        await Assert.That(probedRightAfterRelease).IsFalse();
+        await Assert.That(probedOneSecondLater).IsTrue();
+        await Assert.That(wdl).IsEqualTo(SyzygyWdl.Win);
+    }
+
+    [Test]
+    public async Task Probe_CorruptedTableRepairedAfterAFailedProbe_StillFails()
+    {
+        using var directory = new TempDirectory();
+        var intact = File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable));
+        var corrupted = (byte[])intact.Clone();
+        corrupted[0] ^= 0xff;
+        var path = directory.Write(QueenTable, corrupted);
+        var clock = new ManualClock();
+        using var tables = SyzygyTablebases.Load(directory.Path, clock);
+        var position = Fen.Parse(QueenWin);
+
+        var probedCorrupted = tables.TryProbeWdl(position, out _);
+        File.WriteAllBytes(path, intact);
+        clock.AdvanceSeconds(3600);
+        var probedRepaired = tables.TryProbeWdl(position, out _);
+
+        await Assert.That(probedCorrupted).IsFalse();
+        await Assert.That(probedRepaired).IsFalse();
+    }
+
+    [Test]
     public async Task Probe_TablesOpenedByAProbe_HoldNoHandleToTheirFiles()
     {
         using var directory = new TempDirectory();
@@ -889,6 +935,17 @@ public class SyzygyTablebasesTests
             await Assert.That(tables.TryProbeDtz(parsed, out var dtz)).IsTrue();
             await Assert.That(dtz).IsEqualTo(expectedDtz);
         }
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private long _seconds;
+
+        public override long TimestampFrequency => 1;
+
+        public override long GetTimestamp() => Interlocked.Read(ref _seconds);
+
+        public void AdvanceSeconds(long seconds) => Interlocked.Add(ref _seconds, seconds);
     }
 
     private static void OpenWithoutSharing(string path)
