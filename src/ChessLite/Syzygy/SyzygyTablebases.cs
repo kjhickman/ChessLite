@@ -10,11 +10,10 @@ namespace ChessLite.Syzygy;
 /// </summary>
 /// <remarks>
 /// Tables are memory-mapped and opened lazily on their first probe. One instance can be shared and probed from
-/// many threads at once. <see cref="TryProbeWdl"/> and <see cref="TryProbeDtz"/> only read the position they are
-/// given. Only <see cref="ProbeRoot"/> makes and undoes moves on the caller's <see cref="Game"/>, so each thread
-/// must pass its own game. Do not call <see cref="Dispose"/> while a probe is running. A probe never covers a
-/// position with castling rights, with more pieces than <see cref="MaxPieces"/>, or with the side not to move in
-/// check.
+/// many threads at once. Every probe only reads the position or game it is given, so threads can probe the same
+/// object at once, but nothing may modify it during a call. Do not call <see cref="Dispose"/> while a probe is
+/// running. A probe never covers a position with castling rights, with more pieces than <see cref="MaxPieces"/>,
+/// or with the side not to move in check.
 /// </remarks>
 public sealed class SyzygyTablebases : IDisposable
 {
@@ -176,9 +175,7 @@ public sealed class SyzygyTablebases : IDisposable
     /// <remarks>
     /// The moves are ranked by DTZ tables when they resolve every move, and by WDL tables otherwise. Moves are written
     /// in legal move generation order, not sorted by rank. See <see cref="SyzygyRootMove"/> for how ranks order moves.
-    /// A move that repeats a position in the game's history counts as a draw. The probe makes and undoes moves on
-    /// <paramref name="game"/> and restores it before returning, so the game must not be used on another thread
-    /// during the call.
+    /// A move that repeats a position in the game's history counts as a draw.
     /// </remarks>
     /// <param name="game">The game whose current position to rank. Its history is used to detect repetitions.</param>
     /// <param name="hasRepeated">
@@ -205,16 +202,17 @@ public sealed class SyzygyTablebases : IDisposable
             return SyzygyRootTables.None;
         }
 
+        var probeGame = game.Clone();
         Span<Move> moves = stackalloc Move[MaxMoves];
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = probeGame.WriteLegalMoves(moves);
         if (moveCount == 0)
         {
             return SyzygyRootTables.None;
         }
 
         moves = moves[..moveCount];
-        var tables = TryRankByDtz(game, moves, hasRepeated, useRule50, rootMoves) ? SyzygyRootTables.Dtz
-            : TryRankByWdl(game, moves, useRule50, rootMoves) ? SyzygyRootTables.Wdl
+        var tables = TryRankByDtz(probeGame, moves, hasRepeated, useRule50, rootMoves) ? SyzygyRootTables.Dtz
+            : TryRankByWdl(probeGame, moves, useRule50, rootMoves) ? SyzygyRootTables.Wdl
             : SyzygyRootTables.None;
         rootMoveCount = tables == SyzygyRootTables.None ? 0 : moveCount;
         return tables;

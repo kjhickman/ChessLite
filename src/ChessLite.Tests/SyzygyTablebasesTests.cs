@@ -743,14 +743,16 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
-    public async Task TryProbeWdlAndDtz_SharedPositionsFromSeveralThreadsAtOnce_MatchSingleThreadedResultsAndLeaveThePositionsUnchanged()
+    public async Task Probe_SharedPositionsAndGamesFromSeveralThreadsAtOnce_MatchSingleThreadedResultsAndLeaveThemUnchanged()
     {
         var positions = ConcurrentProbeFens.Select(fen => Fen.Parse(fen)).ToArray();
-        var before = positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray();
+        var games = positions.Select(position => new Game(position)).ToArray();
+        var positionsBefore = positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray();
+        var gamesBefore = games.Select(DescribeGameState).ToArray();
         string expected;
         using (var tables = SyzygyTablebases.Load(ThreePieceTables))
         {
-            expected = DescribeWdlAndDtz(tables, positions);
+            expected = DescribeShared(tables, positions, games);
         }
 
         var mismatches = 0;
@@ -759,7 +761,7 @@ public class SyzygyTablebasesTests
             using var tables = SyzygyTablebases.Load(ThreePieceTables);
             RunAtOnce(() =>
             {
-                if (DescribeWdlAndDtz(tables, positions) != expected)
+                if (DescribeShared(tables, positions, games) != expected)
                 {
                     Interlocked.Increment(ref mismatches);
                 }
@@ -767,7 +769,8 @@ public class SyzygyTablebasesTests
         }
 
         await Assert.That(mismatches).IsEqualTo(0);
-        await Assert.That(positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray()).IsEquivalentTo(before);
+        await Assert.That(positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray()).IsEquivalentTo(positionsBefore);
+        await Assert.That(games.Select(DescribeGameState).ToArray()).IsEquivalentTo(gamesBefore);
     }
 
     private static (int Probed, List<string> Unresolved) ProbeEveryLegalPlacement(SyzygyTablebases tables, PieceType thirdPiece)
@@ -910,14 +913,21 @@ public class SyzygyTablebasesTests
         return string.Join('\n', lines);
     }
 
-    private static string DescribeWdlAndDtz(SyzygyTablebases tables, Position[] positions)
+    private static string DescribeShared(SyzygyTablebases tables, Position[] positions, Game[] games)
     {
-        return string.Join('\n', positions.Select(position =>
+        return string.Join('\n', positions.Zip(games, (position, game) =>
         {
             var hasWdl = tables.TryProbeWdl(position, out var wdl);
             var hasDtz = tables.TryProbeDtz(position, out var dtz);
-            return $"{hasWdl} {wdl} {hasDtz} {dtz}";
+            var source = ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out var moves);
+            var rootMoves = moves.OrderBy(move => move.Key, StringComparer.Ordinal).Select(move => $"{move.Key}:{move.Value.Wdl}:{move.Value.Dtz}:{move.Value.Rank}");
+            return $"{hasWdl} {wdl} {hasDtz} {dtz} {source} {string.Join(' ', rootMoves)}";
         }));
+    }
+
+    private static (string Fen, ulong ZobristHash, string History) DescribeGameState(Game game)
+    {
+        return (Fen.Format(game), game.Position.ZobristHash, string.Join(' ', game.GetMoveHistory()));
     }
 
     private static void RunAtOnce(Action probe)
