@@ -675,8 +675,8 @@ public class Game
     /// <returns><c>true</c> if the current side to move is in check; otherwise, <c>false</c>.</returns>
     public bool IsInCheck()
     {
-        var kingSquare = Position.WhiteToMove ? Position.WhiteKing.GetFirstSquare() : Position.BlackKing.GetFirstSquare();
-        return AttackGeneration.IsSquareAttacked(Position, kingSquare, byWhite: !Position.WhiteToMove);
+        var us = Position.SideToMove;
+        return AttackGeneration.IsSquareAttacked(Position, Position.KingSquare(us), us.Opponent());
     }
 
     /// <summary>Determines whether the opposing king would be in check after a move without changing the game.</summary>
@@ -712,12 +712,13 @@ public class Game
     /// </remarks>
     public bool HasInsufficientMaterial(PlayerColor side)
     {
-        var white = side == PlayerColor.White;
-        var army = white ? Position.WhitePieces & ~Position.WhiteKing : Position.BlackPieces & ~Position.BlackKing;
-        var knights = white ? Position.WhiteKnights : Position.BlackKnights;
-        var bishops = white ? Position.WhiteBishops : Position.BlackBishops;
-        var defenderArmy = white ? Position.BlackPieces & ~Position.BlackKing : Position.WhitePieces & ~Position.WhiteKing;
-        var defenderBishops = white ? Position.BlackBishops : Position.WhiteBishops;
+        var attacker = PlayerColor.FromIsWhite(side == PlayerColor.White);
+        var defender = attacker.Opponent();
+        var army = Position.Occupancy(attacker) & ~Position.Pieces(attacker, PieceKind.King);
+        var knights = Position.Pieces(attacker, PieceKind.Knight);
+        var bishops = Position.Pieces(attacker, PieceKind.Bishop);
+        var defenderArmy = Position.Occupancy(defender) & ~Position.Pieces(defender, PieceKind.King);
+        var defenderBishops = Position.Pieces(defender, PieceKind.Bishop);
 
         if (army.IsEmpty())
         {

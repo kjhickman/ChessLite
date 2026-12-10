@@ -15,33 +15,27 @@ internal static class LegalityChecker
             return false;
         }
 
-        var isWhite = position.WhiteToMove;
-        if (epTarget.GetRank() != (isWhite ? 5 : 2))
+        var us = position.SideToMove;
+        var opponent = us.Opponent();
+        if (epTarget.GetRank() != (us == PlayerColor.White ? 5 : 2))
         {
             return false;
         }
 
-        var friendlyPawns = isWhite ? position.WhitePawns : position.BlackPawns;
-
-        var candidatePawns = isWhite
-            ? AttackTables.BlackPawnAttacks[(int)epTarget] & friendlyPawns
-            : AttackTables.WhitePawnAttacks[(int)epTarget] & friendlyPawns;
-
+        var candidatePawns = AttackTables.GetPawnAttacks(epTarget, opponent) & position.Pieces(us, PieceKind.Pawn);
         if (candidatePawns.IsEmpty())
         {
             return false;
         }
 
-        var capturedPawnSquare = isWhite ? epTarget - 8 : epTarget + 8;
-        var enemyPawns = isWhite ? position.BlackPawns : position.WhitePawns;
-
-        if ((enemyPawns & Bitboard.Mask(capturedPawnSquare)).IsEmpty()
+        var capturedPawnSquare = us == PlayerColor.White ? epTarget - 8 : epTarget + 8;
+        if ((position.Pieces(opponent, PieceKind.Pawn) & Bitboard.Mask(capturedPawnSquare)).IsEmpty()
             || (position.AllPieces & Bitboard.Mask(epTarget)).IsNotEmpty())
         {
             return false;
         }
 
-        var king = isWhite ? position.WhiteKing : position.BlackKing;
+        var king = position.Pieces(us, PieceKind.King);
         if (king.IsEmpty())
         {
             return false;
@@ -60,7 +54,7 @@ internal static class LegalityChecker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool HasLegalEnPassantAfterDoublePawnPush(Position position, Bitboard candidatePawns)
     {
-        var king = position.WhiteToMove ? position.WhiteKing : position.BlackKing;
+        var king = position.Pieces(position.SideToMove, PieceKind.King);
         if (king.IsEmpty())
         {
             return false;
@@ -74,19 +68,14 @@ internal static class LegalityChecker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsKingAttackedByNonSliderAfterEnPassant(Position position, Square kingSquare)
     {
-        var isWhite = position.WhiteToMove;
-        var capturedPawnSquare = isWhite ? position.EnPassantTarget - 8 : position.EnPassantTarget + 8;
-        var enemyPawns = isWhite ? position.BlackPawns : position.WhitePawns;
-        var enemyPawnsRemaining = enemyPawns.ClearSquare(capturedPawnSquare);
-        var enemyKnights = isWhite ? position.BlackKnights : position.WhiteKnights;
-        var enemyKing = isWhite ? position.BlackKing : position.WhiteKing;
-        var pawnAttacksToKing = isWhite
-            ? AttackTables.WhitePawnAttacks[(int)kingSquare]
-            : AttackTables.BlackPawnAttacks[(int)kingSquare];
+        var us = position.SideToMove;
+        var opponent = us.Opponent();
+        var capturedPawnSquare = us == PlayerColor.White ? position.EnPassantTarget - 8 : position.EnPassantTarget + 8;
+        var enemyPawnsRemaining = position.Pieces(opponent, PieceKind.Pawn).ClearSquare(capturedPawnSquare);
 
-        return (pawnAttacksToKing & enemyPawnsRemaining).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)kingSquare] & enemyKnights).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)kingSquare] & enemyKing).IsNotEmpty();
+        return (AttackTables.GetPawnAttacks(kingSquare, us) & enemyPawnsRemaining).IsNotEmpty()
+            || (AttackTables.KnightAttacks[(int)kingSquare] & position.Pieces(opponent, PieceKind.Knight)).IsNotEmpty()
+            || (AttackTables.KingAttacks[(int)kingSquare] & position.Pieces(opponent, PieceKind.King)).IsNotEmpty();
     }
 
     private static bool HasEnPassantAvoidingSliderCheck(
@@ -94,13 +83,10 @@ internal static class LegalityChecker
         Bitboard candidatePawns,
         Square kingSquare)
     {
-        var isWhite = position.WhiteToMove;
-        var enemyBishopsQueens = isWhite
-            ? position.BlackBishops | position.BlackQueens
-            : position.WhiteBishops | position.WhiteQueens;
-        var enemyRooksQueens = isWhite
-            ? position.BlackRooks | position.BlackQueens
-            : position.WhiteRooks | position.WhiteQueens;
+        var us = position.SideToMove;
+        var opponent = us.Opponent();
+        var enemyBishopsQueens = position.DiagonalSliders(opponent);
+        var enemyRooksQueens = position.OrthogonalSliders(opponent);
 
         if (enemyBishopsQueens.IsEmpty() && enemyRooksQueens.IsEmpty())
         {
@@ -108,7 +94,7 @@ internal static class LegalityChecker
         }
 
         var epTarget = position.EnPassantTarget;
-        var capturedPawnSquare = isWhite ? epTarget - 8 : epTarget + 8;
+        var capturedPawnSquare = us == PlayerColor.White ? epTarget - 8 : epTarget + 8;
         var baseOcc = (position.AllPieces ^ Bitboard.Mask(capturedPawnSquare)) | Bitboard.Mask(epTarget);
 
         while (candidatePawns.IsNotEmpty())

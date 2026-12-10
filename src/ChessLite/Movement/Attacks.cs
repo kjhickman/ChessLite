@@ -16,7 +16,7 @@ public static class Attacks
     public static Bitboard GetPawnAttacks(Square square, bool isWhite)
     {
         ValidateSquare(square);
-        return AttackTables.GetPawnAttacks(square, isWhite);
+        return AttackTables.GetPawnAttacks(square, PlayerColor.FromIsWhite(isWhite));
     }
 
     /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
@@ -24,7 +24,8 @@ public static class Attacks
     /// <param name="isWhite"><see langword="true"/> for white pawns. Otherwise, the pawns are black.</param>
     /// <returns>The union of the attacked squares, regardless of occupancy. Pawns on their promotion rank contribute no attacks.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) => AttackGeneration.CalculatePawnAttacks(pawns, isWhite);
+    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) =>
+        AttackGeneration.CalculatePawnAttacks(pawns, PlayerColor.FromIsWhite(isWhite));
 
     /// <summary>Gets the attack squares of a knight.</summary>
     /// <param name="square">The knight's square.</param>

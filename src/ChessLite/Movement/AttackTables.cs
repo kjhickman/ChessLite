@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using ChessLite.Primitives;
 
 namespace ChessLite.Movement;
@@ -7,8 +8,7 @@ internal static class AttackTables
 {
     internal static readonly Bitboard[] KnightAttacks = new Bitboard[64];
     internal static readonly Bitboard[] KingAttacks = new Bitboard[64];
-    internal static readonly Bitboard[] WhitePawnAttacks = new Bitboard[64];
-    internal static readonly Bitboard[] BlackPawnAttacks = new Bitboard[64];
+    private static readonly Bitboard[] PawnAttacks = new Bitboard[2 * 64];
 
     /// <summary>
     /// Precomputed rays between any two squares. RayBetween[from][to] contains
@@ -33,8 +33,11 @@ internal static class AttackTables
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Bitboard GetPawnAttacks(Square square, bool isWhite) =>
-        (isWhite ? WhitePawnAttacks : BlackPawnAttacks)[(int)square];
+    internal static Bitboard GetPawnAttacks(Square square, PlayerColor color) =>
+        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(PawnAttacks), PawnAttacksIndex(square, color));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int PawnAttacksIndex(Square square, PlayerColor color) => (((int)color & 1) << 6) | ((int)square & 63);
 
     private static void InitializeLine()
     {
@@ -142,7 +145,7 @@ internal static class AttackTables
                 if (fromFile < 7)
                     whiteAttacks |= Bitboard.Mask(square + 9);
             }
-            WhitePawnAttacks[i] = whiteAttacks;
+            PawnAttacks[PawnAttacksIndex(square, PlayerColor.White)] = whiteAttacks;
 
             Bitboard blackAttacks = 0;
             if (fromRank > 0)
@@ -153,7 +156,7 @@ internal static class AttackTables
                 if (fromFile < 7)
                     blackAttacks |= Bitboard.Mask(square - 7);
             }
-            BlackPawnAttacks[i] = blackAttacks;
+            PawnAttacks[PawnAttacksIndex(square, PlayerColor.Black)] = blackAttacks;
         }
     }
 

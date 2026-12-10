@@ -18,6 +18,12 @@ internal struct PieceBitboards
         get => ref Unsafe.Add(ref _first, (int)piece & (Length - 1));
     }
 
+    internal readonly Bitboard this[PlayerColor color, PieceKind kind]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Unsafe.Add(ref Unsafe.AsRef(in _first), (int)PieceType.Of(color, kind));
+    }
+
     internal readonly Bitboard Occupied
     {
         get

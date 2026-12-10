@@ -48,7 +48,8 @@ internal class MoveExecutor
         var piece = move.PieceType;
         var special = move.SpecialMoveType;
         var placed = move.PlacedPieceType;
-        var movedByWhite = position.WhiteToMove;
+        var mover = position.SideToMove;
+        var opponent = mover.Opponent();
         var hash = position.ZobristHash ^ Zobrist.SideToMoveKey;
         Bitboard enemy = 0;
 
@@ -93,7 +94,7 @@ internal class MoveExecutor
 
         if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
         {
-            var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
+            var rook = PieceType.Of(mover, PieceKind.Rook);
             var (rookFrom, rookTo) = move.GetCastlingRookSquares();
             var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
@@ -105,18 +106,7 @@ internal class MoveExecutor
 
         position.SetPieceOn(to, placed);
 
-        if (movedByWhite)
-        {
-            position.WhitePieces ^= own;
-            position.BlackPieces ^= enemy;
-        }
-        else
-        {
-            position.BlackPieces ^= own;
-            position.WhitePieces ^= enemy;
-        }
-
-        position.AllPieces ^= own ^ enemy;
+        position.ToggleOccupancy(mover, own, enemy);
 
         var previousRights = position.CastlingRights;
         var castlingLayout = position.CastlingLayout;
@@ -141,20 +131,18 @@ internal class MoveExecutor
             position.HalfmoveClock++;
         }
 
-        if (!movedByWhite && position.FullmoveNumber < int.MaxValue)
+        if (mover == PlayerColor.Black && position.FullmoveNumber < int.MaxValue)
         {
             position.FullmoveNumber++;
         }
 
-        position.SetWhiteToMove(!movedByWhite);
+        position.SideToMove = opponent;
 
         if (special == SpecialMoveType.DoublePawnPush)
         {
             var epTarget = (Square)(((int)from + (int)to) >> 1);
             position.SetEnPassantState(epTarget, hasLegalEnPassant: false);
-            var candidatePawns = movedByWhite
-                ? AttackTables.WhitePawnAttacks[(int)epTarget] & position.BlackPawns
-                : AttackTables.BlackPawnAttacks[(int)epTarget] & position.WhitePawns;
+            var candidatePawns = AttackTables.GetPawnAttacks(epTarget, mover) & position.Pieces(opponent, PieceKind.Pawn);
 
             if (candidatePawns.IsNotEmpty()
                 && LegalityChecker.HasLegalEnPassantAfterDoublePawnPush(position, candidatePawns))
@@ -180,7 +168,7 @@ internal class MoveExecutor
         _lastNullMovePly = _moveHistoryCount;
 
         position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
-        position.SetWhiteToMove(!position.WhiteToMove);
+        position.SideToMove = position.SideToMove.Opponent();
         position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousLegalEnPassantTarget);
     }
 
@@ -246,7 +234,7 @@ internal class MoveExecutor
             position.SetEnPassantState(moveHistory.PreviousEnPassantState);
             position.CastlingRights = moveHistory.PreviousCastlingRights;
             position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
-            position.SetWhiteToMove(!position.WhiteToMove);
+            position.SideToMove = position.SideToMove.Opponent();
             position.ZobristHash = moveHistory.PreviousZobristHash;
             return;
         }
@@ -256,7 +244,7 @@ internal class MoveExecutor
         var piece = previousMove.PieceType;
         var special = previousMove.SpecialMoveType;
         var placed = previousMove.PlacedPieceType;
-        var movedByWhite = !position.WhiteToMove;
+        var mover = position.SideToMove.Opponent();
         Bitboard enemy = 0;
 
         var fromMask = Bitboard.Mask(from);
@@ -295,7 +283,7 @@ internal class MoveExecutor
 
         if (special is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
         {
-            var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
+            var rook = PieceType.Of(mover, PieceKind.Rook);
             var (rookFrom, rookTo) = previousMove.GetCastlingRookSquares();
             var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
@@ -306,24 +294,13 @@ internal class MoveExecutor
 
         position.SetPieceOn(from, piece);
 
-        if (movedByWhite)
-        {
-            position.WhitePieces ^= own;
-            position.BlackPieces ^= enemy;
-        }
-        else
-        {
-            position.BlackPieces ^= own;
-            position.WhitePieces ^= enemy;
-        }
-
-        position.AllPieces ^= own ^ enemy;
+        position.ToggleOccupancy(mover, own, enemy);
 
         position.SetEnPassantState(moveHistory.PreviousEnPassantState);
         position.CastlingRights = moveHistory.PreviousCastlingRights;
         position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
         position.FullmoveNumber = moveHistory.PreviousFullmoveNumberOrNullMovePly;
-        position.SetWhiteToMove(movedByWhite);
+        position.SideToMove = mover;
         position.ZobristHash = moveHistory.PreviousZobristHash;
     }
 }

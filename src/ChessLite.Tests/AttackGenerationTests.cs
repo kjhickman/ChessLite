@@ -18,7 +18,7 @@ public class AttackGenerationTests
         var position = ParseUnchecked(fen);
         var pawns = forWhite ? position.WhitePawns : position.BlackPawns;
 
-        var attackCount = AttackGeneration.CalculatePawnAttacks(pawns, forWhite).Count();
+        var attackCount = AttackGeneration.CalculatePawnAttacks(pawns, PlayerColor.FromIsWhite(forWhite)).Count();
 
         await Assert.That(attackCount).IsEqualTo(expected);
     }

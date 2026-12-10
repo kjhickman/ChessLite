@@ -98,7 +98,7 @@ public class Chess960InvariantTests
                 Expect(DescribeDeltaDifference(before, delta, after), label, "delta does not turn the old board into the new one");
                 Expect(game.IsInCheck() == givesCheck, label, $"GivesCheck is {givesCheck}");
                 Expect(
-                    !AttackGeneration.IsSquareAttacked(after, mover.GetFirstSquare(), byWhite: after.WhiteToMove),
+                    !AttackGeneration.IsSquareAttacked(after, mover.GetFirstSquare(), after.SideToMove),
                     label,
                     "leaves the mover's king attacked");
 

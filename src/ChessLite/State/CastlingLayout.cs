@@ -7,6 +7,7 @@ namespace ChessLite.State;
 internal sealed class CastlingLayout
 {
     private const int RightCount = 4;
+    private const int RightsPerColor = 2;
     private const int SquareCount = 64;
     private const int RightsSubsetCount = 1 << RightCount;
     private const Square StandardWhiteKing = Square.e1;
@@ -91,6 +92,19 @@ internal sealed class CastlingLayout
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ulong GetCastlingKey(CastlingRights rights) => _castlingKeys[(int)rights];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static CastlingRights RightsOf(PlayerColor color) => ForColor(WhiteRights, color);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static CastlingRights KingsideRight(PlayerColor color) => ForColor(CastlingRights.WhiteKingside, color);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static CastlingRights QueensideRight(PlayerColor color) => ForColor(CastlingRights.WhiteQueenside, color);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static CastlingRights ForColor(CastlingRights whiteRights, PlayerColor color) =>
+        (CastlingRights)((int)whiteRights << (RightsPerColor * ((int)color & 1)));
 
     private static CastlingRights FlagOf(int right) => (CastlingRights)(1 << right);
 

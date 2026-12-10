@@ -304,22 +304,16 @@ public sealed class PositionSetup
 
     private bool HasValidPieceCounts()
     {
-        return HasValidPieceCounts(WhitePawns, WhiteKnights, WhiteBishops, WhiteRooks, WhiteQueens)
-            && HasValidPieceCounts(BlackPawns, BlackKnights, BlackBishops, BlackRooks, BlackQueens);
+        return HasValidPieceCounts(PlayerColor.White) && HasValidPieceCounts(PlayerColor.Black);
     }
 
-    private static bool HasValidPieceCounts(
-        Bitboard pawns,
-        Bitboard knights,
-        Bitboard bishops,
-        Bitboard rooks,
-        Bitboard queens)
+    private bool HasValidPieceCounts(PlayerColor color)
     {
-        var pawnCount = pawns.Count();
-        var minimumPromotions = Math.Max(0, knights.Count() - 2)
-            + Math.Max(0, bishops.Count() - 2)
-            + Math.Max(0, rooks.Count() - 2)
-            + Math.Max(0, queens.Count() - 1);
+        var pawnCount = _pieces[color, PieceKind.Pawn].Count();
+        var minimumPromotions = Math.Max(0, _pieces[color, PieceKind.Knight].Count() - 2)
+            + Math.Max(0, _pieces[color, PieceKind.Bishop].Count() - 2)
+            + Math.Max(0, _pieces[color, PieceKind.Rook].Count() - 2)
+            + Math.Max(0, _pieces[color, PieceKind.Queen].Count() - 1);
         return pawnCount <= 8 && minimumPromotions <= 8 - pawnCount;
     }
 
@@ -330,19 +324,22 @@ public sealed class PositionSetup
             return false;
         }
 
-        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKing, WhiteRooks, WhiteKingsideRook, Constants.Rank1)
-            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteKing, WhiteRooks, WhiteQueensideRook, Constants.Rank1)
-            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKing, BlackRooks, BlackKingsideRook, Constants.Rank8)
-            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackKing, BlackRooks, BlackQueensideRook, Constants.Rank8);
+        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKingsideRook)
+            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteQueensideRook)
+            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKingsideRook)
+            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackQueensideRook);
     }
 
-    private bool HasValidCastlingRook(CastlingRights right, Bitboard king, Bitboard rooks, Square rook, Bitboard backRank)
+    private bool HasValidCastlingRook(CastlingRights right, Square rook)
     {
         if (!CastlingRights.Contains(right))
         {
             return true;
         }
-        if (!rook.IsValid() || !(rooks & backRank).Intersects(rook))
+
+        var color = PlayerColor.FromIsWhite(CastlingLayout.WhiteRights.Contains(right));
+        Bitboard backRank = color == PlayerColor.White ? Constants.Rank1 : Constants.Rank8;
+        if (!rook.IsValid() || !(_pieces[color, PieceKind.Rook] & backRank).Intersects(rook))
         {
             return false;
         }
@@ -351,7 +348,7 @@ public sealed class PositionSetup
         Bitboard lowerFiles = rookMask - 1;
         var isKingside = right is CastlingRights.WhiteKingside or CastlingRights.BlackKingside;
         var kingFiles = isKingside ? lowerFiles : ~(lowerFiles | rookMask);
-        return (king & backRank & kingFiles).IsNotEmpty();
+        return (_pieces[color, PieceKind.King] & backRank & kingFiles).IsNotEmpty();
     }
 
     private bool HasValidEnPassantTarget()
@@ -374,7 +371,7 @@ public sealed class PositionSetup
         var occupied = _pieces.Occupied;
         var pushedTo = WhiteToMove ? EnPassantTarget - 8 : EnPassantTarget + 8;
         var pushedFrom = WhiteToMove ? EnPassantTarget + 8 : EnPassantTarget - 8;
-        var movedPawns = WhiteToMove ? BlackPawns : WhitePawns;
+        var movedPawns = _pieces[PlayerColor.FromIsWhite(!WhiteToMove), PieceKind.Pawn];
         return !occupied.Intersects(EnPassantTarget)
             && movedPawns.Intersects(pushedTo)
             && !occupied.Intersects(pushedFrom);
