@@ -14,7 +14,7 @@ internal static class SanParser
             throw new ArgumentException("Invalid SAN token.", nameof(san));
         }
 
-        if (TryParseCastle(trimmed, out var castleType))
+        if (trimmed[0] is 'O' or '0' && TryParseCastle(trimmed, out var castleType))
         {
             return MatchCastleMove(position, castleType);
         }
@@ -64,18 +64,17 @@ internal static class SanParser
         var destinationSpan = cleaned[^2..];
         var destination = ParseSquare(destinationSpan);
         var disambiguation = cleaned.Slice(startIndex, cleaned.Length - startIndex - 2);
-        var fromFile = -1;
-        var fromRank = -1;
+        Bitboard origins = ulong.MaxValue;
         if (disambiguation.Length == 1)
         {
             var disambiguationChar = disambiguation[0];
             if (disambiguationChar is >= 'a' and <= 'h')
             {
-                fromFile = disambiguationChar - 'a';
+                origins = Constants.FileA << (disambiguationChar - 'a');
             }
             else if (disambiguationChar is >= '1' and <= '8')
             {
-                fromRank = disambiguationChar - '1';
+                origins = Bitboard.GetRankMask(disambiguationChar - '1');
             }
             else
             {
@@ -91,8 +90,7 @@ internal static class SanParser
                 throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
             }
 
-            fromFile = fileChar - 'a';
-            fromRank = rankChar - '1';
+            origins = Bitboard.Mask(SquareExtensions.FromRankFile(rankChar - '1', fileChar - 'a'));
         }
         else if (disambiguation.Length > 2)
         {
@@ -114,56 +112,19 @@ internal static class SanParser
             throw new ArgumentException("Invalid SAN pawn capture.", nameof(san));
         }
 
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
+        var candidates = CandidateOrigins(position, pieceType, destination, isCapture, origins);
         var matches = 0;
         var matchedMove = Move.NullMove;
-        for (var i = 0; i < moveCount; i++)
+        while (candidates.IsNotEmpty())
         {
-            var move = moves[i];
-            if (move.PieceType != pieceType || move.IsCastleAmbiguousBySquares)
+            if (MoveGeneration.TryGetLegalMove(position, candidates.GetFirstSquare(), destination, promotion, out var move)
+                && move.IsCapture == isCapture)
             {
-                continue;
+                matchedMove = move;
+                matches++;
             }
 
-            if (move.To != destination)
-            {
-                continue;
-            }
-
-            if (move.IsCapture != isCapture)
-            {
-                continue;
-            }
-
-            if (promotion == PromotedPieceType.None)
-            {
-                if (move.PromotedPieceType != PromotedPieceType.None)
-                {
-                    continue;
-                }
-            }
-            else if (move.PromotedPieceType != promotion)
-            {
-                continue;
-            }
-
-            if (fromFile >= 0 && ((int)move.From % 8) != fromFile)
-            {
-                continue;
-            }
-
-            if (fromRank >= 0 && ((int)move.From / 8) != fromRank)
-            {
-                continue;
-            }
-
-            matchedMove = move;
-            matches++;
-            if (matches > 1)
-            {
-                break;
-            }
+            candidates &= candidates - 1;
         }
 
         if (matches == 1)
@@ -175,6 +136,37 @@ internal static class SanParser
             ? $"No legal move matches SAN '{san.ToString()}'."
             : $"SAN '{san.ToString()}' is ambiguous.",
             nameof(san));
+    }
+
+    private static Bitboard CandidateOrigins(Position position, PieceType pieceType, Square destination, bool isCapture, Bitboard origins)
+    {
+        var pieces = position.GetPieceBitboard(pieceType) & origins;
+        if ((pieces & (pieces - 1)).IsEmpty())
+        {
+            return pieces;
+        }
+
+        return pieceType switch
+        {
+            PieceType.WhitePawn => pieces & PawnOrigins(destination, isWhite: true, isCapture),
+            PieceType.BlackPawn => pieces & PawnOrigins(destination, isWhite: false, isCapture),
+            PieceType.WhiteKnight or PieceType.BlackKnight => pieces & AttackTables.KnightAttacks[(int)destination],
+            PieceType.WhiteBishop or PieceType.BlackBishop => pieces & MagicBitboards.GetBishopAttacks(destination, position.AllPieces),
+            PieceType.WhiteRook or PieceType.BlackRook => pieces & MagicBitboards.GetRookAttacks(destination, position.AllPieces),
+            PieceType.WhiteQueen or PieceType.BlackQueen => pieces & MagicBitboards.GetQueenAttacks(destination, position.AllPieces),
+            _ => pieces,
+        };
+    }
+
+    private static Bitboard PawnOrigins(Square destination, bool isWhite, bool isCapture)
+    {
+        if (isCapture)
+        {
+            return AttackTables.GetPawnAttacks(destination, !isWhite);
+        }
+
+        ulong target = Bitboard.Mask(destination);
+        return isWhite ? (target >> 8) | (target >> 16) : (target << 8) | (target << 16);
     }
 
     internal static ReadOnlySpan<char> TrimAnnotations(ReadOnlySpan<char> token)
@@ -214,15 +206,13 @@ internal static class SanParser
 
     private static Move MatchCastleMove(Position position, SpecialMoveType castleType)
     {
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
-        for (var i = 0; i < moveCount; i++)
+        var right = castleType == SpecialMoveType.ShortCastle
+            ? (position.WhiteToMove ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside)
+            : (position.WhiteToMove ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside);
+        if (position.CastlingRights.Contains(right)
+            && MoveGeneration.TryGetLegalCastle(position, position.CastlingLayout.GetCastlePath(right).Castle, out var castle))
         {
-            var move = moves[i];
-            if (move.SpecialMoveType == castleType)
-            {
-                return move;
-            }
+            return castle;
         }
 
         throw new ArgumentException("No legal castling move available.", nameof(position));
