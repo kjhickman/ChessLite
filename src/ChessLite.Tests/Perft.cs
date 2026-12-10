@@ -1,32 +1,11 @@
-using ChessLite.Movement;
-
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
+using static ChessLite.Movement.PerftCounter;
 
 namespace ChessLite.Tests;
 
 public class Perft
 {
-    private static long CountNodes(Game game, int depth)
-    {
-        if (depth == 0) return 1;
-
-        Span<Move> moves = stackalloc Move[218];
-        var moveCount = game.WriteLegalMoves(moves);
-
-        if (depth == 1) return moveCount;
-
-        long nodes = 0;
-        for (var i = 0; i < moveCount; i++)
-        {
-            game.MakeMoveUnchecked(moves[i]);
-            nodes += CountNodes(game, depth - 1);
-            game.UndoMove();
-        }
-
-        return nodes;
-    }
-
     [Test]
     [MethodDataSource(typeof(Chess960PerftCase), nameof(Chess960PerftCase.All))]
     public async Task CountNodes_Chess960ReferencePosition_MatchesReferenceCounts(Chess960PerftCase reference)
