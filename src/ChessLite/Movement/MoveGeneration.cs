@@ -127,9 +127,9 @@ internal static class MoveGeneration
         AddMoves(position, moves, ref count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
             isWhite ? PieceType.WhiteKing : PieceType.BlackKing);
 
-        if (checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0)
+        if (checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, isWhite))
         {
-            GenerateCastling(position, moves, ref count, isWhite, kingSquare, occupied, kingDanger);
+            GenerateCastling(position, moves, ref count, isWhite, occupied, kingDanger);
         }
 
         return count;
@@ -202,7 +202,7 @@ internal static class MoveGeneration
 
         Span<Move> castling = stackalloc Move[2];
         var castlingCount = 0;
-        GenerateCastling(position, castling, ref castlingCount, isWhite, kingSquare, occupied, kingDanger);
+        GenerateCastling(position, castling, ref castlingCount, isWhite, occupied, kingDanger);
         return castlingCount > 0;
     }
 
@@ -366,7 +366,7 @@ internal static class MoveGeneration
 
         Span<Move> castling = stackalloc Move[2];
         var count = 0;
-        GenerateCastling(position, castling, ref count, isWhite, kingSquare, position.AllPieces,
+        GenerateCastling(position, castling, ref count, isWhite, position.AllPieces,
             AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite));
         for (var i = 0; i < count; i++)
         {
@@ -691,46 +691,55 @@ internal static class MoveGeneration
         Span<Move> moves,
         ref int count,
         bool isWhite,
-        Square kingSquare,
         Bitboard occupied,
         Bitboard kingDanger)
     {
         if (isWhite)
         {
-            if (kingSquare != Square.e1) return;
+            AddCastle(position, moves, ref count, CastlingRights.WhiteKingside, occupied, kingDanger);
+            AddCastle(position, moves, ref count, CastlingRights.WhiteQueenside, occupied, kingDanger);
+        }
+        else
+        {
+            AddCastle(position, moves, ref count, CastlingRights.BlackKingside, occupied, kingDanger);
+            AddCastle(position, moves, ref count, CastlingRights.BlackQueenside, occupied, kingDanger);
+        }
+    }
 
-            if (position.CastlingRights.Contains(CastlingRights.WhiteKingside)
-                && occupied.DoesNotIntersect(Constants.WhiteShortCastleEmptySquares)
-                && kingDanger.DoesNotIntersect(Constants.F1Mask | Constants.G1Mask))
-            {
-                moves[count++] = Move.CreateShortCastle(true);
-            }
-
-            if (position.CastlingRights.Contains(CastlingRights.WhiteQueenside)
-                && occupied.DoesNotIntersect(Constants.WhiteLongCastleEmptySquares)
-                && kingDanger.DoesNotIntersect(Constants.D1Mask | Constants.C1Mask))
-            {
-                moves[count++] = Move.CreateLongCastle(true);
-            }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddCastle(
+        Position position,
+        Span<Move> moves,
+        ref int count,
+        CastlingRights right,
+        Bitboard occupied,
+        Bitboard kingDanger)
+    {
+        if (!position.CastlingRights.Contains(right))
+        {
             return;
         }
 
-        if (kingSquare != Square.e8) return;
-
-        if (position.CastlingRights.Contains(CastlingRights.BlackKingside)
-            && occupied.DoesNotIntersect(Constants.BlackShortCastleEmptySquares)
-            && kingDanger.DoesNotIntersect(Constants.F8Mask | Constants.G8Mask))
+        ref readonly var path = ref position.CastlingLayout.GetCastlePath(right);
+        if (occupied.DoesNotIntersect(path.MustBeEmpty)
+            && kingDanger.DoesNotIntersect(path.MustBeSafe)
+            && !IsCastlingRookAShield(position, CastlingLayout.WhiteRights.Contains(right), path.ShieldedFrom))
         {
-            moves[count++] = Move.CreateShortCastle(false);
+            moves[count++] = path.Castle;
         }
+    }
 
-        if (position.CastlingRights.Contains(CastlingRights.BlackQueenside)
-            && occupied.DoesNotIntersect(Constants.BlackLongCastleEmptySquares)
-            && kingDanger.DoesNotIntersect(Constants.D8Mask | Constants.C8Mask))
-        {
-            moves[count++] = Move.CreateLongCastle(false);
-        }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HoldsCastlingRight(Position position, bool isWhite)
+    {
+        return position.CastlingRights.Contains(isWhite ? CastlingLayout.WhiteRights : CastlingLayout.BlackRights);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsCastlingRookAShield(Position position, bool isWhite, Bitboard shieldedFrom)
+    {
+        return shieldedFrom.IsNotEmpty()
+            && (isWhite ? position.BlackRooks | position.BlackQueens : position.WhiteRooks | position.WhiteQueens).Intersects(shieldedFrom);
     }
 
     /// <summary>

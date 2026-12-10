@@ -11,13 +11,13 @@ internal sealed class CastlingLayout
     private const int RightsSubsetCount = 1 << RightCount;
     private const Square StandardWhiteKing = Square.e1;
     private const Square StandardBlackKing = Square.e8;
-    private const CastlingRights WhiteRights = CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside;
-    private const CastlingRights BlackRights = CastlingRights.BlackKingside | CastlingRights.BlackQueenside;
+    internal const CastlingRights WhiteRights = CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside;
+    internal const CastlingRights BlackRights = CastlingRights.BlackKingside | CastlingRights.BlackQueenside;
     private const CastlingRights AllRights = WhiteRights | BlackRights;
 
     internal static readonly CastlingLayout Standard = new(StandardWhiteKing, StandardBlackKing, StandardRookSquares);
 
-    private readonly RookSquareByRight _rookSquares;
+    private readonly CastlePathByRight _castlePaths;
     private readonly RightsBySquare _rightsKept;
     private readonly KeyByRightsSubset _castlingKeys;
 
@@ -34,7 +34,8 @@ internal sealed class CastlingLayout
         _rightsKept[(int)blackKing] &= ~BlackRights;
         for (var right = 0; right < RightCount; right++)
         {
-            _rookSquares[right] = rookSquares[right];
+            var king = WhiteRights.Contains(FlagOf(right)) ? whiteKing : blackKing;
+            _castlePaths[right] = new CastlePath(king, rookSquares[right]);
             _rightsKept[(int)rookSquares[right]] &= ~FlagOf(right);
         }
 
@@ -78,7 +79,11 @@ internal sealed class CastlingLayout
         return isStandard ? Standard : new CastlingLayout(whiteKing, blackKing, rookSquares);
     }
 
-    internal Square GetRookSquare(CastlingRights right) => _rookSquares[BitOperations.TrailingZeroCount((uint)right)];
+    internal Square GetRookSquare(CastlingRights right) => GetCastlePath(right).RookFrom;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref readonly CastlePath GetCastlePath(CastlingRights right) =>
+        ref _castlePaths[BitOperations.TrailingZeroCount((uint)right)];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal CastlingRights GetRightsKeptByMove(Square from, Square to) =>
@@ -90,9 +95,9 @@ internal sealed class CastlingLayout
     private static CastlingRights FlagOf(int right) => (CastlingRights)(1 << right);
 
     [InlineArray(RightCount)]
-    private struct RookSquareByRight
+    private struct CastlePathByRight
     {
-        private Square _first;
+        private CastlePath _first;
     }
 
     [InlineArray(SquareCount)]
