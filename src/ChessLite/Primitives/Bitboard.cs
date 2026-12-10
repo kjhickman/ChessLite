@@ -55,7 +55,7 @@ public readonly struct Bitboard : IEquatable<Bitboard>
     public bool IsEmpty() => _value == 0;
 
     /// <summary>
-    /// Returns true if no bits are set.
+    /// Returns true if any bit is set.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsNotEmpty() => _value != 0;
