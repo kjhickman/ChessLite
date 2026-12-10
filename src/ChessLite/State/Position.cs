@@ -105,15 +105,21 @@ public sealed class Position
         get => _pieces[PieceType.BlackKing];
     }
 
-    private bool _whiteToMove = true;
+    private PlayerColor _sideToMove;
 
     /// <summary>Gets a value indicating whether it is White's turn to move.</summary>
-    public bool WhiteToMove => _whiteToMove;
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void SetWhiteToMove(bool whiteToMove)
+    public bool WhiteToMove
     {
-        _whiteToMove = whiteToMove;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _sideToMove == PlayerColor.White;
+    }
+
+    internal PlayerColor SideToMove
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _sideToMove;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => _sideToMove = value;
     }
 
     /// <summary>Gets the current castling rights for both sides.</summary>
@@ -200,14 +206,50 @@ public sealed class Position
 
     #region Derived Bitboards
 
+    private ColorBitboards _occupancy;
+
     /// <summary>Gets a bitboard representing all white pieces.</summary>
-    public Bitboard WhitePieces { get; internal set; }
+    public Bitboard WhitePieces
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _occupancy[PlayerColor.White];
+    }
 
     /// <summary>Gets a bitboard representing all black pieces.</summary>
-    public Bitboard BlackPieces { get; internal set; }
+    public Bitboard BlackPieces
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _occupancy[PlayerColor.Black];
+    }
 
     /// <summary>Gets a bitboard representing all occupied squares.</summary>
-    public Bitboard AllPieces { get; internal set; }
+    public Bitboard AllPieces { get; private set; }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Bitboard Occupancy(PlayerColor color) => _occupancy[color];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void ToggleOccupancy(PlayerColor mover, Bitboard own, Bitboard enemy)
+    {
+        _occupancy[mover] ^= own;
+        _occupancy[mover.Opponent()] ^= enemy;
+        AllPieces ^= own ^ enemy;
+    }
+
+    [InlineArray(Length)]
+    private struct ColorBitboards
+    {
+        private const int Length = 2;
+
+        private Bitboard _first;
+
+        [UnscopedRef]
+        internal ref Bitboard this[PlayerColor color]
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => ref Unsafe.Add(ref _first, (int)color & (Length - 1));
+        }
+    }
 
     #endregion
 
@@ -298,6 +340,18 @@ public sealed class Position
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ref Bitboard GetMutablePieceBitboard(PieceType pieceType) => ref _pieces[pieceType];
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Bitboard Pieces(PlayerColor color, PieceKind kind) => _pieces[color, kind];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Bitboard DiagonalSliders(PlayerColor color) => _pieces[color, PieceKind.Bishop] | _pieces[color, PieceKind.Queen];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Bitboard OrthogonalSliders(PlayerColor color) => _pieces[color, PieceKind.Rook] | _pieces[color, PieceKind.Queen];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Square KingSquare(PlayerColor color) => _pieces[color, PieceKind.King].GetFirstSquare();
+
     /// <summary>
     /// Gets the piece occupying the specified square, or <see cref="PieceType.None"/> if the square is empty.
     /// </summary>
@@ -318,7 +372,7 @@ public sealed class Position
     /// <param name="forWhite"><see langword="true"/> for White's attacks. Otherwise, returns Black's attacks.</param>
     /// <returns>The union of the side's attacked squares.</returns>
     /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
-    public Bitboard GetAttacks(bool forWhite) => AttackGeneration.CalculateAttacks(this, forWhite);
+    public Bitboard GetAttacks(bool forWhite) => AttackGeneration.CalculateAttacks(this, PlayerColor.FromIsWhite(forWhite));
 
     /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
     /// <param name="square">The square to test.</param>
@@ -330,7 +384,7 @@ public sealed class Position
     public bool IsSquareAttacked(Square square, bool byWhite)
     {
         Attacks.ValidateSquare(square);
-        return AttackGeneration.IsSquareAttacked(this, square, byWhite);
+        return AttackGeneration.IsSquareAttacked(this, square, PlayerColor.FromIsWhite(byWhite));
     }
 
     /// <summary>Gets the pieces of both colors that attack a square under the supplied occupancy.</summary>
@@ -402,21 +456,12 @@ public sealed class Position
 
     private void RebuildDerivedBoards()
     {
-        WhitePieces = 0;
-        BlackPieces = 0;
+        _occupancy = default;
         _mailbox = default;
         for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
         {
             var squares = _pieces[piece];
-            if (piece.IsWhite())
-            {
-                WhitePieces |= squares;
-            }
-            else
-            {
-                BlackPieces |= squares;
-            }
-
+            _occupancy[PlayerColor.FromIsWhite(piece.IsWhite())] |= squares;
             while (squares.IsNotEmpty())
             {
                 SetPieceOn(squares.GetFirstSquare(), piece);
@@ -445,7 +490,7 @@ public sealed class Position
     internal void Initialize(PositionSetup setup)
     {
         _pieces = setup.Pieces;
-        SetWhiteToMove(setup.WhiteToMove);
+        _sideToMove = PlayerColor.FromIsWhite(setup.WhiteToMove);
         CastlingRights = setup.CastlingRights;
         CastlingLayout = CastlingLayout.Create(setup);
         SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
@@ -498,7 +543,7 @@ public sealed class Position
     {
         _pieces = source._pieces;
         _mailbox = source._mailbox;
-        _whiteToMove = source._whiteToMove;
+        _sideToMove = source._sideToMove;
         CastlingRights = source.CastlingRights;
         CastlingLayout = source.CastlingLayout;
         _enPassantState = source._enPassantState;
@@ -507,8 +552,7 @@ public sealed class Position
         ZobristHash = source.ZobristHash;
         PawnKey = source.PawnKey;
 
-        WhitePieces = source.WhitePieces;
-        BlackPieces = source.BlackPieces;
+        _occupancy = source._occupancy;
         AllPieces = source.AllPieces;
     }
 }

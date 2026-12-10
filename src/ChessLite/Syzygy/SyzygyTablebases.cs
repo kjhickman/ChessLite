@@ -253,7 +253,7 @@ public sealed class SyzygyTablebases : IDisposable
 
     private static bool SideNotToMoveIsInCheck(Position position)
     {
-        var king = position.WhiteToMove ? position.BlackKing : position.WhiteKing;
-        return AttackGeneration.IsSquareAttacked(position, king.GetFirstSquare(), byWhite: position.WhiteToMove);
+        var mover = position.SideToMove;
+        return AttackGeneration.IsSquareAttacked(position, position.KingSquare(mover.Opponent()), mover);
     }
 }

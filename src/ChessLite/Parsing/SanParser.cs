@@ -162,7 +162,7 @@ internal static class SanParser
     {
         if (isCapture)
         {
-            return AttackTables.GetPawnAttacks(destination, !isWhite);
+            return AttackTables.GetPawnAttacks(destination, PlayerColor.FromIsWhite(!isWhite));
         }
 
         ulong target = Bitboard.Mask(destination);
