@@ -11,8 +11,8 @@ namespace ChessLite.Syzygy;
 /// <remarks>
 /// Tables are memory-mapped and opened lazily on their first probe. One instance can be shared and probed from
 /// many threads at once, provided each thread passes its own <see cref="Game"/>. Do not call <see cref="Dispose"/>
-/// while a probe is running. A probe never covers a position with castling rights or with more pieces than
-/// <see cref="MaxPieces"/>.
+/// while a probe is running. A probe never covers a position with castling rights, with more pieces than
+/// <see cref="MaxPieces"/>, or with the side not to move in check.
 /// </remarks>
 public sealed class SyzygyTablebases : IDisposable
 {
@@ -106,8 +106,8 @@ public sealed class SyzygyTablebases : IDisposable
     /// </param>
     /// <returns>
     /// <see langword="true"/> if the tables resolved the position. <see langword="false"/> if the position has castling
-    /// rights or more pieces than <see cref="MaxPieces"/>, or if a table it needs, including one reached through a
-    /// capture, is missing or unreadable.
+    /// rights, more pieces than <see cref="MaxPieces"/>, or the side not to move in check, or if a table it needs,
+    /// including one reached through a capture, is missing or unreadable.
     /// </returns>
     public bool TryProbeWdl(Game game, out SyzygyWdl wdl)
     {
@@ -143,7 +143,8 @@ public sealed class SyzygyTablebases : IDisposable
     /// <param name="dtz">When this method returns <see langword="true"/>, the distance to zeroing. Otherwise zero.</param>
     /// <returns>
     /// <see langword="true"/> if the tables resolved the position. <see langword="false"/> if the position has castling
-    /// rights or more pieces than <see cref="MaxPieces"/>, or if a WDL or DTZ table it needs is missing or unreadable.
+    /// rights, more pieces than <see cref="MaxPieces"/>, or the side not to move in check, or if a WDL or DTZ table it
+    /// needs is missing or unreadable.
     /// </returns>
     public bool TryProbeDtz(Game game, out int dtz)
     {
@@ -188,7 +189,8 @@ public sealed class SyzygyTablebases : IDisposable
     /// <param name="rootMoveCount">The number of moves written to <paramref name="rootMoves"/>, or zero when none were ranked.</param>
     /// <returns>
     /// The tables that ranked the moves. <see cref="SyzygyRootTables.None"/> if the position has castling rights, more
-    /// pieces than <see cref="MaxPieces"/>, or no legal moves, or if a WDL table it needs is missing or unreadable.
+    /// pieces than <see cref="MaxPieces"/>, the side not to move in check, or no legal moves, or if a WDL table it needs
+    /// is missing or unreadable.
     /// </returns>
     public SyzygyRootTables ProbeRoot(Game game, bool hasRepeated, bool useRule50, Span<SyzygyRootMove> rootMoves, out int rootMoveCount)
     {
@@ -243,7 +245,15 @@ public sealed class SyzygyTablebases : IDisposable
 
     private bool Covers(Position position)
     {
-        return position.CastlingRights == CastlingRights.None && position.AllPieces.Count() <= MaxPieces;
+        return position.CastlingRights == CastlingRights.None
+            && position.AllPieces.Count() <= MaxPieces
+            && !SideNotToMoveIsInCheck(position);
+    }
+
+    private static bool SideNotToMoveIsInCheck(Position position)
+    {
+        var king = position.WhiteToMove ? position.BlackKing : position.WhiteKing;
+        return AttackGeneration.IsSquareAttacked(position, king.GetFirstSquare(), byWhite: position.WhiteToMove);
     }
 
     private bool TryRankByDtz(Game game, ReadOnlySpan<Move> moves, bool hasRepeated, bool useRule50, Span<SyzygyRootMove> rootMoves)
