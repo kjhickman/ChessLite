@@ -38,7 +38,7 @@ public class SyzygyRootProbeBenchmarks
 
         foreach (var game in _games)
         {
-            if (_tables.ProbeRoot(game, hasRepeated: false, useRule50: true, _rootMoves, out _) != SyzygyRootTables.Dtz)
+            if (!_tables.TryProbeRoot(game, useRule50: true, _rootMoves, out _, out var tables) || tables != SyzygyRootTables.Dtz)
             {
                 throw new InvalidOperationException($"No Syzygy DTZ table ranks the moves of {Fen.Format(game)}.");
             }
@@ -52,12 +52,12 @@ public class SyzygyRootProbeBenchmarks
     }
 
     [Benchmark(OperationsPerInvoke = GameCount)]
-    public int ProbeRoot()
+    public int TryProbeRoot()
     {
         var rankedMoves = 0;
         foreach (var game in _games)
         {
-            _tables.ProbeRoot(game, hasRepeated: false, useRule50: true, _rootMoves, out var count);
+            _tables.TryProbeRoot(game, useRule50: true, _rootMoves, out var count, out _);
             rankedMoves += count;
         }
 
