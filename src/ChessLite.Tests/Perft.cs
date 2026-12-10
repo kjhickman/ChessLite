@@ -1,6 +1,7 @@
 using ChessLite.Movement;
 
 using ChessLite.Parsing;
+using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
 
@@ -24,6 +25,20 @@ public class Perft
         }
 
         return nodes;
+    }
+
+    [Test]
+    [MethodDataSource(typeof(Chess960PerftCase), nameof(Chess960PerftCase.All))]
+    public async Task CountNodes_Chess960ReferencePosition_MatchesStockfish(Chess960PerftCase reference)
+    {
+        var position = Fen.Parse(reference.Fen);
+        var reparsed = Fen.Parse(Fen.Format(position));
+        var game = new Game(position);
+
+        var nodeCounts = reference.NodeCounts.Select(count => (count.Depth, CountNodes(game, count.Depth))).ToArray();
+
+        await Assert.That(Chess960.StateOf(reparsed)).IsEqualTo(Chess960.StateOf(position));
+        await Assert.That(nodeCounts).IsEquivalentTo(reference.NodeCounts, CollectionOrdering.Matching);
     }
 
     [Test]
