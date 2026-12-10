@@ -28,6 +28,19 @@ public class FenTests
     }
 
     [Test]
+    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1")]
+    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R b Qk - 0 1")]
+    [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1")]
+    [Arguments("r3k1rr/8/8/8/8/8/8/RR2K2R w KQkq - 0 1")]
+    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")]
+    public async Task Format_OrthodoxCastlingRights_WritesTheParsedFen(string fen)
+    {
+        var position = Fen.Parse(fen);
+
+        await Assert.That(Fen.Format(position)).IsEqualTo(fen);
+    }
+
+    [Test]
     public async Task ParseFen_DoesNotOverflow()
     {
         var position = Fen.Parse(Constants.StartingPosition);

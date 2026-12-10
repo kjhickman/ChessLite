@@ -236,7 +236,7 @@ internal static class FenParser
         return true;
     }
 
-    private static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
+    internal static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
     {
         var corner = SquareExtensions.FromRankFile(king.GetRank(), kingside ? 7 : 0);
         var towardKing = kingside ? -1 : 1;

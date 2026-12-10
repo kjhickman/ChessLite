@@ -11,7 +11,7 @@ internal static class FenWriter
         var builder = new StringBuilder();
         AppendPiecePlacement(builder, position);
         builder.Append(position.WhiteToMove ? " w " : " b ");
-        AppendCastlingRights(builder, position.CastlingRights);
+        AppendCastlingRights(builder, position);
         builder.Append(' ');
         AppendEnPassant(builder, position.EnPassantTarget);
         builder.Append(' ');
@@ -62,18 +62,37 @@ internal static class FenWriter
         }
     }
 
-    private static void AppendCastlingRights(StringBuilder builder, CastlingRights castlingRights)
+    private static void AppendCastlingRights(StringBuilder builder, Position position)
     {
-        if (castlingRights == CastlingRights.None)
+        if (position.CastlingRights == CastlingRights.None)
         {
             builder.Append('-');
             return;
         }
 
-        if ((castlingRights & CastlingRights.WhiteKingside) != CastlingRights.None) builder.Append('K');
-        if ((castlingRights & CastlingRights.WhiteQueenside) != CastlingRights.None) builder.Append('Q');
-        if ((castlingRights & CastlingRights.BlackKingside) != CastlingRights.None) builder.Append('k');
-        if ((castlingRights & CastlingRights.BlackQueenside) != CastlingRights.None) builder.Append('q');
+        var whiteKing = position.WhiteKing.GetFirstSquare();
+        var blackKing = position.BlackKing.GetFirstSquare();
+        AppendCastlingRight(builder, position.WhiteKingsideRook, position.WhiteRooks, whiteKing, 'K');
+        AppendCastlingRight(builder, position.WhiteQueensideRook, position.WhiteRooks, whiteKing, 'Q');
+        AppendCastlingRight(builder, position.BlackKingsideRook, position.BlackRooks, blackKing, 'k');
+        AppendCastlingRight(builder, position.BlackQueensideRook, position.BlackRooks, blackKing, 'q');
+    }
+
+    private static void AppendCastlingRight(StringBuilder builder, Square rook, Bitboard rooks, Square king, char outermostLetter)
+    {
+        if (rook == Square.None)
+        {
+            return;
+        }
+
+        if (FenParser.FindOutermostRook(rooks, king, kingside: rook > king) == rook)
+        {
+            builder.Append(outermostLetter);
+            return;
+        }
+
+        var fileA = char.IsAsciiLetterUpper(outermostLetter) ? 'A' : 'a';
+        builder.Append((char)(fileA + rook.GetFile()));
     }
 
     private static void AppendEnPassant(StringBuilder builder, Square enPassantTarget)
