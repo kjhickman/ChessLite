@@ -15,6 +15,9 @@ internal sealed unsafe class PairsData
     private readonly byte* _file;
     private readonly int _constantValue;
     private readonly int _blockSizeBits;
+    private readonly long _blockSize;
+    private readonly long _realBlockCount;
+    private readonly long _sizeEntryCount;
     private readonly int _indexBits;
     private readonly int _minLength;
     private readonly byte* _lengthOffsets;
@@ -40,14 +43,14 @@ internal sealed unsafe class PairsData
         var header = _file + offset;
         _blockSizeBits = header[1];
         _indexBits = header[2];
-        var realBlockCount = ReadUInt32(header + 4);
-        var blockCount = (long)realBlockCount + header[3];
+        _realBlockCount = ReadUInt32(header + 4);
+        _sizeEntryCount = _realBlockCount + header[3];
         int maxLength = header[8];
         _minLength = header[9];
         var lengthCount = maxLength - _minLength + 1;
         if (_blockSizeBits > MaxBlockSizeBits
             || _indexBits is 0 or > MaxIndexBits
-            || realBlockCount == 0
+            || _realBlockCount == 0
             || _minLength == 0
             || lengthCount <= 0
             || maxLength > MaxCodeLength)
@@ -70,8 +73,9 @@ internal sealed unsafe class PairsData
 
         var indexCount = checked(tableSize + (1L << _indexBits) - 1) >> _indexBits;
         _indexTableSize = checked(6 * indexCount);
-        _sizeTableSize = 2 * blockCount;
-        _dataSize = (long)realBlockCount << _blockSizeBits;
+        _blockSize = 1L << _blockSizeBits;
+        _sizeTableSize = 2 * _sizeEntryCount;
+        _dataSize = _realBlockCount << _blockSizeBits;
 
         _symbolLengths = new byte[symbolCount];
         MeasureSymbols();
@@ -86,6 +90,8 @@ internal sealed unsafe class PairsData
         {
             _lengthBases[i] <<= 64 - (_minLength + i);
         }
+
+        RequireDecodableSymbols();
     }
 
     private enum SymbolState : byte
@@ -128,33 +134,22 @@ internal sealed unsafe class PairsData
         offset = checked(offset + _dataSize);
     }
 
-    public int Decompress(long index)
+    public bool TryDecompress(long index, out int value)
     {
         if (_indexBits == 0)
         {
-            return _constantValue;
+            value = _constantValue;
+            return true;
         }
 
-        var indexEntry = _indexTable + 6 * (index >> _indexBits);
-        var block = ReadUInt32(indexEntry);
-        var literalIndex = (int)(index & ((1L << _indexBits) - 1)) - (1 << (_indexBits - 1)) + ReadUInt16(indexEntry + 4);
-
-        if (literalIndex < 0)
+        value = 0;
+        if (!TryLocateBlock(index, out var block, out var literalIndex))
         {
-            while (literalIndex < 0)
-            {
-                literalIndex += BlockLength(--block) + 1;
-            }
-        }
-        else
-        {
-            while (literalIndex > BlockLength(block))
-            {
-                literalIndex -= BlockLength(block++) + 1;
-            }
+            return false;
         }
 
-        var stream = _data + ((long)block << _blockSizeBits);
+        var stream = _data + (block << _blockSizeBits);
+        var blockEnd = stream + _blockSize;
         var code = BinaryPrimitives.ReadUInt64BigEndian(new ReadOnlySpan<byte>(stream, 8));
         stream += 8;
         var consumedBits = 0;
@@ -180,6 +175,11 @@ internal sealed unsafe class PairsData
             consumedBits += length;
             if (consumedBits >= 32)
             {
+                if (stream > blockEnd)
+                {
+                    return false;
+                }
+
                 consumedBits -= 32;
                 code |= (ulong)BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(stream, 4)) << consumedBits;
                 stream += 4;
@@ -201,8 +201,46 @@ internal sealed unsafe class PairsData
             }
         }
 
-        var value = _symbolPatterns + 3 * symbol;
-        return value[0] | ((value[1] & 0x0f) << 8);
+        var leaf = _symbolPatterns + 3 * symbol;
+        value = leaf[0] | ((leaf[1] & 0x0f) << 8);
+        return true;
+    }
+
+    private bool TryLocateBlock(long index, out long block, out int literalIndex)
+    {
+        var indexEntry = _indexTable + 6 * (index >> _indexBits);
+        block = ReadUInt32(indexEntry);
+        literalIndex = (int)(index & ((1L << _indexBits) - 1)) - (1 << (_indexBits - 1)) + ReadUInt16(indexEntry + 4);
+        if (block >= _sizeEntryCount)
+        {
+            return false;
+        }
+
+        if (literalIndex < 0)
+        {
+            while (literalIndex < 0)
+            {
+                if (--block < 0)
+                {
+                    return false;
+                }
+
+                literalIndex += BlockLength(block) + 1;
+            }
+        }
+        else
+        {
+            while (literalIndex > BlockLength(block))
+            {
+                literalIndex -= BlockLength(block) + 1;
+                if (++block >= _sizeEntryCount)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return block < _realBlockCount;
     }
 
     private static void RequireAvailable(MappedFile file, long offset, long size)
@@ -210,6 +248,28 @@ internal sealed unsafe class PairsData
         if (size > file.Length - offset)
         {
             throw new InvalidDataException("Truncated tablebase file.");
+        }
+    }
+
+    private void RequireDecodableSymbols()
+    {
+        var symbolCount = (ulong)_symbolLengths.Length;
+        var highestCode = ulong.MaxValue;
+        for (var i = 0; i < _lengthBases.Length; i++)
+        {
+            var lengthBase = _lengthBases[i];
+            if (highestCode >= lengthBase
+                && ReadUInt16(_lengthOffsets + 2 * i) + ((highestCode - lengthBase) >> (64 - (_minLength + i))) >= symbolCount)
+            {
+                throw new InvalidDataException("Corrupted tablebase code lengths.");
+            }
+
+            if (lengthBase == 0)
+            {
+                return;
+            }
+
+            highestCode = Math.Min(highestCode, lengthBase - 1);
         }
     }
 
@@ -266,7 +326,7 @@ internal sealed unsafe class PairsData
         }
     }
 
-    private int BlockLength(uint block) => ReadUInt16(_sizeTable + 2L * block);
+    private int BlockLength(long block) => ReadUInt16(_sizeTable + 2 * block);
 
     private static ushort ReadUInt16(byte* source) => BinaryPrimitives.ReadUInt16LittleEndian(new ReadOnlySpan<byte>(source, 2));
 

@@ -536,9 +536,9 @@ public sealed class SyzygyTablebases : IDisposable
             return 0;
         }
 
-        if (_tables.TryGetValue(key, out var tables) && tables.Wdl is { } table)
+        if (_tables.TryGetValue(key, out var tables) && tables.Wdl is { } table && table.TryProbe(position, key, out var wdl))
         {
-            return table.Probe(position, key);
+            return wdl;
         }
 
         state = ProbeState.Failed;
@@ -554,9 +554,10 @@ public sealed class SyzygyTablebases : IDisposable
             return 0;
         }
 
-        if (!table.TryProbe(position, key, wdl, out var dtz))
+        var lookup = table.Probe(position, key, wdl, out var dtz);
+        if (lookup != DtzLookup.Found)
         {
-            state = ProbeState.ChangeSideToMove;
+            state = lookup == DtzLookup.OtherSideToMove ? ProbeState.ChangeSideToMove : ProbeState.Failed;
         }
 
         return dtz;

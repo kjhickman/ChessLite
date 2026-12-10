@@ -1,5 +1,7 @@
 using ChessLite;
 using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
 using ChessLite.Syzygy;
 
 namespace ChessLite.Tests;
@@ -12,7 +14,9 @@ public class SyzygyTablebasesTests
     private const string PawnPushOrKingMoveWinsAtClock99 = "4k3/8/4K3/8/4P3/8/8/8 w - - 99 60";
     private const string QueenWin = "8/8/8/8/8/8/1k6/3QK3 w - - 0 1";
     private const string QueenLoss = "8/8/8/8/8/8/1k6/3QK3 b - - 0 1";
+    private const string QueenLossOneIndexBelowTheSparseIndexAnchor = "8/8/8/8/8/1K6/3k1Q2/8 b - - 0 1";
     private const string QueenTable = "KQvK.rtbw";
+    private const string QueenDtzTable = "KQvK.rtbz";
     private const int QueenTableGroupOrder = 5;
     private const int QueenTableThirdPiece = 8;
     private const int QueenTableBlockSizeBits = 13;
@@ -22,7 +26,24 @@ public class SyzygyTablebasesTests
     private const int QueenTableMinCodeLength = 21;
     private const int QueenTableSymbolCount = 36;
     private const int QueenTableSymbols = 38;
+    private const byte QueenTableSymbolsDefined = 17;
     private const int QueenTableLengthWithOneSixteenByteBlock = 144;
+    private const int QueenTableWhiteToMoveValue = 11;
+    private const int QueenTablePaddingBlockCount = 15;
+    private const int QueenTableOneBitCodeSymbol = 22;
+    private const int QueenTableTwoBitCodeFirstSymbol = 24;
+    private const int QueenTableSparseIndexBlock = 90;
+    private const int QueenTableSparseIndexOffset = 94;
+    private const int QueenTableBlockSizes = 96;
+    private const int QueenTableSecondBlock = 192;
+    private const int QueenTableBlockLength = 64;
+    private const int QueenDtzTableFlags = 10;
+    private const int QueenDtzTableIndexTable = 686;
+    private const int QueenDtzTableIndexAndSizeTablesLength = 24;
+    private const int QueenDtzTableThirdBlock = 1792;
+    private const int QueenDtzTableBlockLength = 512;
+    private const byte DtzMappedFlag = 2;
+    private const byte DtzWideMapFlag = 16;
     private const int WhitePawn = 1;
     private const int BlackPawn = 9;
 
@@ -264,6 +285,23 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task TryProbeWdl_EveryLegalThreePiecePosition_Succeeds()
+    {
+        const int LegalPositions = 3_891_168;
+        PieceType[] thirdPieces =
+        [
+            PieceType.WhiteQueen, PieceType.WhiteRook, PieceType.WhiteBishop, PieceType.WhiteKnight, PieceType.WhitePawn,
+            PieceType.BlackQueen, PieceType.BlackRook, PieceType.BlackBishop, PieceType.BlackKnight, PieceType.BlackPawn,
+        ];
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+
+        var probes = await Task.WhenAll(thirdPieces.Select(thirdPiece => Task.Run(() => ProbeEveryLegalPlacement(tables, thirdPiece))));
+
+        await Assert.That(probes.SelectMany(probe => probe.Unresolved)).IsEmpty();
+        await Assert.That(probes.Sum(probe => probe.Probed)).IsEqualTo(LegalPositions);
+    }
+
+    [Test]
     public async Task Load_ThreePieceTables_ReportsLargestPieceCount()
     {
         using var tables = SyzygyTablebases.Load(ThreePieceTables);
@@ -422,6 +460,140 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task Probe_SparseIndexBlockPastTheSizeTable_Fails()
+    {
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLoss, table =>
+        {
+            table.AsSpan(QueenTableSparseIndexBlock, sizeof(uint)).Fill(0xff);
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_BlockWalkBeforeTheFirstBlock_Fails()
+    {
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLossOneIndexBelowTheSparseIndexAnchor, table =>
+        {
+            table.AsSpan(QueenTableSparseIndexOffset, sizeof(ushort)).Clear();
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_BlockWalkPastTheSizeTable_Fails()
+    {
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLoss, table =>
+        {
+            table.AsSpan(QueenTableBlockSizes).Clear();
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_BlockWalkEndingInAPaddingBlock_Fails()
+    {
+        const byte PaddingBlocks = 2;
+        const byte LastPaddingBlock = 3;
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLossOneIndexBelowTheSparseIndexAnchor, table =>
+        {
+            table[QueenTablePaddingBlockCount] = PaddingBlocks;
+            table[QueenTableSparseIndexBlock] = LastPaddingBlock;
+            table.AsSpan(QueenTableSparseIndexOffset, sizeof(ushort)).Clear();
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_BlockHoldingFewerValuesThanItsSize_Fails()
+    {
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLoss, table =>
+        {
+            table.AsSpan(QueenTableSecondBlock, QueenTableBlockLength).Clear();
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_CodeForTheSymbolAfterTheLast_Fails()
+    {
+        await AssertProbeFailsOnCorruptedQueenTable(QueenLoss, table =>
+        {
+            table[QueenTableTwoBitCodeFirstSymbol] = QueenTableSymbolsDefined - 1;
+            table[QueenTableOneBitCodeSymbol] = QueenTableSymbolsDefined;
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_WdlValueAboveFour_FailsWdlAndDtz()
+    {
+        using var directory = CopyQueenTables(QueenTable, table =>
+        {
+            table[QueenTableWhiteToMoveValue] = 5;
+            return table;
+        });
+        using var tables = SyzygyTablebases.Load(directory.Path);
+        var game = new Game(Fen.Parse(QueenWin));
+        var before = (Fen.Format(game), game.Position.ZobristHash);
+
+        await Assert.That(tables.DtzTableCount).IsEqualTo(1);
+        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+    }
+
+    [Test]
+    public async Task ProbeRoot_MoveIntoCorruptedBlock_RanksNothingAndRestoresTheGame()
+    {
+        using var directory = CopyQueenTables(QueenTable, table =>
+        {
+            table.AsSpan(QueenTableSecondBlock, QueenTableBlockLength).Clear();
+            return table;
+        });
+        using var tables = SyzygyTablebases.Load(directory.Path);
+        var game = new Game(Fen.Parse(QueenWin));
+        var before = (Fen.Format(game), game.Position.ZobristHash);
+
+        var rootResolves = tables.TryProbeWdl(game, out _);
+        var source = ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out var moves);
+
+        await Assert.That(rootResolves).IsTrue();
+        await Assert.That(source).IsEqualTo(SyzygyRootTables.None);
+        await Assert.That(moves.Count).IsEqualTo(0);
+        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+    }
+
+    [Test]
+    [Arguments(DtzMappedFlag, 1)]
+    [Arguments(DtzMappedFlag | DtzWideMapFlag, 2)]
+    public async Task Probe_DtzValuePastTheEndOfItsMap_FailsDtzAndRanksRootMovesByWdl(byte flags, int mapEntryLength)
+    {
+        const int MapsPerTable = 4;
+        const byte FirstMapEntries = 1;
+        var mapsLength = mapEntryLength * (MapsPerTable + FirstMapEntries);
+        var mapsLengthPaddedToEven = mapsLength + (mapsLength & 1);
+        await AssertDtzProbeFailsOnCorruptedQueenDtzTable(table =>
+        {
+            var tables = table.AsSpan(QueenDtzTableIndexTable, QueenDtzTableIndexAndSizeTablesLength);
+            tables.CopyTo(table.AsSpan(QueenDtzTableIndexTable + mapsLengthPaddedToEven));
+            table.AsSpan(QueenDtzTableIndexTable, mapsLengthPaddedToEven).Clear();
+            table[QueenDtzTableIndexTable] = FirstMapEntries;
+            table[QueenDtzTableFlags] = flags;
+            return table;
+        });
+    }
+
+    [Test]
+    public async Task Probe_DtzBlockHoldingFewerValuesThanItsSize_FailsDtzAndRanksRootMovesByWdl()
+    {
+        await AssertDtzProbeFailsOnCorruptedQueenDtzTable(table =>
+        {
+            table.AsSpan(QueenDtzTableThirdBlock, QueenDtzTableBlockLength).Clear();
+            return table;
+        });
+    }
+
+    [Test]
     [Arguments(0x64)]
     [Arguments(0x66)]
     public async Task Probe_PieceListWithRookOrSecondKingInsteadOfQueen_Fails(byte thirdPiece)
@@ -560,15 +732,92 @@ public class SyzygyTablebasesTests
         await Assert.That(mismatches).IsEqualTo(0);
     }
 
+    private static (int Probed, List<string> Unresolved) ProbeEveryLegalPlacement(SyzygyTablebases tables, PieceType thirdPiece)
+    {
+        var isPawn = thirdPiece is PieceType.WhitePawn or PieceType.BlackPawn;
+        var game = new Game();
+        var probed = 0;
+        var unresolved = new List<string>();
+        for (var whiteKing = Square.a1; whiteKing <= Square.h8; whiteKing++)
+        {
+            for (var blackKing = Square.a1; blackKing <= Square.h8; blackKing++)
+            {
+                for (var third = isPawn ? Square.a2 : Square.a1; third <= (isPawn ? Square.h7 : Square.h8); third++)
+                {
+                    if (whiteKing == blackKing || third == whiteKing || third == blackKing)
+                    {
+                        continue;
+                    }
+
+                    var setup = PositionSetup.CreateEmpty();
+                    setup.SetPiece(whiteKing, PieceType.WhiteKing);
+                    setup.SetPiece(blackKing, PieceType.BlackKing);
+                    setup.SetPiece(third, thirdPiece);
+                    foreach (var whiteToMove in (bool[])[true, false])
+                    {
+                        setup.WhiteToMove = whiteToMove;
+                        var position = setup.Build();
+                        if (position.IsSquareAttacked(whiteToMove ? blackKing : whiteKing, byWhite: whiteToMove))
+                        {
+                            continue;
+                        }
+
+                        game.ResetPosition(position);
+                        probed++;
+                        if (!tables.TryProbeWdl(game, out _))
+                        {
+                            unresolved.Add(Fen.Format(game));
+                        }
+                    }
+                }
+            }
+        }
+
+        return (probed, unresolved);
+    }
+
     private static async Task AssertProbeFailsOnCorruptedQueenTable(string fen, Func<byte[], byte[]> corrupt)
     {
         using var directory = new TempDirectory();
         directory.Write(QueenTable, corrupt(File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable))));
 
         using var tables = SyzygyTablebases.Load(directory.Path);
+        var game = new Game(Fen.Parse(fen));
+        var before = (Fen.Format(game), game.Position.ZobristHash);
 
         await Assert.That(tables.WdlTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeWdl(new Game(Fen.Parse(fen)), out _)).IsFalse();
+        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
+        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+    }
+
+    private static async Task AssertDtzProbeFailsOnCorruptedQueenDtzTable(Func<byte[], byte[]> corrupt)
+    {
+        using var directory = CopyQueenTables(QueenDtzTable, corrupt);
+        using var tables = SyzygyTablebases.Load(directory.Path);
+
+        await Assert.That(tables.DtzTableCount).IsEqualTo(1);
+        foreach (var fen in (string[])[QueenWin, QueenLoss])
+        {
+            var game = new Game(Fen.Parse(fen));
+            var before = (Fen.Format(game), game.Position.ZobristHash);
+
+            await Assert.That(tables.TryProbeWdl(game, out _)).IsTrue();
+            await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+            await Assert.That(ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out _)).IsEqualTo(SyzygyRootTables.Wdl);
+            await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+        }
+    }
+
+    private static TempDirectory CopyQueenTables(string corruptedTable, Func<byte[], byte[]> corrupt)
+    {
+        var directory = new TempDirectory();
+        foreach (var table in (string[])[QueenTable, QueenDtzTable])
+        {
+            var contents = File.ReadAllBytes(Path.Combine(ThreePieceTables, table));
+            directory.Write(table, table == corruptedTable ? corrupt(contents) : contents);
+        }
+
+        return directory;
     }
 
     private static async Task AssertProbe(string fen, SyzygyWdl expectedWdl, int expectedDtz)

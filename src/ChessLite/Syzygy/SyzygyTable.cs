@@ -171,6 +171,7 @@ internal abstract unsafe class SyzygyTable : IDisposable
 internal sealed class WdlTable : SyzygyTable
 {
     private const uint Magic = 0x5d23e871;
+    private const int HighestWdlValue = 4;
 
     private readonly SyzygyEncoding[] _encodings;
     private readonly PairsData[] _pairs;
@@ -196,7 +197,7 @@ internal sealed class WdlTable : SyzygyTable
         return TryOpen(path, file => new WdlTable(file, material));
     }
 
-    public int Probe(Position position, ulong key)
+    public bool TryProbe(Position position, ulong key, out int wdl)
     {
         Orient(position, key, out var flip, out var blackSide);
         Span<int> squares = stackalloc int[SyzygyEncoding.MaxPieces];
@@ -210,8 +211,22 @@ internal sealed class WdlTable : SyzygyTable
 
         var encoding = _encodings[index];
         FillRemainingSquares(position, encoding, flip, squares, filled);
-        return (byte)_pairs[index].Decompress(encoding.Encode(squares, Material)) - 2;
+        if (!_pairs[index].TryDecompress(encoding.Encode(squares, Material), out var value) || (byte)value > HighestWdlValue)
+        {
+            wdl = 0;
+            return false;
+        }
+
+        wdl = (byte)value - 2;
+        return true;
     }
+}
+
+internal enum DtzLookup
+{
+    Found,
+    OtherSideToMove,
+    Corrupt,
 }
 
 internal sealed unsafe class DtzTable : SyzygyTable
@@ -227,7 +242,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
     private readonly SyzygyEncoding[] _encodings;
     private readonly PairsData[] _pairs;
     private readonly byte[] _flags;
-    private readonly ushort[] _mapIndexes;
+    private readonly DtzMap[] _maps;
     private readonly byte* _map;
 
     private DtzTable(MappedFile file, SyzygyMaterial material)
@@ -236,7 +251,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
         _encodings = new SyzygyEncoding[FileCount];
         _pairs = new PairsData[FileCount];
         _flags = new byte[FileCount];
-        _mapIndexes = new ushort[FileCount * MapsPerFile];
+        _maps = new DtzMap[FileCount * MapsPerFile];
 
         var sizes = ReadEncodings(_encodings, sides: 1, out var offset);
         for (var i = 0; i < FileCount; i++)
@@ -264,14 +279,16 @@ internal sealed unsafe class DtzTable : SyzygyTable
                 if (isWide)
                 {
                     Require(offset + 2);
-                    _mapIndexes[i * MapsPerFile + map] = (ushort)((offset - mapStart) / 2 + 1);
-                    offset += 2 + 2 * BinaryPrimitives.ReadUInt16LittleEndian(Bytes(offset, 2));
+                    int length = BinaryPrimitives.ReadUInt16LittleEndian(Bytes(offset, 2));
+                    _maps[i * MapsPerFile + map] = new DtzMap((int)(offset + 2 - mapStart), length);
+                    offset += 2 + 2 * length;
                 }
                 else
                 {
                     Require(offset + 1);
-                    _mapIndexes[i * MapsPerFile + map] = (ushort)(offset + 1 - mapStart);
-                    offset += 1 + file.Start[offset];
+                    int length = file.Start[offset];
+                    _maps[i * MapsPerFile + map] = new DtzMap((int)(offset + 1 - mapStart), length);
+                    offset += 1 + length;
                 }
             }
         }
@@ -279,6 +296,8 @@ internal sealed unsafe class DtzTable : SyzygyTable
         offset += offset & 1;
         PlaceTables(_pairs, sides: 1, ref offset);
     }
+
+    private readonly record struct DtzMap(int FirstEntryOffset, int Length);
 
     private static ReadOnlySpan<byte> WdlToMap => [1, 3, 0, 2, 0];
 
@@ -289,7 +308,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
         return TryOpen(path, file => new DtzTable(file, material));
     }
 
-    public bool TryProbe(Position position, ulong key, int wdl, out int dtz)
+    public DtzLookup Probe(Position position, ulong key, int wdl, out int dtz)
     {
         Orient(position, key, out var flip, out var blackSide);
         Span<int> squares = stackalloc int[SyzygyEncoding.MaxPieces];
@@ -305,19 +324,29 @@ internal sealed unsafe class DtzTable : SyzygyTable
         if (((flags & StoresBlackToMoveFlag) != 0) != blackSide && !Material.IsSymmetric)
         {
             dtz = 0;
-            return false;
+            return DtzLookup.OtherSideToMove;
         }
 
         var encoding = _encodings[index];
         FillRemainingSquares(position, encoding, flip, squares, filled);
-        dtz = _pairs[index].Decompress(encoding.Encode(squares, Material));
+        if (!_pairs[index].TryDecompress(encoding.Encode(squares, Material), out dtz))
+        {
+            return DtzLookup.Corrupt;
+        }
 
         if ((flags & MappedFlag) != 0)
         {
-            var mapIndex = _mapIndexes[index * MapsPerFile + WdlToMap[wdl + 2]] + dtz;
+            var map = _maps[index * MapsPerFile + WdlToMap[wdl + 2]];
+            if (dtz >= map.Length)
+            {
+                dtz = 0;
+                return DtzLookup.Corrupt;
+            }
+
+            var entries = _map + map.FirstEntryOffset;
             dtz = (flags & WideMapFlag) != 0
-                ? BinaryPrimitives.ReadUInt16LittleEndian(new ReadOnlySpan<byte>(_map + 2 * mapIndex, 2))
-                : _map[mapIndex];
+                ? BinaryPrimitives.ReadUInt16LittleEndian(new ReadOnlySpan<byte>(entries + 2 * dtz, 2))
+                : entries[dtz];
         }
 
         if ((flags & PliesFlagByWdl[wdl + 2]) == 0 || (wdl & 1) != 0)
@@ -325,6 +354,6 @@ internal sealed unsafe class DtzTable : SyzygyTable
             dtz *= 2;
         }
 
-        return true;
+        return DtzLookup.Found;
     }
 }
