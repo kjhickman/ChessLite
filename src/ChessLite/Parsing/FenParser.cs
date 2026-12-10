@@ -215,7 +215,7 @@ internal static class FenParser
         {
             case 'k' or 'q':
                 kingside = lowercase == 'k';
-                rook = FindOutermostRook(pieces[color, PieceKind.Rook], king, kingside);
+                rook = CastlingLayout.FindOutermostRook(pieces[color, PieceKind.Rook], king, kingside);
                 break;
             case >= 'a' and <= 'h':
                 rook = SquareExtensions.FromRankFile(backRank, lowercase - 'a');
@@ -235,21 +235,6 @@ internal static class FenParser
             (false, false) => CastlingRights.BlackQueenside,
         };
         return true;
-    }
-
-    internal static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
-    {
-        var corner = SquareExtensions.FromRankFile(king.GetRank(), kingside ? 7 : 0);
-        var towardKing = kingside ? -1 : 1;
-        for (var square = corner; square != king; square += towardKing)
-        {
-            if (rooks.Intersects(square))
-            {
-                return square;
-            }
-        }
-
-        return corner;
     }
 
     private static bool TryParseEnPassantTarget(ReadOnlySpan<char> value, PositionSetup setup)

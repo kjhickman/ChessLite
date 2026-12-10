@@ -85,7 +85,7 @@ internal static class FenWriter
             return;
         }
 
-        if (FenParser.FindOutermostRook(rooks, king, kingside: rook > king) == rook)
+        if (CastlingLayout.FindOutermostRook(rooks, king, kingside: rook > king) == rook)
         {
             builder.Append(outermostLetter);
             return;

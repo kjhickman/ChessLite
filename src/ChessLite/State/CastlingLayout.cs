@@ -80,6 +80,21 @@ internal sealed class CastlingLayout
         return isStandard ? Standard : new CastlingLayout(whiteKing, blackKing, rookSquares);
     }
 
+    internal static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
+    {
+        var corner = SquareExtensions.FromRankFile(king.GetRank(), kingside ? 7 : 0);
+        var towardKing = kingside ? -1 : 1;
+        for (var square = corner; square != king; square += towardKing)
+        {
+            if (rooks.Intersects(square))
+            {
+                return square;
+            }
+        }
+
+        return corner;
+    }
+
     internal Square GetRookSquare(CastlingRights right) => GetCastlePath(right).RookFrom;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
