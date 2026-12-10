@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Update="*.perft" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="TestData/Syzygy/*.rtb?" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
