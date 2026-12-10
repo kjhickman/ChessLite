@@ -32,6 +32,7 @@ public sealed class SyzygyTablebases : IDisposable
 
     private readonly Dictionary<ulong, SyzygyTableSet> _tables = [];
     private readonly List<SyzygyTableSet> _tableSets = [];
+    private bool _disposed;
 
     private SyzygyTablebases(string[] directories)
     {
@@ -110,6 +111,7 @@ public sealed class SyzygyTablebases : IDisposable
     /// </returns>
     public bool TryProbeWdl(Game game, out SyzygyWdl wdl)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         wdl = SyzygyWdl.Draw;
         if (!Covers(game.Position))
         {
@@ -145,6 +147,7 @@ public sealed class SyzygyTablebases : IDisposable
     /// </returns>
     public bool TryProbeDtz(Game game, out int dtz)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         dtz = 0;
         if (!Covers(game.Position))
         {
@@ -189,6 +192,7 @@ public sealed class SyzygyTablebases : IDisposable
     /// </returns>
     public SyzygyRootTables ProbeRoot(Game game, bool hasRepeated, bool useRule50, Span<SyzygyRootMove> rootMoves, out int rootMoveCount)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         rootMoveCount = 0;
         if (!Covers(game.Position))
         {
@@ -211,10 +215,12 @@ public sealed class SyzygyTablebases : IDisposable
     }
 
     /// <summary>
-    /// Unmaps every table this instance opened. Do not call while a probe is running.
+    /// Unmaps every table this instance opened. Probes after this call throw <see cref="ObjectDisposedException"/>.
+    /// Do not call while a probe is running.
     /// </summary>
     public void Dispose()
     {
+        _disposed = true;
         foreach (var tables in _tableSets)
         {
             tables.Dispose();
