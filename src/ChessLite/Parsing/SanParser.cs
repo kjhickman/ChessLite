@@ -121,7 +121,7 @@ internal static class SanParser
         for (var i = 0; i < moveCount; i++)
         {
             var move = moves[i];
-            if (move.PieceType != pieceType)
+            if (move.PieceType != pieceType || move.IsCastleAmbiguousBySquares)
             {
                 continue;
             }

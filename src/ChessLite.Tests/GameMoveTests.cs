@@ -55,6 +55,16 @@ public class GameMoveTests
     }
 
     [Test]
+    public async Task MakeSanMove_KingMoveToItsCastleSquareTwoFilesAway_PlaysTheCastle()
+    {
+        var game = new Game(Fen.Parse("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"));
+
+        game.MakeSanMove("Kg1");
+
+        await Assert.That(game.GetMoveHistory()).IsEquivalentTo([Move.CreateShortCastle(isWhite: true)]);
+    }
+
+    [Test]
     public async Task MakeUciMove_LegalMove_UpdatesPosition()
     {
         var game = new Game();
