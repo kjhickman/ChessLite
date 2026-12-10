@@ -379,8 +379,8 @@ public class ReadGamesTests
     public async Task ReadGames_UnsupportedVariant_ListsHeaderAndParseThrowsNotSupported()
     {
         const string pgn = """
-            [Event "Fischer random"]
-            [Variant "Chess960"]
+            [Event "Crazyhouse"]
+            [Variant "Crazyhouse"]
 
             1. e4 *
             """;
@@ -388,7 +388,7 @@ public class ReadGamesTests
         var entry = Read(pgn).Single();
         var exception = Assert.Throws<NotSupportedException>(() => entry.Parse());
 
-        await Assert.That(entry.Headers["Variant"]).IsEqualTo("Chess960");
+        await Assert.That(entry.Headers["Variant"]).IsEqualTo("Crazyhouse");
         await Assert.That(exception).IsNotNull();
         await Assert.That(entry.TryParse(out _)).IsFalse();
     }

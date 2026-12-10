@@ -223,6 +223,8 @@ internal readonly record struct PgnTagError(string? Message, string? ParameterNa
 
 internal static class PgnHeader
 {
+    private static readonly string[] SupportedVariants = ["Standard", "Chess960", "Fischerandom"];
+
     internal static PgnTagError Check(string? name, string? value)
     {
         if (string.IsNullOrEmpty(name))
@@ -252,7 +254,7 @@ internal static class PgnHeader
         }
 
         if (name.Equals("Variant", StringComparison.Ordinal)
-            && !value.Equals("Standard", StringComparison.OrdinalIgnoreCase))
+            && !SupportedVariants.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
             return new PgnTagError($"PGN variant '{value}' is not supported.", IsNotSupported: true);
         }
