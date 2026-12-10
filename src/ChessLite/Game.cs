@@ -16,7 +16,6 @@ public class Game
     private const int FivefoldRepetitionCount = 5;
     private const int FiftyMoveRuleHalfmoves = 100;
     private const int SeventyFiveMoveRuleHalfmoves = 150;
-    private const ulong DarkSquares = 0xAA55AA55AA55AA55UL;
 
     private MoveExecutor _moveExecutor;
     private ulong[] _repetitionTable;
@@ -967,6 +966,6 @@ public class Game
 
     private static bool AreOnOneSquareColor(Bitboard bishops)
     {
-        return (bishops & DarkSquares).IsEmpty() || (bishops & ~DarkSquares).IsEmpty();
+        return (bishops & Constants.DarkSquares).IsEmpty() || (bishops & ~Constants.DarkSquares).IsEmpty();
     }
 }

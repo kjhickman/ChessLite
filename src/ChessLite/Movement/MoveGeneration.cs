@@ -59,7 +59,7 @@ internal static class MoveGeneration
         var kingSquare = (isWhite ? position.WhiteKing : position.BlackKing).GetFirstSquare();
         var checkers = ComputeCheckersAndPins(position, kingSquare, isWhite, out var pinned);
         var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite);
-        var promotionRank = isWhite ? Rank8 : Rank1;
+        var promotionRank = isWhite ? Constants.Rank8 : Constants.Rank1;
 
         var capturableEnemyPieces = them & ~enemyKing;
         Bitboard captureSquares = (selection & MoveSelection.Captures) != 0 ? capturableEnemyPieces : 0;
@@ -604,7 +604,7 @@ internal static class MoveGeneration
         var them = isWhite ? position.BlackPieces : position.WhitePieces;
         var empty = ~position.AllPieces;
         Bitboard singlePushes = (isWhite ? pawns << 8 : pawns >> 8) & empty;
-        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Rank4 : Rank5);
+        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Constants.Rank4 : Constants.Rank5);
         var westPawns = pawns & ~Constants.FileA;
         var eastPawns = pawns & ~Constants.FileH;
         Bitboard westCaptures = (isWhite ? westPawns << 7 : westPawns >> 9) & them;
@@ -636,11 +636,6 @@ internal static class MoveGeneration
         return false;
     }
 
-    private const ulong Rank1 = 0xFFUL;
-    private const ulong Rank4 = 0xFF000000UL;
-    private const ulong Rank5 = 0xFF00000000UL;
-    private const ulong Rank8 = 0xFF00000000000000UL;
-
     /// <summary>
     /// Generates pushes and captures for a set of pawns by shifting the whole set at once.
     /// Each destination set is split by the promotion rank; the origin is the destination minus the shift.
@@ -650,10 +645,10 @@ internal static class MoveGeneration
         var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
         var them = isWhite ? position.BlackPieces : position.WhitePieces;
         var empty = ~position.AllPieces;
-        var promotionRank = isWhite ? Rank8 : Rank1;
+        var promotionRank = isWhite ? Constants.Rank8 : Constants.Rank1;
 
         Bitboard singlePushes = (isWhite ? pawns << 8 : pawns >> 8) & empty;
-        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Rank4 : Rank5) & targets;
+        Bitboard doublePushes = (isWhite ? singlePushes << 8 : singlePushes >> 8) & empty & (isWhite ? Constants.Rank4 : Constants.Rank5) & targets;
         singlePushes &= targets;
         var westPawns = pawns & ~Constants.FileA;
         var eastPawns = pawns & ~Constants.FileH;
