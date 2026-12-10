@@ -78,7 +78,6 @@ internal static class MagicBitboards
         public int Shift;
     }
 
-    // One flat attack table for all squares and both slider types ("fancy" magic bitboards).
     private static readonly MagicEntry[] BishopEntries = new MagicEntry[64];
     private static readonly MagicEntry[] RookEntries = new MagicEntry[64];
     private static readonly Bitboard[] AttackTable;
