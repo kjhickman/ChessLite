@@ -271,6 +271,24 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    [Arguments("8/8/8/8/8/8/6kK/Q7 w - - 0 1")]
+    [Arguments("8/8/8/8/8/8/6kK/Q7 b - - 0 1")]
+    [Arguments("8/8/8/8/8/8/1k6/1Q2K3 w - - 0 1")]
+    public async Task Probe_SideNotToMoveInCheck_Fails(string fen)
+    {
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+        var game = new Game(Fen.Parse(fen));
+        var before = (Fen.Format(game), game.Position.ZobristHash);
+        var rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
+
+        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+        await Assert.That(tables.ProbeRoot(game, hasRepeated: false, useRule50: true, rootMoves, out var count)).IsEqualTo(SyzygyRootTables.None);
+        await Assert.That(count).IsEqualTo(0);
+        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+    }
+
+    [Test]
     public async Task Probe_LeavesTheGameUnchanged()
     {
         using var tables = SyzygyTablebases.Load(ThreePieceTables);
