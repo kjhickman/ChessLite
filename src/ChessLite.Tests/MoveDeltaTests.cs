@@ -138,6 +138,34 @@ public class MoveDeltaTests
     }
 
     [Test]
+    [Arguments("4k3/8/8/8/8/8/8/5KR1 w - - 0 1", Square.f1, Square.g1, "f1 WhiteKing, g1 WhiteRook", "g1 WhiteKing, f1 WhiteRook")]
+    [Arguments("4k3/8/8/8/8/8/8/R1K5 w - - 0 1", Square.c1, Square.a1, "c1 WhiteKing, a1 WhiteRook", "c1 WhiteKing, d1 WhiteRook")]
+    [Arguments("4kr2/8/8/8/8/8/8/4K3 b - - 0 1", Square.e8, Square.f8, "e8 BlackKing, f8 BlackRook", "g8 BlackKing, f8 BlackRook")]
+    [Arguments("4k1r1/8/8/8/8/8/8/4K3 b - - 0 1", Square.e8, Square.g8, "e8 BlackKing, g8 BlackRook", "g8 BlackKing, f8 BlackRook")]
+    public async Task MakeMoveUnchecked_OverlappingChess960Castle_ReportsDeltaThatAppliesRemovedBeforeAdded(
+        string fen,
+        Square king,
+        Square rook,
+        string removed,
+        string added)
+    {
+        var game = new Game(Chess960.BuildPosition(fen, rook));
+        var board = new IncrementalBoard(game.Position);
+
+        game.MakeMoveUnchecked(Move.CreateCastle(king, rook), out var delta);
+        board.Apply(delta);
+
+        await Assert.That(Describe(delta)).IsEqualTo((removed, added));
+        board.Verify(game.Position);
+
+        game.UndoMove(out var undoDelta);
+        board.Apply(undoDelta);
+
+        await Assert.That(Describe(undoDelta)).IsEqualTo((added, removed));
+        board.Verify(game.Position);
+    }
+
+    [Test]
     public async Task MakeNullMove_InCheck_ThrowsWithoutChangingGame()
     {
         const string fen = "4r1k1/8/8/8/8/8/8/4K3 w - - 0 1";

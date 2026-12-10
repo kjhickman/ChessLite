@@ -70,7 +70,7 @@ internal class MoveExecutor
 
         var fromMask = Bitboard.Mask(from);
         var toMask = Bitboard.Mask(to);
-        var own = fromMask | toMask;
+        var own = fromMask ^ toMask;
         if (placed == piece)
         {
             position.GetMutablePieceBitboard(piece) ^= own;
@@ -82,7 +82,6 @@ internal class MoveExecutor
         }
 
         mailbox[(int)from] = PieceType.None;
-        mailbox[(int)to] = placed;
         var fromKey = Zobrist.GetPieceKey(piece, from);
         var toKey = Zobrist.GetPieceKey(placed, to);
         hash ^= fromKey ^ toKey;
@@ -97,13 +96,15 @@ internal class MoveExecutor
         {
             var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
             var (rookFrom, rookTo) = move.GetCastlingRookSquares();
-            var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
+            var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
-            own |= rookMask;
+            own ^= rookMask;
             mailbox[(int)rookFrom] = PieceType.None;
             mailbox[(int)rookTo] = rook;
             hash ^= Zobrist.GetPieceKey(rook, rookFrom) ^ Zobrist.GetPieceKey(rook, rookTo);
         }
+
+        mailbox[(int)to] = placed;
 
         if (movedByWhite)
         {
@@ -262,7 +263,7 @@ internal class MoveExecutor
 
         var fromMask = Bitboard.Mask(from);
         var toMask = Bitboard.Mask(to);
-        var own = fromMask | toMask;
+        var own = fromMask ^ toMask;
         if (placed == piece)
         {
             position.GetMutablePieceBitboard(piece) ^= own;
@@ -274,7 +275,6 @@ internal class MoveExecutor
         }
 
         mailbox[(int)to] = PieceType.None;
-        mailbox[(int)from] = piece;
 
         if (piece is PieceType.WhitePawn or PieceType.BlackPawn)
         {
@@ -299,12 +299,14 @@ internal class MoveExecutor
         {
             var rook = movedByWhite ? PieceType.WhiteRook : PieceType.BlackRook;
             var (rookFrom, rookTo) = previousMove.GetCastlingRookSquares();
-            var rookMask = Bitboard.Mask(rookFrom) | Bitboard.Mask(rookTo);
+            var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
             position.GetMutablePieceBitboard(rook) ^= rookMask;
-            own |= rookMask;
+            own ^= rookMask;
             mailbox[(int)rookTo] = PieceType.None;
             mailbox[(int)rookFrom] = rook;
         }
+
+        mailbox[(int)from] = piece;
 
         if (movedByWhite)
         {
