@@ -25,7 +25,7 @@ public class Chess960FenTests
     {
         var position = Fen.Parse(fen);
 
-        await Assert.That(CastlingRooks(position)).IsEqualTo(expectedRooks);
+        await Assert.That(Chess960.CastlingRooks(position)).IsEqualTo(expectedRooks);
     }
 
     [Test]
@@ -38,7 +38,7 @@ public class Chess960FenTests
         var fromXFen = Fen.Parse(xFen);
         var fromShredderFen = Fen.Parse(shredderFen);
 
-        await Assert.That(CastlingRooks(fromXFen)).IsEqualTo(CastlingRooks(fromShredderFen));
+        await Assert.That(Chess960.CastlingRooks(fromXFen)).IsEqualTo(Chess960.CastlingRooks(fromShredderFen));
         await Assert.That(fromXFen.ZobristHash).IsEqualTo(fromShredderFen.ZobristHash);
     }
 
@@ -55,7 +55,7 @@ public class Chess960FenTests
     {
         var position = Fen.Parse(fen);
 
-        await Assert.That(CastlingRooks(position)).IsEqualTo(expectedRooks);
+        await Assert.That(Chess960.CastlingRooks(position)).IsEqualTo(expectedRooks);
     }
 
     [Test]
@@ -119,7 +119,7 @@ public class Chess960FenTests
         var written = Fen.Format(game.Position);
 
         await Assert.That(CastlingField(written)).IsEqualTo(expectedRights);
-        await Assert.That(StateOf(Fen.Parse(written))).IsEqualTo(StateOf(game.Position));
+        await Assert.That(Chess960.StateOf(Fen.Parse(written))).IsEqualTo(Chess960.StateOf(game.Position));
     }
 
     [Test]
@@ -139,7 +139,7 @@ public class Chess960FenTests
     private static int WalkRoundTrips(Game game, int depth, List<string> mismatches)
     {
         var written = Fen.Format(game.Position);
-        if (StateOf(Fen.Parse(written)) != StateOf(game.Position))
+        if (Chess960.StateOf(Fen.Parse(written)) != Chess960.StateOf(game.Position))
         {
             mismatches.Add(written);
         }
@@ -165,11 +165,5 @@ public class Chess960FenTests
         return castles;
     }
 
-    private static (ulong Hash, CastlingRights Rights, string Rooks, string Pieces) StateOf(Position position) =>
-        (position.ZobristHash, position.CastlingRights, CastlingRooks(position), string.Join(' ', position.EnumeratePieces()));
-
     private static string CastlingField(string fen) => fen.Split(' ')[2];
-
-    private static string CastlingRooks(Position position) =>
-        $"{position.WhiteKingsideRook} {position.WhiteQueensideRook} {position.BlackKingsideRook} {position.BlackQueensideRook}";
 }

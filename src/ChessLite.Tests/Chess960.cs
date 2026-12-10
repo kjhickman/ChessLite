@@ -41,4 +41,10 @@ internal static class Chess960
 
         return setup.Build();
     }
+
+    internal static (ulong Hash, CastlingRights Rights, string Rooks, string Pieces) StateOf(Position position) =>
+        (position.ZobristHash, position.CastlingRights, CastlingRooks(position), string.Join(' ', position.EnumeratePieces()));
+
+    internal static string CastlingRooks(Position position) =>
+        $"{position.WhiteKingsideRook} {position.WhiteQueensideRook} {position.BlackKingsideRook} {position.BlackQueensideRook}";
 }

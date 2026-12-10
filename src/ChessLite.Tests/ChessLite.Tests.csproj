@@ -16,4 +16,8 @@
     <ProjectReference Include="..\ChessLite\ChessLite.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="chess960.perft" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
