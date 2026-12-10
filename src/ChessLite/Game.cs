@@ -213,6 +213,10 @@ public class Game
     /// <remarks>
     /// Validates only the specified candidate and does not generate the other legal moves.
     /// Returns <c>false</c> for squares that are not on the board instead of throwing.
+    /// A king move of two or more files to its castling square matches the castle, even when that square holds the castling rook.
+    /// A Chess960 castle that moves its king one file, or not at all, has no squares of its own:
+    /// a king step with the same squares matches the king step, and the castle is matched only by
+    /// <see cref="TryMakeMove(Move)"/> or <see cref="MakeMove(Move)"/>.
     /// </remarks>
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
     {
@@ -295,6 +299,10 @@ public class Game
     /// </summary>
     /// <param name="move">The move to make.</param>
     /// <returns><see langword="true"/> when the move was legal and made; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// A castling move matches the legal castle with the same king squares and castle type, so a Chess960 castle
+    /// is never taken for a king step that shares its squares. Any other move matches by its squares and promotion piece.
+    /// </remarks>
     public bool TryMakeMove(Move move)
     {
         if (!TryResolveMove(move, out var legalMove))
@@ -328,6 +336,11 @@ public class Game
         {
             legalMove = Move.NullMove;
             return false;
+        }
+
+        if (move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
+        {
+            return MoveGeneration.TryGetLegalCastle(Position, move, out legalMove);
         }
 
         return TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out legalMove);

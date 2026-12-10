@@ -106,6 +106,10 @@ public readonly struct Move : IEquatable<Move>
         get => SpecialMoveType == SpecialMoveType.EnPassant ? (Square)((int)To ^ 8) : To;
     }
 
+    internal bool IsCastleAmbiguousBySquares =>
+        SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle
+        && Math.Abs(To.GetFile() - From.GetFile()) < 2;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal (Square From, Square To) GetCastlingRookSquares()
     {
