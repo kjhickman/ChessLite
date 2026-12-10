@@ -80,20 +80,6 @@ public class MakeMoveTests
     }
 
     [Test]
-    public async Task Move_NullMove_EqualsDefaultMove()
-    {
-        await Assert.That(Move.NullMove).IsEqualTo(default(Move));
-    }
-
-    [Test]
-    public async Task Move_ToString_KnightPromotion_UsesUciKnightLetter()
-    {
-        var move = Move.CreatePromotion(Square.e7, Square.e8, PieceType.WhitePawn, PromotedPieceType.Knight);
-
-        await Assert.That(move.ToString()).IsEqualTo("e7e8n");
-    }
-
-    [Test]
     public async Task MakeMove_CastlingKingsideWhite_UpdatesKingAndRookPositions()
     {
         const string fen = "3k4/8/8/8/8/8/8/4K2R w K - 0 1";

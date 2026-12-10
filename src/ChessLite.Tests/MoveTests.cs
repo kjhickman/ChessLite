@@ -7,6 +7,20 @@ namespace ChessLite.Tests;
 public class MoveTests
 {
     [Test]
+    public async Task NullMove_ComparedWithDefault_IsEqual()
+    {
+        await Assert.That(Move.NullMove).IsEqualTo(default(Move));
+    }
+
+    [Test]
+    public async Task ToString_KnightPromotion_UsesUciKnightLetter()
+    {
+        var move = Move.CreatePromotion(Square.e7, Square.e8, PieceType.WhitePawn, PromotedPieceType.Knight);
+
+        await Assert.That(move.ToString()).IsEqualTo("e7e8n");
+    }
+
+    [Test]
     public async Task CaptureSquare_WhiteEnPassant_ReturnsSquareBehindTarget()
     {
         var game = new Game(Fen.Parse("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"));
