@@ -79,18 +79,7 @@ internal static class PgnParser
 
             _game.ResetPositionOwned(Fen.Parse(fen));
             var initialPosition = _game.Position.Clone();
-            var initialFen = Fen.Format(initialPosition);
-            if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
-            {
-                _headers.Remove("SetUp");
-                _headers.Remove("FEN");
-            }
-            else
-            {
-                _headers["SetUp"] = "1";
-                _headers["FEN"] = initialFen;
-            }
-
+            PgnHeader.NormalizeSetUp(_headers, initialPosition);
             return initialPosition;
         }
 

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ChessLite.Movement;
+using ChessLite.Primitives;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
@@ -139,18 +140,7 @@ public static class Pgn
             normalizedHeaders.TryAdd("Variant", "Chess960");
         }
 
-        var initialFen = Fen.Format(initialPosition);
-        if (initialFen.Equals(Constants.StartingPosition, StringComparison.Ordinal))
-        {
-            normalizedHeaders.Remove("SetUp");
-            normalizedHeaders.Remove("FEN");
-        }
-        else
-        {
-            normalizedHeaders["SetUp"] = "1";
-            normalizedHeaders["FEN"] = initialFen;
-        }
-
+        PgnHeader.NormalizeSetUp(normalizedHeaders, initialPosition);
         return new PgnRecord(
             initialPosition,
             game.Position.Clone(),
@@ -236,6 +226,38 @@ internal readonly record struct PgnTagError(string? Message, string? ParameterNa
 internal static class PgnHeader
 {
     private static readonly string[] SupportedVariants = ["Standard", "Chess960", "Fischerandom"];
+    private static readonly Position StartingPosition = new();
+
+    internal static void NormalizeSetUp(Dictionary<string, string> headers, Position initialPosition)
+    {
+        if (IsStartingPosition(initialPosition))
+        {
+            headers.Remove("SetUp");
+            headers.Remove("FEN");
+            return;
+        }
+
+        headers["SetUp"] = "1";
+        headers["FEN"] = Fen.Format(initialPosition);
+    }
+
+    private static bool IsStartingPosition(Position position)
+    {
+        for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
+        {
+            if (position.GetPieceBitboard(piece) != StartingPosition.GetPieceBitboard(piece))
+            {
+                return false;
+            }
+        }
+
+        return position.WhiteToMove == StartingPosition.WhiteToMove
+            && position.CastlingRights == StartingPosition.CastlingRights
+            && position.CastlingLayout == StartingPosition.CastlingLayout
+            && position.EnPassantTarget == StartingPosition.EnPassantTarget
+            && position.HalfmoveClock == StartingPosition.HalfmoveClock
+            && position.FullmoveNumber == StartingPosition.FullmoveNumber;
+    }
 
     internal static PgnTagError Check(string? name, string? value)
     {
