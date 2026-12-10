@@ -1,4 +1,6 @@
+using ChessLite.Movement;
 using ChessLite.Parsing;
+using ChessLite.Primitives;
 using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
@@ -72,7 +74,7 @@ public class PgnTests
     [Test]
     public async Task Parse_WhenVariantTagProvided_Throws()
     {
-        const string pgn = "[Variant \"Chess960\"]\n\n1. e4 e5";
+        const string pgn = "[Variant \"Crazyhouse\"]\n\n1. e4 e5";
 
         var exception = Assert.Throws<NotSupportedException>(() => Pgn.Parse(pgn));
 
@@ -178,6 +180,64 @@ public class PgnTests
     }
 
     [Test]
+    [Arguments("Chess960")]
+    [Arguments("chess960")]
+    [Arguments("Fischerandom")]
+    [Arguments("fischerandom")]
+    public async Task Parse_WithChess960Variant_PreservesHeader(string variant)
+    {
+        var pgn = $"[Variant \"{variant}\"]\n\n1. e4 *";
+
+        var record = Pgn.Parse(pgn);
+
+        await Assert.That(record.Headers["Variant"]).IsEqualTo(variant);
+        await Assert.That(record.Mainline.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task FromGame_WithChess960VariantHeader_PreservesHeader()
+    {
+        var headers = new[] { new KeyValuePair<string, string>("Variant", "Chess960") };
+
+        var record = Pgn.FromGame(new Game(), headers: headers);
+
+        await Assert.That(record.Headers["Variant"]).IsEqualTo("Chess960");
+    }
+
+    [Test]
+    public async Task Format_Chess960GameWithCastles_RoundTripsRecord()
+    {
+        const string input = """
+            [Event "Chess960 casual"]
+            [Result "*"]
+            [Variant "Chess960"]
+            [SetUp "1"]
+            [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1"]
+
+            1. O-O-O O-O 2. Kb1 Kh8 *
+            """;
+        var record = Pgn.Parse(input);
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(record.Mainline[0]).IsEqualTo(Move.CreateCastle(Square.b1, Square.a1));
+        await Assert.That(record.Mainline[1]).IsEqualTo(Move.CreateCastle(Square.b8, Square.h8));
+        await Assert.That(Fen.Format(record.FinalPosition)).IsEqualTo("r4r1k/pppppppp/8/8/8/8/PPPPPPPP/1K1R3R w - - 4 3");
+        await Assert.That(formatted).IsEqualTo("""
+            [Event "Chess960 casual"]
+            [Result "*"]
+            [Variant "Chess960"]
+            [SetUp "1"]
+            [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
+
+            1. O-O-O O-O 2. Kb1 Kh8 *
+            """);
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
+        await Assert.That(reparsed.FinalPosition.ZobristHash).IsEqualTo(record.FinalPosition.ZobristHash);
+    }
+
+    [Test]
     public async Task Parse_WhenHeaderNameContainsInvalidCharacter_Throws()
     {
         const string pgn = "[Bad-Name \"value\"]\n\n*";
@@ -265,7 +325,7 @@ public class PgnTests
     public async Task FromGame_WhenUnsupportedVariantHeaderProvided_Throws()
     {
         var game = new Game();
-        var headers = new[] { new KeyValuePair<string, string>("Variant", "Chess960") };
+        var headers = new[] { new KeyValuePair<string, string>("Variant", "Crazyhouse") };
 
         var exception = Assert.Throws<NotSupportedException>(() => Pgn.FromGame(game, headers: headers));
 

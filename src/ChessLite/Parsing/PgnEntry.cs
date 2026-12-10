@@ -34,8 +34,8 @@ public sealed class PgnEntry
     /// <remarks>
     /// The tags are not normalized: a missing <c>Result</c> tag stays missing, and a <c>FEN</c> value is the
     /// source text, which is not validated. When a tag name repeats, the first value is kept. A well-formed tag
-    /// pair that makes <see cref="Parse"/> fail, such as a <c>Variant</c> other than <c>Standard</c>, is still
-    /// listed, and a malformed one is left out.
+    /// pair that makes <see cref="Parse"/> fail, such as a <c>Variant</c> other than <c>Standard</c>,
+    /// <c>Chess960</c>, or <c>Fischerandom</c>, is still listed, and a malformed one is left out.
     /// </remarks>
     public IReadOnlyDictionary<string, string> Headers => _headers;
 
