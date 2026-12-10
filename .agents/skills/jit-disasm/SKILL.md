@@ -20,7 +20,7 @@ Read the generated code for the methods a profile shows as hot, and use your own
   ```bash
   dotnet build -c Release src/ChessLite.Benchmarks
   DOTNET_JitDisasm='Generate' DOTNET_JitStdOutFile=/path/outside/repo/jit.txt \
-    dotnet src/ChessLite.Benchmarks/bin/Release/net11.0/ChessLite.Benchmarks.dll \
+    dotnet src/ChessLite.Benchmarks/bin/Release/net10.0/ChessLite.Benchmarks.dll \
     --filter '*PerftBenchmarks*' --job short --inProcess
   ```
 
