@@ -19,7 +19,7 @@ public class MakeMoveTests
         var position = game.Position;
         var originalHash = position.ZobristHash;
 
-        var moves = new Move[218];
+        var moves = new Move[MoveGeneration.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
 
         for (var i = 0; i < moveCount; i++)

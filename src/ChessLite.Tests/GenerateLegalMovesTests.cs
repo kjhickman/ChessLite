@@ -13,7 +13,7 @@ public class GenerateLegalMovesTests
     {
         var position = new Position();
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
 
         await Assert.That(moveCount).IsEqualTo(20);
@@ -24,7 +24,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1");
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
 
         await Assert.That(moveCount).IsEqualTo(218);
@@ -35,9 +35,9 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1PP2/2N2N2/PPPP2PP/R1BQK2R w KQkq - 2 6");
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
-        var movesArray = moves.ToArray();
+        var movesArray = moves[..moveCount].ToArray();
 
         await Assert.That(moveCount).IsEqualTo(37);
         await Assert.That(movesArray).DoesNotContain(x => x.SpecialMoveType == SpecialMoveType.LongCastle);
@@ -48,9 +48,9 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqkbnr/pppp1ppp/8/4p3/2B1P3/3P1N2/PPn2PPP/RNBQK2R w KQkq - 0 5");
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
-        var movesArray = moves.ToArray();
+        var movesArray = moves[..moveCount].ToArray();
 
         await Assert.That(moveCount).IsEqualTo(4);
         await Assert.That(movesArray).DoesNotContain(x => x.SpecialMoveType == SpecialMoveType.ShortCastle);
@@ -61,9 +61,9 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqk1nr/pppp1ppp/2n5/4p3/1b2P3/2NP4/PPP2PPP/R1BQKBNR w KQkq - 3 4");
 
-        Span<Move> moves = stackalloc Move[218];
-        MoveGeneration.GenerateLegalMoves(position, moves);
-        var movesArray = moves.ToArray();
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
+        var movesArray = moves[..moveCount].ToArray();
 
         await Assert.That(movesArray).DoesNotContain(x => x.From == Square.c3);
     }
@@ -73,9 +73,9 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1");
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
-        var movesArray = moves.ToArray();
+        var movesArray = moves[..moveCount].ToArray();
 
         await Assert.That(moveCount).IsEqualTo(7);
         await Assert.That(movesArray).Contains(x => x.SpecialMoveType == SpecialMoveType.EnPassant);

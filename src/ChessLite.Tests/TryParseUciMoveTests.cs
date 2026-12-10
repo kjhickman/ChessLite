@@ -29,7 +29,7 @@ public class TryParseUciMoveTests
     public async Task TryParseUciMove_LegalText_ReturnsGeneratedMove(string fen, string uci)
     {
         var game = new Game(Fen.Parse(fen));
-        var legalMoves = new Move[218];
+        var legalMoves = new Move[MoveGeneration.MaxLegalMoves];
         var count = game.WriteLegalMoves(legalMoves);
         var generated = legalMoves[..count].Where(m => m.ToString() == uci).ToArray();
 
@@ -63,7 +63,7 @@ public class TryParseUciMoveTests
     public async Task TryParseUciMove_EveryGeneratedMove_RoundTripsToSameMove(string fen)
     {
         var game = new Game(Fen.Parse(fen));
-        var legalMoves = new Move[218];
+        var legalMoves = new Move[MoveGeneration.MaxLegalMoves];
         var count = game.WriteLegalMoves(legalMoves);
         var mismatches = new List<string>();
 

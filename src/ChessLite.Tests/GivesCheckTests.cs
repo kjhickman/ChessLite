@@ -250,7 +250,7 @@ public class GivesCheckTests
     public async Task GivesCheck_AfterWarmup_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("r3k3/1P6/8/3pP3/8/8/8/R3K2R w KQ d6 0 1"));
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var legalMoves = moves[..game.WriteLegalMoves(moves)];
         _ = CountCheckingMoves(game.Position, legalMoves);
 
