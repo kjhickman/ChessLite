@@ -125,29 +125,28 @@ internal static class FenParser
                 continue;
             }
 
-            if (file >= 8)
+            if (file >= 8 || !Notation.TryParsePiece(c, out var piece))
             {
                 return false;
             }
 
-            var square = SquareExtensions.FromRankFile(rank, file++);
-            var mask = Bitboard.Mask(square);
-            switch (c)
+            var mask = Bitboard.Mask(SquareExtensions.FromRankFile(rank, file++));
+            switch (piece)
             {
-                case 'P': setup.WhitePawns |= mask; break;
-                case 'N': setup.WhiteKnights |= mask; break;
-                case 'B': setup.WhiteBishops |= mask; break;
-                case 'R': setup.WhiteRooks |= mask; break;
-                case 'Q': setup.WhiteQueens |= mask; break;
-                case 'K': setup.WhiteKing |= mask; break;
-                case 'p': setup.BlackPawns |= mask; break;
-                case 'n': setup.BlackKnights |= mask; break;
-                case 'b': setup.BlackBishops |= mask; break;
-                case 'r': setup.BlackRooks |= mask; break;
-                case 'q': setup.BlackQueens |= mask; break;
-                case 'k': setup.BlackKing |= mask; break;
-                default: return false;
+                case PieceType.WhitePawn: setup.WhitePawns |= mask; break;
+                case PieceType.WhiteKnight: setup.WhiteKnights |= mask; break;
+                case PieceType.WhiteBishop: setup.WhiteBishops |= mask; break;
+                case PieceType.WhiteRook: setup.WhiteRooks |= mask; break;
+                case PieceType.WhiteQueen: setup.WhiteQueens |= mask; break;
+                case PieceType.WhiteKing: setup.WhiteKing |= mask; break;
+                case PieceType.BlackPawn: setup.BlackPawns |= mask; break;
+                case PieceType.BlackKnight: setup.BlackKnights |= mask; break;
+                case PieceType.BlackBishop: setup.BlackBishops |= mask; break;
+                case PieceType.BlackRook: setup.BlackRooks |= mask; break;
+                case PieceType.BlackQueen: setup.BlackQueens |= mask; break;
+                case PieceType.BlackKing: setup.BlackKing |= mask; break;
             }
+
             previousWasDigit = false;
         }
 
@@ -259,19 +258,12 @@ internal static class FenParser
         {
             return true;
         }
-        if (value.Length != 2)
+        if (!Notation.TryParseSquare(value, out var target))
         {
             return false;
         }
 
-        var file = value[0] - 'a';
-        var rank = value[1] - '1';
-        if (file is < 0 or > 7 || rank is < 0 or > 7)
-        {
-            return false;
-        }
-
-        setup.EnPassantTarget = SquareExtensions.FromRankFile(rank, file);
+        setup.EnPassantTarget = target;
         return true;
     }
 }

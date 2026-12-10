@@ -47,7 +47,7 @@ internal static class FenWriter
                     emptyCount = 0;
                 }
 
-                builder.Append(PieceToChar(piece));
+                builder.Append(Notation.GetPieceLetter(piece));
             }
 
             if (emptyCount > 0)
@@ -103,29 +103,7 @@ internal static class FenWriter
             return;
         }
 
-        var file = (int)enPassantTarget % 8;
-        var rank = (int)enPassantTarget / 8;
-        builder.Append((char)('a' + file));
-        builder.Append((char)('1' + rank));
-    }
-
-    private static char PieceToChar(PieceType pieceType)
-    {
-        return pieceType switch
-        {
-            PieceType.WhitePawn => 'P',
-            PieceType.WhiteKnight => 'N',
-            PieceType.WhiteBishop => 'B',
-            PieceType.WhiteRook => 'R',
-            PieceType.WhiteQueen => 'Q',
-            PieceType.WhiteKing => 'K',
-            PieceType.BlackPawn => 'p',
-            PieceType.BlackKnight => 'n',
-            PieceType.BlackBishop => 'b',
-            PieceType.BlackRook => 'r',
-            PieceType.BlackQueen => 'q',
-            PieceType.BlackKing => 'k',
-            _ => throw new ArgumentOutOfRangeException(nameof(pieceType), pieceType, "Invalid piece type."),
-        };
+        builder.Append(Notation.GetFileLetter(enPassantTarget.GetFile()));
+        builder.Append(Notation.GetRankDigit(enPassantTarget.GetRank()));
     }
 }
