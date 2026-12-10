@@ -1,4 +1,4 @@
-using System.Text;
+using System.Globalization;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -6,19 +6,24 @@ namespace ChessLite.Parsing;
 
 internal static class FenWriter
 {
+    private const int MaxLength = 128;
+
     internal static string Format(Position position)
     {
-        var builder = new StringBuilder();
-        AppendPiecePlacement(builder, position);
-        builder.Append(position.WhiteToMove ? " w " : " b ");
-        AppendCastlingRights(builder, position);
-        builder.Append(' ');
-        AppendEnPassant(builder, position.EnPassantTarget);
-        builder.Append(' ');
-        builder.Append(position.HalfmoveClock);
-        builder.Append(' ');
-        builder.Append(position.FullmoveNumber);
-        return builder.ToString();
+        Span<char> fen = stackalloc char[MaxLength];
+        var length = 0;
+        AppendPiecePlacement(fen, ref length, position);
+        fen[length++] = ' ';
+        fen[length++] = position.WhiteToMove ? 'w' : 'b';
+        fen[length++] = ' ';
+        AppendCastlingRights(fen, ref length, position);
+        fen[length++] = ' ';
+        AppendEnPassant(fen, ref length, position.EnPassantTarget);
+        fen[length++] = ' ';
+        AppendNumber(fen, ref length, position.HalfmoveClock);
+        fen[length++] = ' ';
+        AppendNumber(fen, ref length, position.FullmoveNumber);
+        return new string(fen[..length]);
     }
 
     internal static string Format(Game game)
@@ -26,7 +31,7 @@ internal static class FenWriter
         return Format(game.Position);
     }
 
-    private static void AppendPiecePlacement(StringBuilder builder, Position position)
+    private static void AppendPiecePlacement(Span<char> fen, ref int length, Position position)
     {
         for (var rank = 7; rank >= 0; rank--)
         {
@@ -43,42 +48,42 @@ internal static class FenWriter
 
                 if (emptyCount > 0)
                 {
-                    builder.Append(emptyCount);
+                    fen[length++] = (char)('0' + emptyCount);
                     emptyCount = 0;
                 }
 
-                builder.Append(Notation.GetPieceLetter(piece));
+                fen[length++] = Notation.GetPieceLetter(piece);
             }
 
             if (emptyCount > 0)
             {
-                builder.Append(emptyCount);
+                fen[length++] = (char)('0' + emptyCount);
             }
 
             if (rank > 0)
             {
-                builder.Append('/');
+                fen[length++] = '/';
             }
         }
     }
 
-    private static void AppendCastlingRights(StringBuilder builder, Position position)
+    private static void AppendCastlingRights(Span<char> fen, ref int length, Position position)
     {
         if (position.CastlingRights == CastlingRights.None)
         {
-            builder.Append('-');
+            fen[length++] = '-';
             return;
         }
 
         var whiteKing = position.WhiteKing.GetFirstSquare();
         var blackKing = position.BlackKing.GetFirstSquare();
-        AppendCastlingRight(builder, position.WhiteKingsideRook, position.WhiteRooks, whiteKing, 'K');
-        AppendCastlingRight(builder, position.WhiteQueensideRook, position.WhiteRooks, whiteKing, 'Q');
-        AppendCastlingRight(builder, position.BlackKingsideRook, position.BlackRooks, blackKing, 'k');
-        AppendCastlingRight(builder, position.BlackQueensideRook, position.BlackRooks, blackKing, 'q');
+        AppendCastlingRight(fen, ref length, position.WhiteKingsideRook, position.WhiteRooks, whiteKing, 'K');
+        AppendCastlingRight(fen, ref length, position.WhiteQueensideRook, position.WhiteRooks, whiteKing, 'Q');
+        AppendCastlingRight(fen, ref length, position.BlackKingsideRook, position.BlackRooks, blackKing, 'k');
+        AppendCastlingRight(fen, ref length, position.BlackQueensideRook, position.BlackRooks, blackKing, 'q');
     }
 
-    private static void AppendCastlingRight(StringBuilder builder, Square rook, Bitboard rooks, Square king, char outermostLetter)
+    private static void AppendCastlingRight(Span<char> fen, ref int length, Square rook, Bitboard rooks, Square king, char outermostLetter)
     {
         if (rook == Square.None)
         {
@@ -87,23 +92,28 @@ internal static class FenWriter
 
         if (CastlingLayout.FindOutermostRook(rooks, king, kingside: rook > king) == rook)
         {
-            builder.Append(outermostLetter);
+            fen[length++] = outermostLetter;
             return;
         }
 
-        var fileA = char.IsAsciiLetterUpper(outermostLetter) ? 'A' : 'a';
-        builder.Append((char)(fileA + rook.GetFile()));
+        var file = Notation.GetFileLetter(rook.GetFile());
+        fen[length++] = char.IsAsciiLetterUpper(outermostLetter) ? char.ToUpperInvariant(file) : file;
     }
 
-    private static void AppendEnPassant(StringBuilder builder, Square enPassantTarget)
+    private static void AppendEnPassant(Span<char> fen, ref int length, Square enPassantTarget)
     {
         if (enPassantTarget == Square.None)
         {
-            builder.Append('-');
+            fen[length++] = '-';
             return;
         }
 
-        builder.Append(Notation.GetFileLetter(enPassantTarget.GetFile()));
-        builder.Append(Notation.GetRankDigit(enPassantTarget.GetRank()));
+        length += Notation.WriteSquare(enPassantTarget, fen[length..]);
+    }
+
+    private static void AppendNumber(Span<char> fen, ref int length, int value)
+    {
+        value.TryFormat(fen[length..], out var written, provider: CultureInfo.InvariantCulture);
+        length += written;
     }
 }

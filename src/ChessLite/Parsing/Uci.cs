@@ -8,6 +8,8 @@ namespace ChessLite.Parsing;
 /// </summary>
 public static class Uci
 {
+    private const int MaxLength = 5;
+
     /// <summary>
     /// Formats a move in UCI notation, in standard or Chess960 form.
     /// </summary>
@@ -25,11 +27,17 @@ public static class Uci
     /// </returns>
     public static string Format(Move move, bool chess960)
     {
-        if (!chess960 || move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
+        var to = chess960 && move.SpecialMoveType is (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
+            ? move.GetCastlingRookSquares().From
+            : move.To;
+        Span<char> uci = stackalloc char[MaxLength];
+        var length = Notation.WriteSquare(move.From, uci);
+        length += Notation.WriteSquare(to, uci[length..]);
+        if (move.PromotedPieceType != PromotedPieceType.None)
         {
-            return move.ToString();
+            uci[length++] = Notation.GetPromotionLetter(move.PromotedPieceType, lowercase: true);
         }
 
-        return $"{move.From}{move.GetCastlingRookSquares().From}";
+        return new string(uci[..length]);
     }
 }
