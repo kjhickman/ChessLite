@@ -179,9 +179,7 @@ internal static class PgnWriter
 
         if (pieceChar != '\0')
         {
-            var ambiguousCount = 0;
-            var fromFile = GetFile(move.From);
-            var fromRank = GetRank(move.From);
+            Bitboard otherOrigins = 0;
             for (var i = 0; i < moveCount; i++)
             {
                 var candidate = moves[i];
@@ -205,20 +203,15 @@ internal static class PgnWriter
                     continue;
                 }
 
-                ambiguousCount++;
-                if (GetFile(candidate.From) != fromFile)
-                {
-                    requiresFile = true;
-                }
-                else
-                {
-                    requiresRank = true;
-                }
+                otherOrigins |= Bitboard.Mask(candidate.From);
             }
 
-            if (ambiguousCount > 0 && !requiresFile && !requiresRank)
+            if (otherOrigins.IsNotEmpty())
             {
-                requiresFile = true;
+                var sharesFile = otherOrigins.Intersects(Constants.FileA << GetFile(move.From));
+                var sharesRank = otherOrigins.Intersects(Bitboard.GetRankMask(GetRank(move.From)));
+                requiresFile = !sharesFile || sharesRank;
+                requiresRank = sharesFile;
             }
         }
 
