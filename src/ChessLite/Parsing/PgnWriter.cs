@@ -191,7 +191,7 @@ internal static class PgnWriter
             for (var i = 0; i < moveCount; i++)
             {
                 var candidate = moves[i];
-                if (candidate == move)
+                if (candidate == move || candidate.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
                 {
                     continue;
                 }
