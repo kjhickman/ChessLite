@@ -171,20 +171,7 @@ public readonly struct Move : IEquatable<Move>
     /// Returns the move in UCI (Universal Chess Interface) notation.
     /// </summary>
     /// <returns>A string in the format "e2e4" or "e7e8q" for promotions.</returns>
-    public override string ToString()
-    {
-        var promotion = PromotedPieceType switch
-        {
-            PromotedPieceType.None => string.Empty,
-            PromotedPieceType.Knight => "n",
-            PromotedPieceType.Bishop => "b",
-            PromotedPieceType.Rook => "r",
-            PromotedPieceType.Queen => "q",
-            _ => throw new ArgumentOutOfRangeException(),
-        };
-
-        return $"{From}{To}{promotion}";
-    }
+    public override string ToString() => Parsing.Uci.Format(this, chess960: false);
 
     /// <summary>
     /// Gets a null move, used for null move pruning in search algorithms.
