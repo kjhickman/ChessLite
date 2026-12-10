@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Parsing;
+using ChessLite.State;
 using ChessLite.Syzygy;
 
 namespace ChessLite.Benchmarks;
@@ -31,23 +32,23 @@ public class SyzygyProbeBenchmarks
     ];
 
     private SyzygyTablebases _tables = null!;
-    private Game[] _games = null!;
+    private Position[] _positions = null!;
 
     [GlobalSetup]
     public void Setup()
     {
         _tables = SyzygyTablebases.Load(Path.Combine(AppContext.BaseDirectory, "TestData", "Syzygy"));
-        _games = DecompressingPositions.Select(fen => new Game(Fen.Parse(fen))).ToArray();
-        if (_games.Length != PositionCount)
+        _positions = DecompressingPositions.Select(fen => Fen.Parse(fen)).ToArray();
+        if (_positions.Length != PositionCount)
         {
-            throw new InvalidOperationException($"Expected {PositionCount} positions, found {_games.Length}.");
+            throw new InvalidOperationException($"Expected {PositionCount} positions, found {_positions.Length}.");
         }
 
-        foreach (var game in _games)
+        foreach (var position in _positions)
         {
-            if (!_tables.TryProbeWdl(game, out _))
+            if (!_tables.TryProbeWdl(position, out _))
             {
-                throw new InvalidOperationException($"No Syzygy table covers {Fen.Format(game)}.");
+                throw new InvalidOperationException($"No Syzygy table covers {Fen.Format(position)}.");
             }
         }
     }
@@ -62,9 +63,9 @@ public class SyzygyProbeBenchmarks
     public int TryProbeWdl()
     {
         var sum = 0;
-        foreach (var game in _games)
+        foreach (var position in _positions)
         {
-            _tables.TryProbeWdl(game, out var wdl);
+            _tables.TryProbeWdl(position, out var wdl);
             sum += (int)wdl;
         }
 

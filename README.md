@@ -78,7 +78,7 @@ using ChessLite.Syzygy;
 
 // Separate several directories with Path.PathSeparator
 using var tables = SyzygyTablebases.Load("/path/to/syzygy");
-var endgame = new Game(Fen.Parse("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"));
+var endgame = Fen.Parse("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
 
 // Win, draw, or loss for the side to move, and plies to the next capture or pawn move
 if (tables.TryProbeWdl(endgame, out var wdl) && tables.TryProbeDtz(endgame, out var dtz))
@@ -86,9 +86,11 @@ if (tables.TryProbeWdl(endgame, out var wdl) && tables.TryProbeDtz(endgame, out 
     Console.WriteLine($"{wdl} {dtz}");
 }
 
-// Rank every legal move; the highest rank keeps the best result, and all wins within the fifty-move rule share it
+// Rank every legal move; the highest rank keeps the best result, and all wins within the fifty-move rule share it.
+// ProbeRoot takes a Game because the game's history counts a repeating move as a draw.
+var game = new Game(endgame);
 Span<SyzygyRootMove> rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
-if (tables.ProbeRoot(endgame, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount) != SyzygyRootTables.None)
+if (tables.ProbeRoot(game, hasRepeated: false, useRule50: true, rootMoves, out var rootMoveCount) != SyzygyRootTables.None)
 {
     var best = rootMoves[..rootMoveCount].ToArray().MaxBy(rootMove => rootMove.Rank);
 }

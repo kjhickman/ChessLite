@@ -646,6 +646,13 @@ public class Game
         ResetRepetitionTable();
     }
 
+    internal void ResetPositionCopiedFrom(Position source)
+    {
+        Position.CopyFrom(source);
+        _moveExecutor.ClearMoveHistory();
+        ResetRepetitionTable();
+    }
+
     internal void ResetRepetitionTable()
     {
         _currentPly = 1;
