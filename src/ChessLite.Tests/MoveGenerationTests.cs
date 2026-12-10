@@ -84,8 +84,8 @@ public class GenerateLegalMovesTests
     private static readonly Move Sentinel = Move.CreateCapture(Square.h8, Square.h8, PieceType.BlackKing, PieceType.WhiteKing);
 
     [Test]
-    [Arguments("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")]
-    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1")]
+    [Arguments(KnownFens.Initial)]
+    [Arguments(KnownFens.Kiwipete)]
     [Arguments("1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1")]
     [Arguments("r1r1k3/1P6/8/8/8/8/8/4K3 w - - 0 1")]
     [Arguments("4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1")]

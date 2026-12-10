@@ -7,8 +7,6 @@ namespace ChessLite.Tests;
 
 public class GivesCheckTests
 {
-    private const string InitialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
     [Test]
     [Arguments("8/8/8/3k4/8/8/4P3/K7 w - - 0 1", "e2e4", "e2e3")]
     [Arguments("7k/8/8/8/4p3/3P4/3K4/8 b - - 0 1", "e4e3", "e4d3")]
@@ -174,7 +172,7 @@ public class GivesCheckTests
     }
 
     [Test]
-    [Arguments(InitialFen, "g1f3")]
+    [Arguments(KnownFens.Initial, "g1f3")]
     [Arguments("4k3/8/8/8/8/8/r7/R3K3 w - - 6 12", "a1a2")]
     [Arguments("4k3/P7/8/8/8/8/8/7K w - - 2 15", "a7a8q")]
     [Arguments("8/6K1/8/8/2pP4/8/1b6/7k b - d3 0 1", "c4d3")]
@@ -213,8 +211,8 @@ public class GivesCheckTests
     }
 
     [Test]
-    [Arguments(InitialFen, 3)]
-    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", 2)]
+    [Arguments(KnownFens.Initial, 3)]
+    [Arguments(KnownFens.Kiwipete, 2)]
     [Arguments("1r2k3/P1P3P1/8/8/8/8/1p2p2p/4K1R1 w - - 0 1", 2)]
     [Arguments("8/8/8/R2Pp2k/8/8/8/7K w - e6 0 1", 3)]
     [Arguments("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", 2)]

@@ -7,8 +7,6 @@ namespace ChessLite.Tests;
 
 public class MoveDeltaTests
 {
-    private const string StartingFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    private const string KiwipeteFen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
     private const string WhiteEnPassantFen = "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1";
     private const string BlackEnPassantFen = "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1";
     private const string WhiteCastlingFen = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
@@ -25,9 +23,9 @@ public class MoveDeltaTests
     ];
 
     [Test]
-    [Arguments(StartingFen, "g1f3", "g1 WhiteKnight", "f3 WhiteKnight")]
+    [Arguments(KnownFens.Initial, "g1f3", "g1 WhiteKnight", "f3 WhiteKnight")]
     [Arguments(WhiteCastlingFen, "e1f1", "e1 WhiteKing", "f1 WhiteKing")]
-    [Arguments(StartingFen, "e2e4", "e2 WhitePawn", "e4 WhitePawn")]
+    [Arguments(KnownFens.Initial, "e2e4", "e2 WhitePawn", "e4 WhitePawn")]
     [Arguments(CaptureFen, "d4e5", "d4 WhiteBishop, e5 BlackKnight", "e5 WhiteBishop")]
     [Arguments(WhiteEnPassantFen, "d5e6", "d5 WhitePawn, e5 BlackPawn", "e6 WhitePawn")]
     [Arguments(BlackEnPassantFen, "d4e3", "d4 BlackPawn, e4 WhitePawn", "e3 BlackPawn")]
@@ -182,13 +180,13 @@ public class MoveDeltaTests
         var game = new Game();
 
         await Assert.That(Assert.Throws<InvalidOperationException>(() => game.UndoMove(out _))).IsNotNull();
-        await Assert.That(Fen.Format(game)).IsEqualTo(StartingFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
 
         game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight), out var delta);
         game.UndoMove(out var undoDelta);
         await Assert.That(undoDelta.Removed).IsEqualTo(delta.Added);
         await Assert.That(undoDelta.Added).IsEqualTo(delta.Removed);
-        await Assert.That(Fen.Format(game)).IsEqualTo(StartingFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
     }
 
     [Test]
@@ -219,7 +217,7 @@ public class MoveDeltaTests
         await Assert.That(Fen.Format(game)).IsEqualTo(afterPush);
         game.UndoMove(out var undoPush);
         await Assert.That(Describe(undoPush)).IsEqualTo(("e4 WhitePawn", "e2 WhitePawn"));
-        await Assert.That(Fen.Format(game)).IsEqualTo(StartingFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
         await Assert.That(game.GetMoveHistory()).IsEmpty();
     }
 
@@ -289,12 +287,12 @@ public class MoveDeltaTests
     }
 
     [Test]
-    [Arguments(StartingFen, 3, 8902)]
-    [Arguments(KiwipeteFen, 3, 97862)]
-    [Arguments("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", 4, 43238)]
-    [Arguments("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 3, 9467)]
-    [Arguments("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 3, 62379)]
-    [Arguments("r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10", 3, 89890)]
+    [Arguments(KnownFens.Initial, 3, 8902)]
+    [Arguments(KnownFens.Kiwipete, 3, 97862)]
+    [Arguments(KnownFens.CpwPosition3, 4, 43238)]
+    [Arguments(KnownFens.CpwPosition4, 3, 9467)]
+    [Arguments(KnownFens.CpwPosition5, 3, 62379)]
+    [Arguments(KnownFens.CpwPosition6, 3, 89890)]
     public async Task MoveDelta_PerftTrees_KeepBoardAndEvaluationInSync(string fen, int depth, int expectedNodes)
     {
         var game = new Game(Fen.Parse(fen), historyCapacity: depth);

@@ -17,10 +17,10 @@ public class CaptureGenerationTests
     }
 
     [Test]
-    [Arguments("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", 3)]
-    [Arguments("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", 5)]
-    [Arguments("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 3)]
-    [Arguments("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 3)]
+    [Arguments(KnownFens.Kiwipete, 3)]
+    [Arguments(KnownFens.CpwPosition3, 5)]
+    [Arguments(KnownFens.CpwPosition4, 3)]
+    [Arguments(KnownFens.CpwPosition5, 3)]
     [Arguments("8/8/8/2k5/2pP4/8/B7/4K3 b - d3 0 3", 4)]
     public async Task WriteLegalCaptures_EveryPositionInPerftTree_MatchesCapturesAmongLegalMoves(string fen, int depth)
     {
