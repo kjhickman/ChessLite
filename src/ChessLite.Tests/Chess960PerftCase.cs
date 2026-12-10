@@ -4,9 +4,11 @@ public sealed record Chess960PerftCase(string Label, string Fen, IReadOnlyList<(
 {
     private const string LabelOpcode = "c0 \"";
 
+    private static readonly string[] Files = ["chess960.perft", "chess960-ethereal.perft"];
+
     public static IEnumerable<Func<Chess960PerftCase>> All()
     {
-        return File.ReadLines(Path.Combine(AppContext.BaseDirectory, "chess960.perft"))
+        return Files.SelectMany(file => File.ReadLines(Path.Combine(AppContext.BaseDirectory, file)))
             .Select(Parse)
             .Select(perftCase => (Func<Chess960PerftCase>)(() => perftCase));
     }
