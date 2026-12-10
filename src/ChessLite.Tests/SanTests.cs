@@ -99,6 +99,20 @@ public class SanTests
         await Assert.That(san).IsEqualTo("Rae1");
     }
 
+    [Test]
+    [Arguments(Square.c3, "Qcb2")]
+    [Arguments(Square.a1, "Q1b2")]
+    [Arguments(Square.a3, "Qa3b2")]
+    public async Task Format_ThreeQueensReachTheSameSquare_UsesFileThenRankThenBoth(Square from, string expectedSan)
+    {
+        var position = Fen.Parse("8/8/8/6k1/8/Q1Q5/8/Q6K w - - 0 1");
+        var move = GetLegalMove(position, from, Square.b2);
+
+        var san = San.Format(position, move);
+
+        await Assert.That(san).IsEqualTo(expectedSan);
+    }
+
     private static Move GetLegalMove(Position position, Square from, Square to, PromotedPieceType promotion = PromotedPieceType.None)
     {
         var game = new Game(position);
