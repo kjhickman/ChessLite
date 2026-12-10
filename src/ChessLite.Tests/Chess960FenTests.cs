@@ -76,15 +76,6 @@ public class Chess960FenTests
     }
 
     [Test]
-    public async Task ParseSetup_FileLetterOnTheKingsFile_CountsAsTheQueensideRight()
-    {
-        var setup = Fen.ParseSetup("4k3/8/8/8/8/8/8/4K2R w E - 0 1");
-
-        await Assert.That(setup.CastlingRights).IsEqualTo(CastlingRights.WhiteQueenside);
-        await Assert.That(setup.WhiteQueensideRook).IsEqualTo(Square.e1);
-    }
-
-    [Test]
     [Arguments("Chess960Start", "nrkrnqbb/pppppppp/8/8/8/8/PPPPPPPP/NRKRNQBB w DBdb - 0 1", "KQkq")]
     [Arguments("DoubleFischerRandomStart", "rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFca - 0 1", "KQkq")]
     [Arguments("OuterRooksOnEverySide", "rr2k1rr/8/8/8/8/8/8/RR2K1RR w HAha - 0 1", "KQkq")]

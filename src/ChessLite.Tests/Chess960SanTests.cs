@@ -7,28 +7,6 @@ namespace ChessLite.Tests;
 public class Chess960SanTests
 {
     [Test]
-    [Arguments("4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1, "Kc1", "4k3/8/8/8/8/8/8/R1K5 b - - 1 1")]
-    [Arguments("4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1, "O-O-O", "4k3/8/8/8/8/8/8/2KR4 b - - 1 1")]
-    [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", Square.a1, "Kc1", "4k3/8/8/8/8/8/8/R1K5 b - - 1 1")]
-    [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", Square.a1, "O-O-O", "4k3/8/8/8/8/8/8/2KR4 b - - 1 1")]
-    [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", Square.h1, "Kg1", "4k3/8/8/8/8/8/8/6KR b - - 1 1")]
-    [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", Square.h1, "O-O", "4k3/8/8/8/8/8/8/5RK1 b - - 1 1")]
-    [Arguments("rk6/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, "Kc8", "r1k5/8/8/8/8/8/8/4K3 w - - 1 2")]
-    [Arguments("rk6/8/8/8/8/8/8/4K3 b - - 0 1", Square.a8, "O-O-O", "2kr4/8/8/8/8/8/8/4K3 w - - 1 2")]
-    public async Task MakeSanMove_KingStepAndCastleThatShareTheirSquares_PlaysTheOneTheSanNames(
-        string fen,
-        Square rook,
-        string san,
-        string expectedFen)
-    {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
-
-        game.MakeSanMove(san);
-
-        await Assert.That(Fen.Format(game.Position)).IsEqualTo(expectedFen);
-    }
-
-    [Test]
     [Arguments("4k3/8/8/8/8/8/8/RK6 w - - 0 1", Square.a1, Square.b1, Square.c1, PieceType.WhiteKing, "Kc1", "O-O-O")]
     [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", Square.a1, Square.d1, Square.c1, PieceType.WhiteKing, "Kc1", "O-O-O")]
     [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", Square.h1, Square.f1, Square.g1, PieceType.WhiteKing, "Kg1", "O-O")]
@@ -61,6 +39,8 @@ public class Chess960SanTests
     [Arguments("3rk2r/pppppppp/8/8/8/8/PPPPPPPP/3RK2R b - - 0 1", "d1 h1 d8 h8")]
     [Arguments("r4kr1/pppppppp/8/8/8/8/PPPPPPPP/R4KR1 w - - 0 1", "a1 g1 a8 g8")]
     [Arguments("2rk3r/pppppppp/8/8/8/8/PPPPPPPP/2RK3R b - - 0 1", "c1 h1 c8 h8")]
+    [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", "a1")]
+    [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", "h1")]
     public async Task MakeSanMove_SanOfEveryLegalMoveInChess960Position_PlaysThatMove(string fen, string castlingRooks)
     {
         var position = Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks));

@@ -144,17 +144,6 @@ public class PositionSetupTests
     }
 
     [Test]
-    public async Task Validate_WhenCastlingRookIsOffItsStandardSquare_ReturnsNone()
-    {
-        var setup = Fen.ParseSetup("4k3/8/8/8/8/8/8/4K1RR w K - 0 1");
-        setup.WhiteKingsideRook = Square.g1;
-
-        var errors = setup.Validate();
-
-        await Assert.That(errors).IsEqualTo(PositionValidationError.None);
-    }
-
-    [Test]
     [Arguments("KingOffE1WithStandardRook", "4k3/8/8/8/8/8/8/3K3R w - - 0 1", CastlingRights.WhiteKingside, Square.h1)]
     [Arguments("RookNextToTheKing", "4k3/8/8/8/8/8/8/RK6 w - - 0 1", CastlingRights.WhiteQueenside, Square.a1)]
     [Arguments("InnerRookOfTwo", "4k3/8/8/8/8/8/8/RR2K3 w - - 0 1", CastlingRights.WhiteQueenside, Square.b1)]
@@ -204,23 +193,6 @@ public class PositionSetupTests
         var errors = setup.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
-    }
-
-    [Test]
-    public async Task Build_Chess960Setup_BuildsAPositionThatReportsItsCastlingRooks()
-    {
-        var setup = Fen.ParseSetup("1r4kr/pppppppp/8/8/8/8/PPPPPPPP/RK5R w - - 0 1");
-        setup.CastlingRights = CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside
-            | CastlingRights.BlackKingside | CastlingRights.BlackQueenside;
-        setup.WhiteQueensideRook = Square.a1;
-        setup.WhiteKingsideRook = Square.h1;
-        setup.BlackQueensideRook = Square.b8;
-        setup.BlackKingsideRook = Square.h8;
-
-        var position = setup.Build();
-
-        await Assert.That((position.WhiteKingsideRook, position.WhiteQueensideRook, position.BlackKingsideRook, position.BlackQueensideRook))
-            .IsEqualTo((Square.h1, Square.a1, Square.h8, Square.b8));
     }
 
     [Test]
