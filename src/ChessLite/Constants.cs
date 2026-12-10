@@ -1,4 +1,4 @@
-﻿namespace ChessLite;
+namespace ChessLite;
 
 internal static class Constants
 {
