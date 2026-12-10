@@ -6,6 +6,11 @@ namespace ChessLite.Tests;
 
 internal static class Chess960
 {
+    internal static Square[] Squares(string names)
+    {
+        return names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<Square>).ToArray();
+    }
+
     internal static Position BuildPosition(string fenWithoutCastlingRights, params Square[] castlingRooks)
     {
         var setup = Fen.ParseSetup(fenWithoutCastlingRights);
