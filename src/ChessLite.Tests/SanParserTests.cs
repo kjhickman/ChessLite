@@ -295,7 +295,7 @@ file static class LegalMoveFilter
             throw new ArgumentException("Invalid SAN pawn capture.", nameof(san));
         }
 
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var matches = 0;
         var matchedMove = Move.NullMove;
@@ -395,7 +395,7 @@ file static class LegalMoveFilter
 
     private static Move MatchCastleMove(Position position, SpecialMoveType castleType)
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         for (var i = 0; i < moveCount; i++)
         {

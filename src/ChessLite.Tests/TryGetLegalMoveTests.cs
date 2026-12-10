@@ -40,7 +40,7 @@ public class TryGetLegalMoveTests
     public async Task TryGetLegalMove_EveryCandidate_MatchesWriteLegalMoves(string fen)
     {
         var game = new Game(Fen.Parse(fen));
-        var legalMoves = new Move[218];
+        var legalMoves = new Move[MoveGeneration.MaxLegalMoves];
         var count = game.WriteLegalMoves(legalMoves);
         var mismatches = new List<string>();
 

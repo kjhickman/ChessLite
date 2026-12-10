@@ -208,7 +208,7 @@ public class GameMoveTests
     public async Task WriteLegalMoves_WhenKingsAreAdjacent_DoesNotGenerateKingCapture()
     {
         var game = new Game(Fen.Parse("8/8/8/8/8/8/4k3/4K3 w - - 0 1"));
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
 
         var moveCount = game.WriteLegalMoves(moves);
 
