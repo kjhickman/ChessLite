@@ -228,6 +228,24 @@ internal static class PgnHeader
     private static readonly string[] SupportedVariants = ["Standard", "Chess960", "Fischerandom"];
     private static readonly Position StartingPosition = new();
 
+    internal static string GetName(ReadOnlySpan<char> name)
+    {
+        return name switch
+        {
+            "Event" => "Event",
+            "Site" => "Site",
+            "Date" => "Date",
+            "Round" => "Round",
+            "White" => "White",
+            "Black" => "Black",
+            "Result" => "Result",
+            "SetUp" => "SetUp",
+            "FEN" => "FEN",
+            "Variant" => "Variant",
+            _ => name.ToString(),
+        };
+    }
+
     internal static void NormalizeSetUp(Dictionary<string, string> headers, Position initialPosition)
     {
         if (IsStartingPosition(initialPosition))

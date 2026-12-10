@@ -182,7 +182,7 @@ internal static class PgnLexer
         }
 
         index++;
-        var tagName = name.ToString();
+        var tagName = PgnHeader.GetName(name);
         error = PgnHeader.Check(tagName, value);
         if (!headers.TryAdd(tagName, value) && error.IsNone)
         {
