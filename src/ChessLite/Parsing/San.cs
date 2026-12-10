@@ -16,6 +16,6 @@ public static class San
     /// <returns>The SAN text for <paramref name="move"/>.</returns>
     public static string Format(Position beforeMove, Move move)
     {
-        return PgnWriter.FormatSan(beforeMove, move);
+        return SanWriter.Format(beforeMove, move);
     }
 }

@@ -133,7 +133,7 @@ internal static class SanParser
             nameof(san));
     }
 
-    private static Bitboard CandidateOrigins(Position position, PieceType pieceType, Square destination, bool isCapture, Bitboard origins)
+    internal static Bitboard CandidateOrigins(Position position, PieceType pieceType, Square destination, bool isCapture, Bitboard origins)
     {
         var pieces = position.GetPieceBitboard(pieceType) & origins;
         if ((pieces & (pieces - 1)).IsEmpty())
