@@ -46,7 +46,7 @@ public class SyzygyProbeBenchmarks
 
         foreach (var position in _positions)
         {
-            if (!_tables.TryProbeWdl(position, out _))
+            if (!_tables.TryProbeWdl(position, out _) || !_tables.TryProbeDtz(position, out _))
             {
                 throw new InvalidOperationException($"No Syzygy table covers {Fen.Format(position)}.");
             }
@@ -67,6 +67,19 @@ public class SyzygyProbeBenchmarks
         {
             _tables.TryProbeWdl(position, out var wdl);
             sum += (int)wdl;
+        }
+
+        return sum;
+    }
+
+    [Benchmark(OperationsPerInvoke = PositionCount)]
+    public int TryProbeDtz()
+    {
+        var sum = 0;
+        foreach (var position in _positions)
+        {
+            _tables.TryProbeDtz(position, out var dtz);
+            sum += dtz;
         }
 
         return sum;
