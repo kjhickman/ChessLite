@@ -13,12 +13,11 @@ internal static class Zobrist
     private static readonly ulong SideKey;
     private static readonly ulong[] CastlingRookFileKeys = new ulong[4 * 8];
 
-    // Fixed seed so keys, and therefore hashes, are identical in every process.
-    private const ulong Seed = 0x1F2E3D4C5B6A7988UL;
+    private const ulong DeterministicSeed = 0x1F2E3D4C5B6A7988UL;
 
     static Zobrist()
     {
-        var rng = Seed;
+        var rng = DeterministicSeed;
         for (var piece = 0; piece < 12; piece++)
         {
             for (var square = 0; square < 64; square++)

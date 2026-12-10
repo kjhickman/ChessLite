@@ -61,8 +61,8 @@ internal static class MoveGeneration
         var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, forWhite: !isWhite);
         var promotionRank = isWhite ? Rank8 : Rank1;
 
-        // A setup position may leave the enemy king attacked; it is never a capture target.
-        Bitboard captureSquares = (selection & MoveSelection.Captures) != 0 ? them & ~enemyKing : 0;
+        var capturableEnemyPieces = them & ~enemyKing;
+        Bitboard captureSquares = (selection & MoveSelection.Captures) != 0 ? capturableEnemyPieces : 0;
         Bitboard quietSquares = (selection & MoveSelection.Quiets) != 0 ? empty : 0;
         Bitboard quietPromotionSquares = (selection & MoveSelection.QuietPromotions) != 0 ? empty & promotionRank : 0;
         var pieceSquares = captureSquares | quietSquares;
