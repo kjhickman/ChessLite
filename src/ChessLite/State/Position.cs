@@ -508,37 +508,39 @@ public sealed class Position
     /// <returns>A new <see cref="Position"/> instance with identical state.</returns>
     public Position Clone()
     {
-        var clone = new Position(initializeStartingPosition: false)
-        {
-            WhitePawns = WhitePawns,
-            WhiteKnights = WhiteKnights,
-            WhiteBishops = WhiteBishops,
-            WhiteRooks = WhiteRooks,
-            WhiteQueens = WhiteQueens,
-            WhiteKing = WhiteKing,
-            BlackPawns = BlackPawns,
-            BlackKnights = BlackKnights,
-            BlackBishops = BlackBishops,
-            BlackRooks = BlackRooks,
-            BlackQueens = BlackQueens,
-            BlackKing = BlackKing,
-
-            _whiteToMove = _whiteToMove,
-            CastlingRights = CastlingRights,
-            CastlingLayout = CastlingLayout,
-            _enPassantState = _enPassantState,
-            HalfmoveClock = HalfmoveClock,
-            FullmoveNumber = FullmoveNumber,
-            ZobristHash = ZobristHash,
-            PawnKey = PawnKey,
-
-            WhitePieces = WhitePieces,
-            BlackPieces = BlackPieces,
-            AllPieces = AllPieces,
-        };
-
-        Array.Copy(Mailbox, clone.Mailbox, 64);
-
+        var clone = new Position(initializeStartingPosition: false);
+        clone.CopyFrom(this);
         return clone;
+    }
+
+    internal void CopyFrom(Position source)
+    {
+        _whitePawns = source._whitePawns;
+        _whiteKnights = source._whiteKnights;
+        _whiteBishops = source._whiteBishops;
+        _whiteRooks = source._whiteRooks;
+        _whiteQueens = source._whiteQueens;
+        _whiteKing = source._whiteKing;
+        _blackPawns = source._blackPawns;
+        _blackKnights = source._blackKnights;
+        _blackBishops = source._blackBishops;
+        _blackRooks = source._blackRooks;
+        _blackQueens = source._blackQueens;
+        _blackKing = source._blackKing;
+
+        _whiteToMove = source._whiteToMove;
+        CastlingRights = source.CastlingRights;
+        CastlingLayout = source.CastlingLayout;
+        _enPassantState = source._enPassantState;
+        HalfmoveClock = source.HalfmoveClock;
+        FullmoveNumber = source.FullmoveNumber;
+        ZobristHash = source.ZobristHash;
+        PawnKey = source.PawnKey;
+
+        WhitePieces = source.WhitePieces;
+        BlackPieces = source.BlackPieces;
+        AllPieces = source.AllPieces;
+
+        Array.Copy(source.Mailbox, Mailbox, 64);
     }
 }

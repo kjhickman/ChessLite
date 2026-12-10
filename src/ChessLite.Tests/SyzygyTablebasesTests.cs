@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ChessLite;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
@@ -47,7 +48,23 @@ public class SyzygyTablebasesTests
     private const int WhitePawn = 1;
     private const int BlackPawn = 9;
 
+    private const int ConcurrentProbeThreads = 8;
+    private const int ConcurrentProbeRounds = 25;
+
     private static readonly string ThreePieceTables = Path.Combine(AppContext.BaseDirectory, "TestData", "Syzygy");
+
+    private static readonly string[] ConcurrentProbeFens =
+    [
+        KingAndPawnWin,
+        MirroredFen.Of(KingAndPawnWin),
+        PawnPushOrKingMoveWinsAtClock98,
+        QueenWin,
+        MirroredFen.Of(QueenWin),
+        "8/8/8/3k4/8/8/8/R3K3 b - - 0 1",
+        "8/4P3/8/8/8/8/k7/4K3 w - - 0 1",
+        "8/8/8/8/8/4k3/8/3BK3 w - - 0 1",
+        "8/8/8/8/8/4k3/8/3NK3 b - - 0 1",
+    ];
 
     [Test]
     [Arguments("8/8/8/8/8/4k3/4P3/4K3 w - - 0 1", SyzygyWdl.Draw, 0)]
@@ -231,7 +248,7 @@ public class SyzygyTablebasesTests
 
         await Assert.That(source).IsEqualTo(SyzygyRootTables.Wdl);
         await Assert.That(tables.DtzTableCount).IsEqualTo(0);
-        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(game.Position, out _)).IsFalse();
         await Assert.That(moves["e1d2"].Wdl).IsEqualTo(SyzygyWdl.Win);
         await Assert.That(moves["e1d2"].Dtz).IsNull();
         await Assert.That(moves["e2e4"].Wdl).IsEqualTo(SyzygyWdl.Draw);
@@ -264,8 +281,8 @@ public class SyzygyTablebasesTests
         var game = new Game(Fen.Parse(fen));
         var rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
 
-        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
-        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+        await Assert.That(tables.TryProbeWdl(game.Position, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(game.Position, out _)).IsFalse();
         await Assert.That(tables.ProbeRoot(game, hasRepeated: false, useRule50: true, rootMoves, out var count)).IsEqualTo(SyzygyRootTables.None);
         await Assert.That(count).IsEqualTo(0);
     }
@@ -281,8 +298,8 @@ public class SyzygyTablebasesTests
         var before = (Fen.Format(game), game.Position.ZobristHash);
         var rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
 
-        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
-        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+        await Assert.That(tables.TryProbeWdl(game.Position, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(game.Position, out _)).IsFalse();
         await Assert.That(tables.ProbeRoot(game, hasRepeated: false, useRule50: true, rootMoves, out var count)).IsEqualTo(SyzygyRootTables.None);
         await Assert.That(count).IsEqualTo(0);
         await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
@@ -295,8 +312,8 @@ public class SyzygyTablebasesTests
         var game = new Game(Fen.Parse(PawnPushOrKingMoveWinsAtClock98));
         var before = (Fen.Format(game), game.Position.ZobristHash);
 
-        tables.TryProbeWdl(game, out _);
-        tables.TryProbeDtz(game, out _);
+        tables.TryProbeWdl(game.Position, out _);
+        tables.TryProbeDtz(game.Position, out _);
         ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out _);
 
         await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
@@ -342,7 +359,7 @@ public class SyzygyTablebasesTests
 
         await Assert.That(tables.WdlTableCount).IsEqualTo(1);
         await Assert.That(tables.DtzTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeDtz(new Game(Fen.Parse(QueenWin)), out var dtz)).IsTrue();
+        await Assert.That(tables.TryProbeDtz(Fen.Parse(QueenWin), out var dtz)).IsTrue();
         await Assert.That(dtz).IsEqualTo(7);
     }
 
@@ -355,7 +372,7 @@ public class SyzygyTablebasesTests
         using var tables = SyzygyTablebases.Load(syzygyPath);
 
         await Assert.That(tables.MaxPieces).IsEqualTo(0);
-        await Assert.That(tables.TryProbeWdl(new Game(Fen.Parse(QueenWin)), out _)).IsFalse();
+        await Assert.That(tables.TryProbeWdl(Fen.Parse(QueenWin), out _)).IsFalse();
     }
 
     [Test]
@@ -399,7 +416,7 @@ public class SyzygyTablebasesTests
         using var tables = SyzygyTablebases.Load(directory.Path);
 
         await Assert.That(tables.WdlTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeWdl(new Game(Fen.Parse(QueenWin)), out _)).IsFalse();
+        await Assert.That(tables.TryProbeWdl(Fen.Parse(QueenWin), out _)).IsFalse();
     }
 
     [Test]
@@ -551,13 +568,13 @@ public class SyzygyTablebasesTests
             return table;
         });
         using var tables = SyzygyTablebases.Load(directory.Path);
-        var game = new Game(Fen.Parse(QueenWin));
-        var before = (Fen.Format(game), game.Position.ZobristHash);
+        var position = Fen.Parse(QueenWin);
+        var before = (Fen.Format(position), position.ZobristHash);
 
         await Assert.That(tables.DtzTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
-        await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
-        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+        await Assert.That(tables.TryProbeWdl(position, out _)).IsFalse();
+        await Assert.That(tables.TryProbeDtz(position, out _)).IsFalse();
+        await Assert.That((Fen.Format(position), position.ZobristHash)).IsEqualTo(before);
     }
 
     [Test]
@@ -572,7 +589,7 @@ public class SyzygyTablebasesTests
         var game = new Game(Fen.Parse(QueenWin));
         var before = (Fen.Format(game), game.Position.ZobristHash);
 
-        var rootResolves = tables.TryProbeWdl(game, out _);
+        var rootResolves = tables.TryProbeWdl(game.Position, out _);
         var source = ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out var moves);
 
         await Assert.That(rootResolves).IsTrue();
@@ -669,7 +686,7 @@ public class SyzygyTablebasesTests
         using var tables = SyzygyTablebases.Load(directory.Path);
 
         await Assert.That(tables.WdlTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeWdl(new Game(Fen.Parse(BlackToMoveWithoutCaptures)), out _)).IsEqualTo(expectedSuccess);
+        await Assert.That(tables.TryProbeWdl(Fen.Parse(BlackToMoveWithoutCaptures), out _)).IsEqualTo(expectedSuccess);
     }
 
     [Test]
@@ -680,7 +697,7 @@ public class SyzygyTablebasesTests
         using var tables = SyzygyTablebases.Load(directory.Path);
         File.WriteAllBytes(path, []);
 
-        var probed = tables.TryProbeWdl(new Game(Fen.Parse(QueenWin)), out _);
+        var probed = tables.TryProbeWdl(Fen.Parse(QueenWin), out _);
 
         await Assert.That(probed).IsFalse();
         await Assert.That(() => File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose()).ThrowsNothing();
@@ -690,70 +707,72 @@ public class SyzygyTablebasesTests
     public async Task Probe_AfterDispose_ThrowsObjectDisposedException()
     {
         var tables = SyzygyTablebases.Load(ThreePieceTables);
-        var game = new Game(Fen.Parse(QueenWin));
-        tables.TryProbeWdl(game, out _);
+        var position = Fen.Parse(QueenWin);
+        tables.TryProbeWdl(position, out _);
         tables.Dispose();
 
-        await Assert.That(() => tables.TryProbeWdl(game, out _)).Throws<ObjectDisposedException>();
-        await Assert.That(() => tables.TryProbeDtz(game, out _)).Throws<ObjectDisposedException>();
-        await Assert.That(() => tables.ProbeRoot(game, hasRepeated: false, useRule50: true, new SyzygyRootMove[SyzygyTablebases.MaxRootMoves], out _)).Throws<ObjectDisposedException>();
+        await Assert.That(() => tables.TryProbeWdl(position, out _)).Throws<ObjectDisposedException>();
+        await Assert.That(() => tables.TryProbeDtz(position, out _)).Throws<ObjectDisposedException>();
+        await Assert.That(() => tables.ProbeRoot(new Game(position), hasRepeated: false, useRule50: true, new SyzygyRootMove[SyzygyTablebases.MaxRootMoves], out _)).Throws<ObjectDisposedException>();
         await Assert.That(tables.Dispose).ThrowsNothing();
     }
 
     [Test]
     public async Task Probe_FromSeveralThreadsAtOnce_MatchesSingleThreadedResults()
     {
-        string[] fens =
-        [
-            KingAndPawnWin,
-            MirroredFen.Of(KingAndPawnWin),
-            PawnPushOrKingMoveWinsAtClock98,
-            QueenWin,
-            MirroredFen.Of(QueenWin),
-            "8/8/8/3k4/8/8/8/R3K3 b - - 0 1",
-            "8/4P3/8/8/8/8/k7/4K3 w - - 0 1",
-            "8/8/8/8/8/4k3/8/3BK3 w - - 0 1",
-            "8/8/8/8/8/4k3/8/3NK3 b - - 0 1",
-        ];
-        const int Threads = 8;
-        const int Rounds = 25;
         string expected;
         using (var tables = SyzygyTablebases.Load(ThreePieceTables))
         {
-            expected = Describe(tables, fens);
+            expected = Describe(tables, ConcurrentProbeFens);
         }
 
         var mismatches = 0;
-        for (var round = 0; round < Rounds; round++)
+        for (var round = 0; round < ConcurrentProbeRounds; round++)
         {
             using var tables = SyzygyTablebases.Load(ThreePieceTables);
-            using var start = new Barrier(Threads);
-            var workers = Enumerable.Range(0, Threads).Select(_ => new Thread(() =>
+            RunAtOnce(() =>
             {
-                start.SignalAndWait();
-                if (Describe(tables, fens) != expected)
+                if (Describe(tables, ConcurrentProbeFens) != expected)
                 {
                     Interlocked.Increment(ref mismatches);
                 }
-            })).ToArray();
-            foreach (var worker in workers)
-            {
-                worker.Start();
-            }
-
-            foreach (var worker in workers)
-            {
-                worker.Join();
-            }
+            });
         }
 
         await Assert.That(mismatches).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task TryProbeWdlAndDtz_SharedPositionsFromSeveralThreadsAtOnce_MatchSingleThreadedResultsAndLeaveThePositionsUnchanged()
+    {
+        var positions = ConcurrentProbeFens.Select(fen => Fen.Parse(fen)).ToArray();
+        var before = positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray();
+        string expected;
+        using (var tables = SyzygyTablebases.Load(ThreePieceTables))
+        {
+            expected = DescribeWdlAndDtz(tables, positions);
+        }
+
+        var mismatches = 0;
+        for (var round = 0; round < ConcurrentProbeRounds; round++)
+        {
+            using var tables = SyzygyTablebases.Load(ThreePieceTables);
+            RunAtOnce(() =>
+            {
+                if (DescribeWdlAndDtz(tables, positions) != expected)
+                {
+                    Interlocked.Increment(ref mismatches);
+                }
+            });
+        }
+
+        await Assert.That(mismatches).IsEqualTo(0);
+        await Assert.That(positions.Select(position => (Fen.Format(position), position.ZobristHash)).ToArray()).IsEquivalentTo(before);
+    }
+
     private static (int Probed, List<string> Unresolved) ProbeEveryLegalPlacement(SyzygyTablebases tables, PieceType thirdPiece)
     {
         var isPawn = thirdPiece is PieceType.WhitePawn or PieceType.BlackPawn;
-        var game = new Game();
         var probed = 0;
         var unresolved = new List<string>();
         for (var whiteKing = Square.a1; whiteKing <= Square.h8; whiteKing++)
@@ -780,11 +799,10 @@ public class SyzygyTablebasesTests
                             continue;
                         }
 
-                        game.ResetPosition(position);
                         probed++;
-                        if (!tables.TryProbeWdl(game, out _))
+                        if (!tables.TryProbeWdl(position, out _))
                         {
-                            unresolved.Add(Fen.Format(game));
+                            unresolved.Add(Fen.Format(position));
                         }
                     }
                 }
@@ -800,12 +818,12 @@ public class SyzygyTablebasesTests
         directory.Write(QueenTable, corrupt(File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable))));
 
         using var tables = SyzygyTablebases.Load(directory.Path);
-        var game = new Game(Fen.Parse(fen));
-        var before = (Fen.Format(game), game.Position.ZobristHash);
+        var position = Fen.Parse(fen);
+        var before = (Fen.Format(position), position.ZobristHash);
 
         await Assert.That(tables.WdlTableCount).IsEqualTo(1);
-        await Assert.That(tables.TryProbeWdl(game, out _)).IsFalse();
-        await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
+        await Assert.That(tables.TryProbeWdl(position, out _)).IsFalse();
+        await Assert.That((Fen.Format(position), position.ZobristHash)).IsEqualTo(before);
     }
 
     private static async Task AssertDtzProbeFailsOnCorruptedQueenDtzTable(Func<byte[], byte[]> corrupt)
@@ -819,8 +837,8 @@ public class SyzygyTablebasesTests
             var game = new Game(Fen.Parse(fen));
             var before = (Fen.Format(game), game.Position.ZobristHash);
 
-            await Assert.That(tables.TryProbeWdl(game, out _)).IsTrue();
-            await Assert.That(tables.TryProbeDtz(game, out _)).IsFalse();
+            await Assert.That(tables.TryProbeWdl(game.Position, out _)).IsTrue();
+            await Assert.That(tables.TryProbeDtz(game.Position, out _)).IsFalse();
             await Assert.That(ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out _)).IsEqualTo(SyzygyRootTables.Wdl);
             await Assert.That((Fen.Format(game), game.Position.ZobristHash)).IsEqualTo(before);
         }
@@ -843,11 +861,11 @@ public class SyzygyTablebasesTests
         using var tables = SyzygyTablebases.Load(ThreePieceTables);
         foreach (var position in (string[])[fen, MirroredFen.Of(fen)])
         {
-            var game = new Game(Fen.Parse(position));
+            var parsed = Fen.Parse(position);
 
-            await Assert.That(tables.TryProbeWdl(game, out var wdl)).IsTrue();
+            await Assert.That(tables.TryProbeWdl(parsed, out var wdl)).IsTrue();
             await Assert.That(wdl).IsEqualTo(expectedWdl);
-            await Assert.That(tables.TryProbeDtz(game, out var dtz)).IsTrue();
+            await Assert.That(tables.TryProbeDtz(parsed, out var dtz)).IsTrue();
             await Assert.That(dtz).IsEqualTo(expectedDtz);
         }
     }
@@ -882,13 +900,55 @@ public class SyzygyTablebasesTests
         foreach (var fen in fens)
         {
             var game = new Game(Fen.Parse(fen));
-            var hasWdl = tables.TryProbeWdl(game, out var wdl);
-            var hasDtz = tables.TryProbeDtz(game, out var dtz);
+            var hasWdl = tables.TryProbeWdl(game.Position, out var wdl);
+            var hasDtz = tables.TryProbeDtz(game.Position, out var dtz);
             var source = ProbeRoot(tables, game, hasRepeated: false, useRule50: true, out var moves);
             var rootMoves = moves.OrderBy(move => move.Key, StringComparer.Ordinal).Select(move => $"{move.Key}:{move.Value.Wdl}:{move.Value.Dtz}:{move.Value.Rank}");
             lines.Add($"{fen} {hasWdl} {wdl} {hasDtz} {dtz} {source} {string.Join(' ', rootMoves)}");
         }
 
         return string.Join('\n', lines);
+    }
+
+    private static string DescribeWdlAndDtz(SyzygyTablebases tables, Position[] positions)
+    {
+        return string.Join('\n', positions.Select(position =>
+        {
+            var hasWdl = tables.TryProbeWdl(position, out var wdl);
+            var hasDtz = tables.TryProbeDtz(position, out var dtz);
+            return $"{hasWdl} {wdl} {hasDtz} {dtz}";
+        }));
+    }
+
+    private static void RunAtOnce(Action probe)
+    {
+        using var start = new Barrier(ConcurrentProbeThreads);
+        var failures = new ConcurrentQueue<Exception>();
+        var workers = Enumerable.Range(0, ConcurrentProbeThreads).Select(_ => new Thread(() =>
+        {
+            start.SignalAndWait();
+            try
+            {
+                probe();
+            }
+            catch (Exception exception)
+            {
+                failures.Enqueue(exception);
+            }
+        })).ToArray();
+        foreach (var worker in workers)
+        {
+            worker.Start();
+        }
+
+        foreach (var worker in workers)
+        {
+            worker.Join();
+        }
+
+        if (!failures.IsEmpty)
+        {
+            throw new AggregateException(failures);
+        }
     }
 }

@@ -10,9 +10,11 @@ namespace ChessLite.Syzygy;
 /// </summary>
 /// <remarks>
 /// Tables are memory-mapped and opened lazily on their first probe. One instance can be shared and probed from
-/// many threads at once, provided each thread passes its own <see cref="Game"/>. Do not call <see cref="Dispose"/>
-/// while a probe is running. A probe never covers a position with castling rights, with more pieces than
-/// <see cref="MaxPieces"/>, or with the side not to move in check.
+/// many threads at once. <see cref="TryProbeWdl"/> and <see cref="TryProbeDtz"/> only read the position they are
+/// given. Only <see cref="ProbeRoot"/> makes and undoes moves on the caller's <see cref="Game"/>, so each thread
+/// must pass its own game. Do not call <see cref="Dispose"/> while a probe is running. A probe never covers a
+/// position with castling rights, with more pieces than <see cref="MaxPieces"/>, or with the side not to move in
+/// check.
 /// </remarks>
 public sealed class SyzygyTablebases : IDisposable
 {
@@ -29,6 +31,9 @@ public sealed class SyzygyTablebases : IDisposable
     private const int NoCapture = -3;
     private const int CertainWinRank = 100_000;
     private const int WinRankUnderRule50 = CertainWinRank - 100;
+
+    [ThreadStatic]
+    private static Game? _scratchGame;
 
     private readonly Dictionary<ulong, SyzygyTableSet> _tables = [];
     private readonly List<SyzygyTableSet> _tableSets = [];
@@ -93,14 +98,10 @@ public sealed class SyzygyTablebases : IDisposable
     }
 
     /// <summary>
-    /// Probes the WDL tables for the current position of a game.
+    /// Probes the WDL tables for a position.
     /// </summary>
-    /// <remarks>
-    /// The result ignores the halfmove clock and the game's history. The probe makes and undoes moves on
-    /// <paramref name="game"/> and restores it before returning, so the game must not be used on another thread
-    /// during the call.
-    /// </remarks>
-    /// <param name="game">The game whose current position to probe.</param>
+    /// <remarks>The result ignores the halfmove clock.</remarks>
+    /// <param name="position">The position to probe.</param>
     /// <param name="wdl">
     /// When this method returns <see langword="true"/>, the result for the side to move. Otherwise <see cref="SyzygyWdl.Draw"/>.
     /// </param>
@@ -109,17 +110,19 @@ public sealed class SyzygyTablebases : IDisposable
     /// rights, more pieces than <see cref="MaxPieces"/>, or the side not to move in check, or if a table it needs,
     /// including one reached through a capture, is missing or unreadable.
     /// </returns>
-    public bool TryProbeWdl(Game game, out SyzygyWdl wdl)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="position"/> is <see langword="null"/>.</exception>
+    public bool TryProbeWdl(Position position, out SyzygyWdl wdl)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(position);
         wdl = SyzygyWdl.Draw;
-        if (!Covers(game.Position))
+        if (!Covers(position))
         {
             return false;
         }
 
         var state = ProbeState.Ok;
-        var value = ProbeWdl(game, ref state);
+        var value = ProbeWdl(ScratchGameAt(position), ref state);
         if (state == ProbeState.Failed)
         {
             return false;
@@ -130,33 +133,34 @@ public sealed class SyzygyTablebases : IDisposable
     }
 
     /// <summary>
-    /// Probes the DTZ tables for the distance to zeroing of the current position of a game.
+    /// Probes the DTZ tables for the distance to zeroing of a position.
     /// </summary>
     /// <remarks>
     /// The distance counts plies to the next capture or pawn move with best play, positive when the side to move
     /// wins, negative when it loses, and zero for a draw. A cursed win or blessed loss adds 100 to the magnitude.
     /// As with Syzygy DTZ in general, the value can be one ply above the exact distance. The result ignores the
-    /// halfmove clock and the game's history. The probe makes and undoes moves on <paramref name="game"/> and
-    /// restores it before returning, so the game must not be used on another thread during the call.
+    /// halfmove clock.
     /// </remarks>
-    /// <param name="game">The game whose current position to probe.</param>
+    /// <param name="position">The position to probe.</param>
     /// <param name="dtz">When this method returns <see langword="true"/>, the distance to zeroing. Otherwise zero.</param>
     /// <returns>
     /// <see langword="true"/> if the tables resolved the position. <see langword="false"/> if the position has castling
     /// rights, more pieces than <see cref="MaxPieces"/>, or the side not to move in check, or if a WDL or DTZ table it
     /// needs is missing or unreadable.
     /// </returns>
-    public bool TryProbeDtz(Game game, out int dtz)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="position"/> is <see langword="null"/>.</exception>
+    public bool TryProbeDtz(Position position, out int dtz)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(position);
         dtz = 0;
-        if (!Covers(game.Position))
+        if (!Covers(position))
         {
             return false;
         }
 
         var state = ProbeState.Ok;
-        var value = ProbeDtz(game, ref state);
+        var value = ProbeDtz(ScratchGameAt(position), ref state);
         if (state == ProbeState.Failed)
         {
             return false;
@@ -227,6 +231,13 @@ public sealed class SyzygyTablebases : IDisposable
         {
             tables.Dispose();
         }
+    }
+
+    private static Game ScratchGameAt(Position position)
+    {
+        var game = _scratchGame ??= new Game();
+        game.ResetPositionCopiedFrom(position);
+        return game;
     }
 
     private static string? FindCompleteFile(string[] directories, string fileName)
