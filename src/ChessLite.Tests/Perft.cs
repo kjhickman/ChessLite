@@ -29,7 +29,7 @@ public class Perft
 
     [Test]
     [MethodDataSource(typeof(Chess960PerftCase), nameof(Chess960PerftCase.All))]
-    public async Task CountNodes_Chess960ReferencePosition_MatchesStockfish(Chess960PerftCase reference)
+    public async Task CountNodes_Chess960ReferencePosition_MatchesReferenceCounts(Chess960PerftCase reference)
     {
         var position = Fen.Parse(reference.Fen);
         var reparsed = Fen.Parse(Fen.Format(position));
