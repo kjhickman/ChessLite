@@ -130,6 +130,7 @@ public readonly struct Move : IEquatable<Move>
     /// <param name="capturedPieceType">The type of piece being captured, or <see cref="PieceType.None"/>.</param>
     /// <param name="isCapture">Whether this move captures a piece.</param>
     /// <param name="moveType">The special move type, if any.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Move(Square from, Square to, PromotedPieceType promotedPieceType, PieceType pieceType,
         PieceType capturedPieceType, bool isCapture, SpecialMoveType moveType)
     {
@@ -190,6 +191,7 @@ public readonly struct Move : IEquatable<Move>
     /// </summary>
     public static Move NullMove => new(0);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Move(int packed)
     {
         _packed = packed;

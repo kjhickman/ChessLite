@@ -10,15 +10,27 @@ public readonly struct Bitboard : IEquatable<Bitboard>
 {
     private readonly ulong _value;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Bitboard(ulong value) => _value = value;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator ulong(Bitboard b) => b._value;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Bitboard(ulong value) => new(value);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator |(Bitboard a, Bitboard b) => new(a._value | b._value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator &(Bitboard a, Bitboard b) => new(a._value & b._value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator ^(Bitboard a, Bitboard b) => new(a._value ^ b._value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator ~(Bitboard a) => new(~a._value);
+
     public static bool operator ==(Bitboard left, Bitboard right) => left.Equals(right);
     public static bool operator !=(Bitboard left, Bitboard right) => !(left == right);
     public bool Equals(Bitboard other) => _value == other._value;
