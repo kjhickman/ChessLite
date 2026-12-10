@@ -49,11 +49,9 @@ internal static class SanParser
             throw new ArgumentException("Invalid SAN token.", nameof(san));
         }
 
-        var pieceType = PieceType.None;
         var startIndex = 0;
-        if (IsPieceLetter(cleaned[0], out var pieceLetter))
+        if (Notation.TryParseSanPiece(cleaned[0], position.WhiteToMove, out var pieceType))
         {
-            pieceType = GetPieceType(pieceLetter, position.WhiteToMove);
             startIndex = 1;
         }
         else
@@ -67,14 +65,13 @@ internal static class SanParser
         Bitboard origins = ulong.MaxValue;
         if (disambiguation.Length == 1)
         {
-            var disambiguationChar = disambiguation[0];
-            if (disambiguationChar is >= 'a' and <= 'h')
+            if (Notation.TryParseFile(disambiguation[0], out var file))
             {
-                origins = Constants.FileA << (disambiguationChar - 'a');
+                origins = Constants.FileA << file;
             }
-            else if (disambiguationChar is >= '1' and <= '8')
+            else if (Notation.TryParseRank(disambiguation[0], out var rank))
             {
-                origins = Bitboard.GetRankMask(disambiguationChar - '1');
+                origins = Bitboard.GetRankMask(rank);
             }
             else
             {
@@ -83,14 +80,12 @@ internal static class SanParser
         }
         else if (disambiguation.Length == 2)
         {
-            var fileChar = disambiguation[0];
-            var rankChar = disambiguation[1];
-            if (fileChar is not (>= 'a' and <= 'h') || rankChar is not (>= '1' and <= '8'))
+            if (!Notation.TryParseSquare(disambiguation, out var origin))
             {
                 throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
             }
 
-            origins = Bitboard.Mask(SquareExtensions.FromRankFile(rankChar - '1', fileChar - 'a'));
+            origins = Bitboard.Mask(origin);
         }
         else if (disambiguation.Length > 2)
         {
@@ -218,57 +213,17 @@ internal static class SanParser
         throw new ArgumentException("No legal castling move available.", nameof(position));
     }
 
-    private static bool IsPieceLetter(char token, out char piece)
-    {
-        if (token is 'N' or 'B' or 'R' or 'Q' or 'K')
-        {
-            piece = token;
-            return true;
-        }
-
-        piece = '\0';
-        return false;
-    }
-
-    private static PieceType GetPieceType(char piece, bool isWhite)
-    {
-        return piece switch
-        {
-            'N' => isWhite ? PieceType.WhiteKnight : PieceType.BlackKnight,
-            'B' => isWhite ? PieceType.WhiteBishop : PieceType.BlackBishop,
-            'R' => isWhite ? PieceType.WhiteRook : PieceType.BlackRook,
-            'Q' => isWhite ? PieceType.WhiteQueen : PieceType.BlackQueen,
-            'K' => isWhite ? PieceType.WhiteKing : PieceType.BlackKing,
-            _ => throw new ArgumentOutOfRangeException(nameof(piece), piece, "Invalid SAN piece."),
-        };
-    }
-
     private static PromotedPieceType ParsePromotion(char token)
     {
-        return token switch
-        {
-            'Q' => PromotedPieceType.Queen,
-            'R' => PromotedPieceType.Rook,
-            'B' => PromotedPieceType.Bishop,
-            'N' => PromotedPieceType.Knight,
-            _ => throw new ArgumentException("Invalid SAN promotion.", nameof(token)),
-        };
+        return Notation.TryParsePromotion(token, lowercase: false, out var promotion)
+            ? promotion
+            : throw new ArgumentException("Invalid SAN promotion.", nameof(token));
     }
 
     private static Square ParseSquare(ReadOnlySpan<char> squareToken)
     {
-        if (squareToken.Length != 2)
-        {
-            throw new ArgumentException("Invalid SAN square.", nameof(squareToken));
-        }
-
-        var file = squareToken[0];
-        var rank = squareToken[1];
-        if (file is not (>= 'a' and <= 'h') || rank is not (>= '1' and <= '8'))
-        {
-            throw new ArgumentException("Invalid SAN square.", nameof(squareToken));
-        }
-
-        return SquareExtensions.FromRankFile(rank - '1', file - 'a');
+        return Notation.TryParseSquare(squareToken, out var square)
+            ? square
+            : throw new ArgumentException("Invalid SAN square.", nameof(squareToken));
     }
 }
