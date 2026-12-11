@@ -5,14 +5,14 @@ namespace ChessLite.Parsing;
 
 internal static class PgnWriter
 {
-    private static readonly string[] SevenTagRoster =
+    private static readonly (string Name, string UnknownValue)[] SevenTagRoster =
     [
-        "Event",
-        "Site",
-        "Date",
-        "Round",
-        "White",
-        "Black",
+        ("Event", "?"),
+        ("Site", "?"),
+        ("Date", "????.??.??"),
+        ("Round", "?"),
+        ("White", "?"),
+        ("Black", "?"),
     ];
 
     internal static string Format(PgnRecord record)
@@ -27,12 +27,9 @@ internal static class PgnWriter
 
     private static void AppendHeaders(StringBuilder builder, PgnRecord record)
     {
-        foreach (var name in SevenTagRoster)
+        foreach (var (name, unknownValue) in SevenTagRoster)
         {
-            if (record.Headers.TryGetValue(name, out var value))
-            {
-                AppendHeader(builder, name, value);
-            }
+            AppendHeader(builder, name, record.Headers.GetValueOrDefault(name, unknownValue));
         }
 
         AppendHeader(builder, "Result", record.Headers["Result"]);

@@ -170,6 +170,12 @@ public static class Pgn
     /// </summary>
     /// <param name="record">The record to serialize.</param>
     /// <returns>The complete PGN representation of the record.</returns>
+    /// <remarks>
+    /// The output always starts with the Seven Tag Roster in this order: <c>Event</c>, <c>Site</c>, <c>Date</c>,
+    /// <c>Round</c>, <c>White</c>, <c>Black</c>, and <c>Result</c>. Every record has <c>Result</c>. For each of the
+    /// other six that the record does not have, this method writes the PGN unknown value, <c>????.??.??</c> for
+    /// <c>Date</c> and <c>?</c> for the rest.
+    /// </remarks>
     public static string Format(PgnRecord record)
     {
         return PgnWriter.Format(record);
