@@ -589,13 +589,13 @@ public sealed class Position
     /// <remarks>
     /// Equal to <see cref="HasInsufficientMaterial(PlayerColor)"/> holding for both sides. Does not allocate.
     /// </remarks>
-    public bool HasInsufficientMaterial()
-    {
-        if ((WhitePawns | BlackPawns | WhiteRooks | BlackRooks | WhiteQueens | BlackQueens).IsNotEmpty())
-        {
-            return false;
-        }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool HasInsufficientMaterial() =>
+        (WhitePawns | BlackPawns | WhiteRooks | BlackRooks | WhiteQueens | BlackQueens).IsEmpty() && MinorPiecesCannotMate();
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool MinorPiecesCannotMate()
+    {
         var bishops = WhiteBishops | BlackBishops;
         var knights = WhiteKnights | BlackKnights;
         if (knights.IsNotEmpty())
