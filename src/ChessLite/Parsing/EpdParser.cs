@@ -81,8 +81,7 @@ internal static class EpdParser
 
                 if (text[index] == '"')
                 {
-                    if (QuotedString.TryRead(text, ref index, out var quoted) != QuotedStringStatus.Read
-                        || !IsOperandEnd(text, index))
+                    if (!QuotedString.TryRead(text, ref index, out var quoted) || !IsOperandEnd(text, index))
                     {
                         return false;
                     }

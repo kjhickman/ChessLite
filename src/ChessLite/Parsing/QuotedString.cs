@@ -1,15 +1,10 @@
-namespace ChessLite.Parsing;
+using System.Diagnostics.CodeAnalysis;
 
-internal enum QuotedStringStatus : byte
-{
-    Read,
-    Unterminated,
-    InvalidEscape,
-}
+namespace ChessLite.Parsing;
 
 internal static class QuotedString
 {
-    internal static QuotedStringStatus TryRead(ReadOnlySpan<char> text, ref int index, out string? value)
+    internal static bool TryRead(ReadOnlySpan<char> text, ref int index, [NotNullWhen(true)] out string? value)
     {
         value = null;
         var start = index + 1;
@@ -21,22 +16,21 @@ internal static class QuotedString
                 case '"':
                     value = escapes == 0 ? new string(text[start..i]) : Unescape(text[start..i], escapes);
                     index = i + 1;
-                    return QuotedStringStatus.Read;
-                case '\\':
-                    if (i + 1 == text.Length || text[i + 1] is not ('\\' or '"'))
-                    {
-                        return QuotedStringStatus.InvalidEscape;
-                    }
+                    return true;
+                case '\\' when IsEscape(text, i):
                     escapes++;
                     i++;
                     break;
                 case '\n' or '\r':
-                    return QuotedStringStatus.Unterminated;
+                    return false;
             }
         }
 
-        return QuotedStringStatus.Unterminated;
+        return false;
     }
+
+    private static bool IsEscape(ReadOnlySpan<char> text, int backslash) =>
+        backslash + 1 < text.Length && text[backslash + 1] is '\\' or '"';
 
     private static string Unescape(ReadOnlySpan<char> escaped, int escapes)
     {
@@ -46,7 +40,7 @@ internal static class QuotedString
         var written = 0;
         for (var i = 0; i < escaped.Length; i++)
         {
-            if (escaped[i] == '\\')
+            if (escaped[i] == '\\' && IsEscape(escaped, i))
             {
                 i++;
             }

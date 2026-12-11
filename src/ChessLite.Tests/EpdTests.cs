@@ -131,9 +131,18 @@ public class EpdTests
     }
 
     [Test]
-    public async Task TryParse_InvalidEscapeInQuotedOperand_ReturnsFalseAndNull()
+    public async Task TryParse_UnrecognizedEscapeInQuotedOperand_KeepsTheBackslash()
     {
-        var parsed = Epd.TryParse($"{AfterE4} id \"bad \\escape\";", out var record);
+        var parsed = Epd.TryParse($"{AfterE4} id \"C:\\games\";", out var record);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(record!.Operations["id"]).IsEqualTo("C:\\games");
+    }
+
+    [Test]
+    public async Task TryParse_BackslashBeforeClosingQuote_EscapesItAndLeavesTheOperandUnterminated()
+    {
+        var parsed = Epd.TryParse($"{AfterE4} id \"C:\\\";", out var record);
 
         await Assert.That(parsed).IsFalse();
         await Assert.That(record).IsNull();
