@@ -61,7 +61,6 @@ public readonly struct MoveDelta : IEquatable<MoveDelta>
     /// <remarks>
     /// Reads only the move, so the move must carry what the position decided: its kind, its captured piece,
     /// and for a castle the square of the castling rook. A move built by hand can lack these.
-    /// Take the move from a legal move writer, from <see cref="Game.TryGetLegalMove"/>, or from <see cref="Game.LastMove"/>.
     /// </remarks>
     public static MoveDelta From(Move move)
     {

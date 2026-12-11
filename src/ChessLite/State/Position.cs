@@ -485,11 +485,8 @@ public sealed class Position
     }
 
     /// <summary>Gets the legal moves of the side to move as a new array.</summary>
-    /// <returns>An array that holds exactly the legal moves. It does not change when the position changes later.</returns>
-    /// <remarks>
-    /// Generates the moves before it returns and allocates the array.
-    /// Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.
-    /// </remarks>
+    /// <returns>An array that holds exactly the legal moves.</returns>
+    /// <remarks>Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.</remarks>
     public Move[] GetLegalMoves()
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
