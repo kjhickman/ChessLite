@@ -10,10 +10,10 @@ namespace ChessLite.Syzygy;
 /// </summary>
 /// <remarks>
 /// Tables are memory-mapped and opened lazily on their first probe. A mapped table keeps no file handle open.
-/// One instance can be shared and probed from many threads at once. Every probe only reads the position or game it is given, so threads can probe the same
-/// object at once, but nothing may modify it during a call. Do not call <see cref="Dispose"/> while a probe is
-/// running. A probe never covers a position with castling rights, with more pieces than <see cref="MaxPieces"/>,
-/// or with the side not to move in check.
+/// One instance can be shared and probed from many threads at once. Every probe only reads the position or game
+/// it is given, so threads can probe the same object at once, but nothing may modify it during a call. Do not call
+/// <see cref="Dispose"/> while a probe is running. A probe never covers a position with castling rights, with more
+/// pieces than <see cref="MaxPieces"/>, or with the side not to move in check.
 /// </remarks>
 public sealed class SyzygyTablebases : IDisposable
 {
@@ -72,9 +72,10 @@ public sealed class SyzygyTablebases : IDisposable
     /// <remarks>
     /// For each table the first directory that holds its file wins, and the table is skipped when that file's size
     /// is not a complete Syzygy file. A missing directory holds no tables. Files are not opened until a probe needs
-    /// them, so a corrupt table makes those probes fail rather than this method. A corrupt table is not read again.
-    /// A table that an I/O error kept from opening reads as missing for one second, and the next probe that needs it
-    /// after that opens it again.
+    /// them, so a corrupt table makes those probes fail rather than this method. A table that fails to open because
+    /// its data is corrupt or access to it is denied stays missing for the life of this instance. A table that an I/O
+    /// error kept from opening reads as missing for one second, and the next probe that needs it after that tries to
+    /// open it again.
     /// </remarks>
     /// <param name="syzygyPath">
     /// The directories to search, separated by <see cref="Path.PathSeparator"/>. <see langword="null"/>, an empty or
