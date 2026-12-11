@@ -22,7 +22,7 @@ public static class Epd
     /// <returns>The line's position and operations.</returns>
     /// <exception cref="ArgumentException">
     /// Thrown when the board fields or operations are invalid, an opcode repeats, or an <c>hmvc</c> or <c>fmvn</c>
-    /// operand is not an integer.
+    /// operand is not an <see cref="int"/> written only with the ASCII digits <c>0</c> to <c>9</c>.
     /// </exception>
     /// <exception cref="PositionValidationException">Thrown when the resulting setup is not structurally playable.</exception>
     public static EpdRecord Parse(ReadOnlySpan<char> epd)

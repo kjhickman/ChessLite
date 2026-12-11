@@ -15,6 +15,7 @@ public static class Fen
     /// <returns>A new <see cref="Position"/> instance with the specified position.</returns>
     /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
     /// <exception cref="PositionValidationException">Thrown when the parsed setup is not structurally playable.</exception>
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
     public static Position Parse(ReadOnlySpan<char> fen)
     {
         return ParseSetup(fen).Build();
@@ -26,6 +27,7 @@ public static class Fen
     /// <param name="fen">The FEN string representing the chess position.</param>
     /// <param name="position">The parsed position if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
     public static bool TryParse(
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out Position? position)
@@ -45,6 +47,7 @@ public static class Fen
     /// <param name="fen">The FEN string to parse.</param>
     /// <returns>The parsed position setup.</returns>
     /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
     public static PositionSetup ParseSetup(ReadOnlySpan<char> fen)
     {
         if (!TryParseSetup(fen, out var setup))
@@ -61,6 +64,11 @@ public static class Fen
     /// <param name="fen">The FEN string to parse.</param>
     /// <param name="setup">The parsed setup when successful; otherwise, <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the FEN syntax is valid; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Fields may be separated by any whitespace, and whitespace around the FEN is ignored. The halfmove clock and
+    /// fullmove number may be left out, and default to 0 and 1. When present, each is an <see cref="int"/> written only
+    /// with the ASCII digits <c>0</c> to <c>9</c>, so a sign such as <c>+3</c> or <c>-5</c> is invalid.
+    /// </remarks>
     public static bool TryParseSetup(
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out PositionSetup? setup)
