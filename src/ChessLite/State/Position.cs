@@ -115,12 +115,13 @@ public sealed class Position
         get => _sideToMove == PlayerColor.White;
     }
 
-    internal PlayerColor SideToMove
+    /// <summary>Gets the side whose turn it is to move.</summary>
+    public PlayerColor SideToMove
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _sideToMove;
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _sideToMove = value;
+        internal set => _sideToMove = value;
     }
 
     /// <summary>Gets the current castling rights for both sides.</summary>
@@ -375,7 +376,13 @@ public sealed class Position
     /// <param name="forWhite"><see langword="true"/> for White's attacks. Otherwise, returns Black's attacks.</param>
     /// <returns>The union of the side's attacked squares.</returns>
     /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
-    public Bitboard GetAttacks(bool forWhite) => AttackGeneration.CalculateAttacks(this, PlayerColor.FromIsWhite(forWhite));
+    public Bitboard GetAttacks(bool forWhite) => GetAttacks(PlayerColor.FromIsWhite(forWhite));
+
+    /// <summary>Gets the squares attacked by the specified side in the current position.</summary>
+    /// <param name="side">The side whose attacks are returned.</param>
+    /// <returns>The union of the side's attacked squares.</returns>
+    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
+    public Bitboard GetAttacks(PlayerColor side) => AttackGeneration.CalculateAttacks(this, side);
 
     /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
     /// <param name="square">The square to test.</param>
@@ -384,10 +391,19 @@ public sealed class Position
     /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool IsSquareAttacked(Square square, bool byWhite)
+    public bool IsSquareAttacked(Square square, bool byWhite) => IsSquareAttacked(square, PlayerColor.FromIsWhite(byWhite));
+
+    /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
+    /// <param name="square">The square to test.</param>
+    /// <param name="attacker">The side whose attacks are tested.</param>
+    /// <returns><see langword="true"/> if the side attacks the square. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsSquareAttacked(Square square, PlayerColor attacker)
     {
         Attacks.ValidateSquare(square);
-        return AttackGeneration.IsSquareAttacked(this, square, PlayerColor.FromIsWhite(byWhite));
+        return AttackGeneration.IsSquareAttacked(this, square, attacker);
     }
 
     /// <summary>Gets the pieces of both colors that attack a square under the supplied occupancy.</summary>
@@ -697,7 +713,7 @@ public sealed class Position
     internal void Initialize(PositionSetup setup)
     {
         _pieces = setup.Pieces;
-        _sideToMove = PlayerColor.FromIsWhite(setup.WhiteToMove);
+        _sideToMove = setup.SideToMove;
         CastlingRights = setup.CastlingRights;
         CastlingLayout = CastlingLayout.Create(setup);
         SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
@@ -715,7 +731,7 @@ public sealed class Position
     {
         var setup = PositionSetup.CreateEmpty();
         setup.Pieces = _pieces;
-        setup.WhiteToMove = WhiteToMove;
+        setup.SideToMove = SideToMove;
         setup.CastlingRights = CastlingRights;
         setup.WhiteKingsideRook = GetSetupCastlingRook(CastlingRights.WhiteKingside);
         setup.WhiteQueensideRook = GetSetupCastlingRook(CastlingRights.WhiteQueenside);
