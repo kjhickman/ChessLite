@@ -248,6 +248,21 @@ public class Game
     public Move[] GetLegalMoves() => Position.GetLegalMoves();
 
     /// <summary>
+    /// Gets the last move made and not yet undone, as it was matched to a legal move of the position it was played in.
+    /// </summary>
+    /// <value>
+    /// The legal move that was played, or <see cref="Move.NullMove"/> when the last move was a null move
+    /// or the game has no move to undo.
+    /// </value>
+    /// <remarks>
+    /// A move passed to <see cref="MakeMove(Move)"/>, or written as UCI or SAN text, is matched to a legal move before it is played.
+    /// This is that legal move, so <see cref="MoveDelta.From(Move)"/> gives the piece changes of the move from it,
+    /// and <see cref="MoveDelta.Reverse"/> of that delta gives the piece changes of <see cref="UndoMove()"/>.
+    /// Read it before the undo.
+    /// </remarks>
+    public Move LastMove => _history.LastMove;
+
+    /// <summary>
     /// Gets an enumerable collection of all moves made in the game. Ordered from first to last.
     /// </summary>
     /// <returns>An enumerable collection of moves from the game history.</returns>
@@ -354,7 +369,7 @@ public class Game
     public void MakeMoveUnchecked(Move legalMove, out MoveDelta delta)
     {
         MakeMoveUnchecked(legalMove);
-        delta = MoveDelta.FromCanonicalMove(legalMove);
+        delta = MoveDelta.From(legalMove);
     }
 
     /// <summary>
@@ -586,7 +601,7 @@ public class Game
     public void UndoMove(out MoveDelta delta)
     {
         var undoneMove = _history.UndoMove(Position);
-        delta = MoveDelta.FromCanonicalMove(undoneMove).Reverse();
+        delta = MoveDelta.From(undoneMove).Reverse();
     }
 
     /// <summary>
