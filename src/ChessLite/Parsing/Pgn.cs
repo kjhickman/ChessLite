@@ -90,10 +90,12 @@ public static class Pgn
     /// <param name="headers">Optional PGN headers. Structural headers are normalized from the game and result.</param>
     /// <param name="comments">
     /// Optional comments, one entry per move in the game's history, <see langword="null"/> where a move has none.
-    /// Each comment is trimmed, and one that is empty after trimming counts as none. In a comment that contains
-    /// <c>}</c>, each line break (<c>\r\n</c>, <c>\r</c>, or <c>\n</c>) becomes one space. A comment without
-    /// <c>}</c> keeps its line breaks. <see cref="Parse"/> of <see cref="Format"/> returns the record's comments
-    /// unchanged.
+    /// Each comment is trimmed, and one that is empty after trimming counts as none. A comment's parts are the
+    /// stretches of text between single spaces that have no whitespace on either side. No PGN comment can hold a
+    /// part that contains both <c>}</c> and a line break, so in such a part each line break (<c>\r\n</c>,
+    /// <c>\r</c>, or <c>\n</c>) becomes one space. Every other part is kept as given, and no comment that
+    /// <see cref="Parse"/> returns has such a part. <see cref="Parse"/> of <see cref="Format"/> returns the record's
+    /// comments unchanged.
     /// </param>
     /// <returns>An immutable snapshot of the game record.</returns>
     /// <remarks>
