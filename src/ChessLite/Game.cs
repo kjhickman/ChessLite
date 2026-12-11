@@ -99,7 +99,7 @@ public class Game
     /// <summary>
     /// Writes all legal moves for the current position to the specified span.
     /// </summary>
-    /// <param name="moves">The span to write the legal moves to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal moves written to the span.</returns>
     public int WriteLegalMoves(Span<Move> moves)
     {
@@ -113,7 +113,7 @@ public class Game
     /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
     /// Intended for quiescence search.
     /// </remarks>
-    /// <param name="moves">The span to write the legal captures to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal captures to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal captures written to the span.</returns>
     public int WriteLegalCaptures(Span<Move> moves)
     {
@@ -128,7 +128,7 @@ public class Game
     /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
     /// covers every legal move exactly once.
     /// </remarks>
-    /// <param name="moves">The span to write the legal tactical moves to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal tactical moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal tactical moves written to the span.</returns>
     public int WriteLegalTacticalMoves(Span<Move> moves)
     {
@@ -143,7 +143,7 @@ public class Game
     /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
     /// covers every legal move exactly once.
     /// </remarks>
-    /// <param name="moves">The span to write the legal quiet moves to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal quiet moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal quiet moves written to the span.</returns>
     public int WriteLegalQuietMoves(Span<Move> moves)
     {
