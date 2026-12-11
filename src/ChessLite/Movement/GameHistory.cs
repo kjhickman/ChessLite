@@ -23,6 +23,8 @@ internal sealed class GameHistory
 
     internal bool HasActiveNullMove => _lastNullMovePly >= 0;
 
+    internal Move LastMove => _count == 0 ? Move.NullMove : _records[_count - 1].Move;
+
     private int PliesFromNull => _lastNullMovePly < 0 ? _count : _count - _lastNullMovePly;
 
     internal GameHistory Clone()

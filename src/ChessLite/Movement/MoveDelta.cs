@@ -55,7 +55,15 @@ public readonly struct MoveDelta : IEquatable<MoveDelta>
     /// <summary>Determines whether two deltas differ in removed pieces, added pieces, or list order.</summary>
     public static bool operator !=(MoveDelta left, MoveDelta right) => !(left == right);
 
-    internal static MoveDelta FromCanonicalMove(Move move)
+    /// <summary>Gets the piece changes caused by making a legal move.</summary>
+    /// <param name="move">A legal move as move generation or <see cref="Game.LastMove"/> reports it.</param>
+    /// <returns>The piece changes of the move, or <see cref="Empty"/> for <see cref="Move.NullMove"/>.</returns>
+    /// <remarks>
+    /// Reads only the move, so the move must carry what the position decided: its kind, its captured piece,
+    /// and for a castle the square of the castling rook. A move built by hand can lack these.
+    /// Take the move from a legal move writer, from <see cref="Game.TryGetLegalMove"/>, or from <see cref="Game.LastMove"/>.
+    /// </remarks>
+    public static MoveDelta From(Move move)
     {
         if (move == Move.NullMove)
         {
@@ -84,5 +92,7 @@ public readonly struct MoveDelta : IEquatable<MoveDelta>
         return new MoveDelta(((ulong)added << 32) | removed);
     }
 
-    internal MoveDelta Reverse() => new(BitOperations.RotateRight(_packed, 32));
+    /// <summary>Gets the piece changes that undo this delta.</summary>
+    /// <returns>A delta that removes the pieces this delta adds and adds the pieces this delta removes.</returns>
+    public MoveDelta Reverse() => new(BitOperations.RotateRight(_packed, 32));
 }
