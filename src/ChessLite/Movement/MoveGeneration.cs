@@ -159,7 +159,7 @@ internal static class MoveGeneration
             ? notOurs
             : notOurs & (checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()]);
 
-        if (HasPawnMove(position, us, kingSquare, targets, pinned) || HasEnPassantMove(position, us, kingSquare))
+        if (HasPawnMove(position, us, kingSquare, targets, pinned) || position.HasLegalEnPassant)
         {
             return true;
         }
@@ -588,28 +588,6 @@ internal static class MoveGeneration
         Bitboard eastCaptures = (isWhite ? eastPawns << 9 : eastPawns >> 7) & them;
 
         return ((singlePushes | doublePushes | westCaptures | eastCaptures) & targets).IsNotEmpty();
-    }
-
-    private static bool HasEnPassantMove(Position position, PlayerColor us, Square kingSquare)
-    {
-        var enPassantTarget = position.LegalEnPassantTarget;
-        if (enPassantTarget == Square.None)
-        {
-            return false;
-        }
-
-        var candidates = AttackTables.GetPawnAttacks(enPassantTarget, us.Opponent()) & position.Pieces(us, PieceKind.Pawn);
-        while (candidates.IsNotEmpty())
-        {
-            if (LegalityChecker.IsEnPassantLegal(position, us, kingSquare, candidates.GetFirstSquare(), enPassantTarget))
-            {
-                return true;
-            }
-
-            candidates &= candidates - 1;
-        }
-
-        return false;
     }
 
     /// <summary>
