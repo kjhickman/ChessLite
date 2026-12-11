@@ -149,22 +149,12 @@ internal static class PgnWriter
         }
 
         builder.Append(" ;");
-        for (var index = 0; index < comment.Length; index++)
-        {
-            var character = comment[index];
-            if (!PgnLexer.IsLineBreak(character))
-            {
-                builder.Append(character);
-                continue;
-            }
-
-            builder.Append(' ');
-            if (character == '\r' && index + 1 < comment.Length && comment[index + 1] == '\n')
-            {
-                index++;
-            }
-        }
-
+        builder.Append(JoinLines(comment));
         builder.Append('\n');
+    }
+
+    internal static string JoinLines(string comment)
+    {
+        return comment.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
     }
 }

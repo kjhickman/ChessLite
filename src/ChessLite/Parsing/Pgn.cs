@@ -90,7 +90,11 @@ public static class Pgn
     /// <param name="headers">Optional PGN headers. Structural headers are normalized from the game and result.</param>
     /// <param name="comments">
     /// Optional comments, one entry per move in the game's history, <see langword="null"/> where a move has none.
-    /// Each comment is trimmed, and one that is empty after trimming counts as none.
+    /// Each comment is trimmed, and one that is empty after trimming counts as none. A comment that contains
+    /// <c>}</c> is written as a <c>;</c> comment, which ends at a line break, so each line break in it
+    /// (<c>\r\n</c>, <c>\r</c>, or <c>\n</c>) becomes one space. The record holds a comment that contains <c>}</c>
+    /// in that form, and a comment without <c>}</c> keeps its line breaks. <see cref="Parse"/> of
+    /// <see cref="Format"/> returns the record's comments unchanged.
     /// </param>
     /// <returns>An immutable snapshot of the game record.</returns>
     /// <remarks>
@@ -101,8 +105,8 @@ public static class Pgn
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when the game contains a null move or duplicate header, when <paramref name="comments"/> does not
-    /// have exactly one entry per move, or when a comment contains <c>}</c>.
+    /// Thrown when the game contains a null move or duplicate header, or when <paramref name="comments"/> does not
+    /// have exactly one entry per move.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="result"/> is undefined.</exception>
     /// <exception cref="NotSupportedException">Thrown when the headers specify an unsupported chess variant.</exception>
@@ -202,12 +206,7 @@ public static class Pgn
                 continue;
             }
 
-            if (comment.Contains('}'))
-            {
-                throw new ArgumentException("PGN comments cannot contain '}'.", nameof(comments));
-            }
-
-            builder.Add(ply, comment);
+            builder.Add(ply, comment.Contains('}') ? PgnWriter.JoinLines(comment) : comment);
         }
 
         return builder.ToArray(plyCount);
