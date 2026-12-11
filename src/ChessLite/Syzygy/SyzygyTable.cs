@@ -14,7 +14,6 @@ internal abstract unsafe class SyzygyTable : IDisposable
     private const int HasPawnsFlag = 2;
     private const int ChecksumSize = 16;
     private const int DataAlignment = 64;
-    private const int RankMirror = 0x38;
 
     private readonly MappedFile _file;
 
@@ -33,6 +32,26 @@ internal abstract unsafe class SyzygyTable : IDisposable
     }
 
     protected SyzygyMaterial Material { get; }
+
+    private static ReadOnlySpan<byte> PieceTypeByCode =>
+    [
+        (byte)PieceType.None,
+        (byte)PieceType.WhitePawn,
+        (byte)PieceType.WhiteKnight,
+        (byte)PieceType.WhiteBishop,
+        (byte)PieceType.WhiteRook,
+        (byte)PieceType.WhiteQueen,
+        (byte)PieceType.WhiteKing,
+        (byte)PieceType.None,
+        (byte)PieceType.None,
+        (byte)PieceType.BlackPawn,
+        (byte)PieceType.BlackKnight,
+        (byte)PieceType.BlackBishop,
+        (byte)PieceType.BlackRook,
+        (byte)PieceType.BlackQueen,
+        (byte)PieceType.BlackKing,
+        (byte)PieceType.None,
+    ];
 
     protected int FileCount => Material.HasPawns ? PawnFiles : 1;
 
@@ -150,12 +169,12 @@ internal abstract unsafe class SyzygyTable : IDisposable
 
     protected int FillLeadingPawns(Position position, SyzygyEncoding encoding, bool flip, Span<int> squares)
     {
-        return FillSquares(position, encoding, flip, flip ? RankMirror : 0, squares, 0);
+        return FillSquares(position, encoding, flip, flip ? SyzygyEncoding.RankMirror : 0, squares, 0);
     }
 
     protected void FillRemainingSquares(Position position, SyzygyEncoding encoding, bool flip, Span<int> squares, int filled)
     {
-        var mirror = Material.HasPawns && flip ? RankMirror : 0;
+        var mirror = Material.HasPawns && flip ? SyzygyEncoding.RankMirror : 0;
         while (filled < Material.PieceCount)
         {
             filled = FillSquares(position, encoding, flip, mirror, squares, filled);
@@ -164,10 +183,8 @@ internal abstract unsafe class SyzygyTable : IDisposable
 
     private static int FillSquares(Position position, SyzygyEncoding encoding, bool flip, int mirror, Span<int> squares, int filled)
     {
-        var pieceCode = encoding.Pieces[filled];
-        var isWhite = (pieceCode & SyzygyMaterial.BlackPieceCode) == 0 != flip;
-        var pieceType = (PieceType)((pieceCode & 7) + (isWhite ? 0 : PieceType.BlackPawn - PieceType.WhitePawn));
-        ulong pieces = position.GetPieceBitboard(pieceType);
+        var pieceCode = encoding.Pieces[filled] ^ (flip ? SyzygyMaterial.BlackPieceCode : 0);
+        ulong pieces = position.GetPieceBitboard((PieceType)PieceTypeByCode[pieceCode]);
         do
         {
             squares[filled++] = BitOperations.TrailingZeroCount(pieces) ^ mirror;
@@ -212,12 +229,12 @@ internal sealed class WdlTable : SyzygyTable
         if (Material.HasPawns)
         {
             filled = FillLeadingPawns(position, _encodings[0], flip, squares);
-            index += SyzygyEncoding.LeadingPawnFile(squares, Material.LeadingPawns);
+            index += SyzygyEncoding.MoveLeadingPawnToFront(squares, Material.LeadingPawns);
         }
 
         var encoding = _encodings[index];
         FillRemainingSquares(position, encoding, flip, squares, filled);
-        if (!_pairs[index].TryDecompress(encoding.Encode(squares, Material), out var value) || (byte)value > HighestWdlValue)
+        if (!_pairs[index].TryDecompress(encoding.NormalizeAndEncode(squares, Material), out var value) || (byte)value > HighestWdlValue)
         {
             wdl = 0;
             return false;
@@ -320,7 +337,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
         if (Material.HasPawns)
         {
             filled = FillLeadingPawns(position, _encodings[0], flip, squares);
-            index = SyzygyEncoding.LeadingPawnFile(squares, Material.LeadingPawns);
+            index = SyzygyEncoding.MoveLeadingPawnToFront(squares, Material.LeadingPawns);
         }
 
         var flags = _flags[index];
@@ -332,7 +349,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
 
         var encoding = _encodings[index];
         FillRemainingSquares(position, encoding, flip, squares, filled);
-        if (!_pairs[index].TryDecompress(encoding.Encode(squares, Material), out dtz))
+        if (!_pairs[index].TryDecompress(encoding.NormalizeAndEncode(squares, Material), out dtz))
         {
             return DtzLookup.Corrupt;
         }

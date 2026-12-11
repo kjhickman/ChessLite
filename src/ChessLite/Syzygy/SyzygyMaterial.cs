@@ -99,16 +99,9 @@ internal sealed class SyzygyMaterial
 
     public static ulong KeyOf(Position position)
     {
-        return (ulong)position.WhiteQueens.Count() * WhiteKeys[0]
-            + (ulong)position.WhiteRooks.Count() * WhiteKeys[1]
-            + (ulong)position.WhiteBishops.Count() * WhiteKeys[2]
-            + (ulong)position.WhiteKnights.Count() * WhiteKeys[3]
-            + (ulong)position.WhitePawns.Count() * WhiteKeys[4]
-            + (ulong)position.BlackQueens.Count() * BlackKeys[0]
-            + (ulong)position.BlackRooks.Count() * BlackKeys[1]
-            + (ulong)position.BlackBishops.Count() * BlackKeys[2]
-            + (ulong)position.BlackKnights.Count() * BlackKeys[3]
-            + (ulong)position.BlackPawns.Count() * BlackKeys[4];
+        return KeyOf(
+            [position.WhiteQueens.Count(), position.WhiteRooks.Count(), position.WhiteBishops.Count(), position.WhiteKnights.Count(), position.WhitePawns.Count()],
+            [position.BlackQueens.Count(), position.BlackRooks.Count(), position.BlackBishops.Count(), position.BlackKnights.Count(), position.BlackPawns.Count()]);
     }
 
     public static IEnumerable<SyzygyMaterial> AllTables()
