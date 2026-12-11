@@ -90,11 +90,10 @@ public static class Pgn
     /// <param name="headers">Optional PGN headers. Structural headers are normalized from the game and result.</param>
     /// <param name="comments">
     /// Optional comments, one entry per move in the game's history, <see langword="null"/> where a move has none.
-    /// Each comment is trimmed, and one that is empty after trimming counts as none. A comment that contains
-    /// <c>}</c> is written as a <c>;</c> comment, which ends at a line break, so each line break in it
-    /// (<c>\r\n</c>, <c>\r</c>, or <c>\n</c>) becomes one space. The record holds a comment that contains <c>}</c>
-    /// in that form, and a comment without <c>}</c> keeps its line breaks. <see cref="Parse"/> of
-    /// <see cref="Format"/> returns the record's comments unchanged.
+    /// Each comment is trimmed, and one that is empty after trimming counts as none. In a comment that contains
+    /// <c>}</c>, each line break (<c>\r\n</c>, <c>\r</c>, or <c>\n</c>) becomes one space. A comment without
+    /// <c>}</c> keeps its line breaks. <see cref="Parse"/> of <see cref="Format"/> returns the record's comments
+    /// unchanged.
     /// </param>
     /// <returns>An immutable snapshot of the game record.</returns>
     /// <remarks>
@@ -175,10 +174,19 @@ public static class Pgn
     /// <param name="record">The record to serialize.</param>
     /// <returns>The complete PGN representation of the record.</returns>
     /// <remarks>
+    /// <para>
     /// The output always starts with the Seven Tag Roster in this order: <c>Event</c>, <c>Site</c>, <c>Date</c>,
     /// <c>Round</c>, <c>White</c>, <c>Black</c>, and <c>Result</c>. Every record has <c>Result</c>. For each of the
     /// other six that the record does not have, this method writes the PGN unknown value, <c>????.??.??</c> for
     /// <c>Date</c> and <c>?</c> for the rest.
+    /// </para>
+    /// <para>
+    /// The movetext wraps so that no line passes 79 characters, and it breaks only between tokens. A token longer
+    /// than a line on its own gets a line to itself. A comment too long for a line, or one that holds both <c>}</c>
+    /// and a line break, is written as several comments, divided at single spaces, and <see cref="Parse"/> joins them
+    /// back into the same comment. A comment's own line breaks are kept. The output ends with a line break, so
+    /// formatted games joined with a line break read back as separate games through <see cref="ReadGames"/>.
+    /// </para>
     /// </remarks>
     public static string Format(PgnRecord record)
     {
@@ -206,7 +214,7 @@ public static class Pgn
                 continue;
             }
 
-            builder.Add(ply, comment.Contains('}') ? PgnWriter.JoinLines(comment) : comment);
+            builder.Add(ply, PgnComment.MakeWritable(comment));
         }
 
         return builder.ToArray(plyCount);

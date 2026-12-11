@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using ChessLite.Movement;
 
@@ -5,6 +6,11 @@ namespace ChessLite.Parsing;
 
 internal static class PgnWriter
 {
+    internal const int MaxLineLength = 79;
+    private const int MaxMoveNumberLength = 10;
+    private const string WhiteMoveNumberSuffix = ". ";
+    private const string BlackMoveNumberSuffix = "... ";
+
     private static readonly (string Name, string UnknownTag)[] SevenTagRoster =
     [
         ("Event", "[Event \"?\"]\n"),
@@ -91,71 +97,126 @@ internal static class PgnWriter
         var position = record.InitialPosition.Clone();
         var moves = record.Mainline;
         var numberBlackMove = true;
-        Span<char> san = stackalloc char[SanWriter.MaxLength];
+        var lines = new MovetextLines(builder);
+        Span<char> token = stackalloc char[MaxMoveNumberLength + BlackMoveNumberSuffix.Length + SanWriter.MaxLength];
 
         for (var ply = 0; ply < moves.Count; ply++)
         {
             var move = moves[ply];
-            AppendSeparator(builder);
+            var length = 0;
             if (position.SideToMove == PlayerColor.White)
             {
-                builder.Append(position.FullmoveNumber);
-                builder.Append(". ");
+                length = WriteMoveNumber(token, position.FullmoveNumber, WhiteMoveNumberSuffix);
             }
             else if (numberBlackMove)
             {
-                builder.Append(position.FullmoveNumber);
-                builder.Append("... ");
+                length = WriteMoveNumber(token, position.FullmoveNumber, BlackMoveNumberSuffix);
             }
 
-            var sanLength = SanWriter.WriteMove(position, move, san);
+            length += SanWriter.WriteMove(position, move, token[length..]);
             var givesCheck = AttackGeneration.GivesCheck(position, move);
             MoveExecutor.MakeMove(position, move);
             if (givesCheck)
             {
-                san[sanLength++] = SanWriter.GetCheckSuffix(position);
+                token[length++] = SanWriter.GetCheckSuffix(position);
             }
 
-            builder.Append(san[..sanLength]);
+            lines.AppendToken(token[..length]);
 
             var comment = record.GetComment(ply);
             numberBlackMove = comment is not null;
             if (comment is not null)
             {
-                AppendComment(builder, comment);
+                lines.AppendComment(comment);
             }
         }
 
-        AppendSeparator(builder);
-        builder.Append(result);
-        builder.Append('\n');
+        lines.AppendToken(result);
+        lines.BreakLine();
     }
 
-    private static void AppendSeparator(StringBuilder builder)
+    private static int WriteMoveNumber(Span<char> destination, int number, string suffix)
     {
-        if (builder[^1] != '\n')
+        number.TryFormat(destination, out var length, provider: CultureInfo.InvariantCulture);
+        suffix.CopyTo(destination[length..]);
+        return length + suffix.Length;
+    }
+
+    private struct MovetextLines
+    {
+        private readonly StringBuilder _builder;
+        private int _lineStart;
+
+        internal MovetextLines(StringBuilder builder)
         {
-            builder.Append(' ');
+            _builder = builder;
+            _lineStart = builder.Length;
         }
-    }
 
-    private static void AppendComment(StringBuilder builder, string comment)
-    {
-        if (!comment.Contains('}'))
+        private readonly int Column => _builder.Length - _lineStart;
+
+        internal void AppendToken(ReadOnlySpan<char> token)
         {
-            builder.Append(" {");
-            builder.Append(comment);
-            builder.Append('}');
-            return;
+            if (Column > 0)
+            {
+                if (Column + 1 + token.Length <= MaxLineLength)
+                {
+                    _builder.Append(' ');
+                }
+                else
+                {
+                    BreakLine();
+                }
+            }
+
+            _builder.Append(token);
         }
 
-        builder.Append(" ;");
-        builder.Append(JoinLines(comment));
-        builder.Append('\n');
-    }
+        internal void AppendComment(string comment)
+        {
+            var splitter = new PgnCommentSplitter(comment);
+            while (splitter.HasNext)
+            {
+                switch (splitter.Next(Column, out var body))
+                {
+                    case PgnCommentStep.BreakLine:
+                        BreakLine();
+                        break;
+                    case PgnCommentStep.LineComment:
+                        AppendSeparator();
+                        _builder.Append(';');
+                        _builder.Append(body);
+                        BreakLine();
+                        break;
+                    case PgnCommentStep.BraceComment:
+                        AppendSeparator();
+                        _builder.Append('{');
+                        var bodyStart = _builder.Length;
+                        _builder.Append(body);
+                        _builder.Append('}');
+                        var lastNewline = splitter.HasLineBreak ? body.LastIndexOf('\n') : -1;
+                        if (lastNewline >= 0)
+                        {
+                            _lineStart = bodyStart + lastNewline + 1;
+                        }
 
-    internal static string JoinLines(string comment)
-    {
-        return comment.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
+                        break;
+                }
+            }
+        }
+
+        internal void BreakLine()
+        {
+            _builder.Append('\n');
+            _lineStart = _builder.Length;
+        }
+
+        private readonly void AppendSeparator()
+        {
+            if (Column > 0)
+            {
+                _builder.Append(' ');
+            }
+        }
     }
 }

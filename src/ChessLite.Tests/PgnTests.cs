@@ -663,7 +663,10 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *\n");
+        await Assert.That(pgn).IsEqualTo(
+            UnknownRosterTags + "[Result \"*\"]\n\n"
+            + "1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2\n"
+            + "a3 9. Rae1 *\n");
     }
 
     [Test]
@@ -820,7 +823,7 @@ public class PgnTests
     }
 
     [Test]
-    public async Task Format_CommentWithBraceAndLineBreak_WritesOneLineComment()
+    public async Task Format_CommentWithBraceAndLineBreak_RoundTripsExactly()
     {
         var record = Pgn.Parse("1. e4 {one\r\ntwo\rthree\nfour} ;five }\ne5 *");
 
@@ -828,9 +831,107 @@ public class PgnTests
         var reparsed = Pgn.Parse(formatted);
 
         await Assert.That(record.Comments[0]).IsEqualTo("one\r\ntwo\rthree\nfour five }");
-        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 ;one two three four five }\n1... e5 *\n");
-        await Assert.That(reparsed.Comments).IsEquivalentTo(new string?[] { "one two three four five }", null }, CollectionOrdering.Matching);
-        await Assert.That(Pgn.Format(reparsed)).IsEqualTo(formatted);
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {one\r\ntwo\rthree\nfour five} ;}\n1... e5 *\n");
+        await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CommentLongerThanLine_DividesAtSpacesAndRoundTrips()
+    {
+        const string comment = "depth 18 seldep 27 score cp 35 nodes 123456 nps 98765 tbhits 0 time 1234 pv e2e4 e7e5 "
+            + "g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 "
+            + "b1d2 c5d4 c3d4";
+        var game = new Game();
+        game.MakeSanMove("e4");
+        var record = Pgn.FromGame(game, comments: [comment]);
+
+        var formatted = Pgn.Format(record);
+
+        await Assert.That(formatted).IsEqualTo(
+            UnknownRosterTags + "[Result \"*\"]\n\n"
+            + "1. e4 {depth 18 seldep 27 score cp 35 nodes 123456 nps 98765 tbhits 0 time}\n"
+            + "{1234 pv e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6}\n"
+            + "{c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4} *\n");
+        await Assert.That(Pgn.Parse(formatted).Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CommentWithoutSpaceLongerThanLine_GetsLineToItself()
+    {
+        var comment = new string('x', 120);
+        var game = new Game();
+        game.MakeSanMove("e4");
+
+        var formatted = Pgn.Format(Pgn.FromGame(game, comments: [comment]));
+
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4\n{" + comment + "}\n*\n");
+    }
+
+    [Test]
+    public async Task Format_CommentTooLongForRestOfLine_MovesWholeToNextLine()
+    {
+        const string comment = "Black's queen is overloaded after the knight jump.";
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var formatted = Pgn.Format(Pgn.FromGame(game, comments: [comment, "+0.35/18 1.2s"]));
+
+        await Assert.That(formatted).IsEqualTo(
+            UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {" + comment + "} 1... e5\n{+0.35/18 1.2s} *\n");
+    }
+
+    [Test]
+    public async Task Format_LongGameWithEngineComments_KeepsLinesWithinWidthAndRoundTrips()
+    {
+        var record = CreateLongGameWithEngineComments();
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(formatted.Split('\n').Where(line => line.Length > 79)).IsEmpty();
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
+        await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_ClockCommentsLongerThanLine_ReadBackAsOneGame()
+    {
+        const string clocks = "[%clk 0:01:00] [%eval 0.35] [%emt 0:00:02] [%clk 0:00:58] [%eval 0.41] [%emt 0:00:03]";
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+        game.MakeSanMove("Nf3");
+        game.MakeSanMove("Nc6");
+        var record = Pgn.FromGame(game, comments: [clocks, clocks, clocks, clocks]);
+
+        var formatted = Pgn.Format(record);
+        var movetextLines = formatted[(formatted.IndexOf("\n\n", StringComparison.Ordinal) + 2)..].Split('\n');
+        var entries = Pgn.ReadGames(new StringReader(formatted)).ToList();
+
+        await Assert.That(movetextLines.Where(line => line.StartsWith('[') || line.StartsWith('%'))).IsEmpty();
+        await Assert.That(entries.Count).IsEqualTo(1);
+        await Assert.That(entries[0].Parse().Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_TwoGamesJoinedWithLineBreak_ReadGamesReturnsBoth()
+    {
+        var firstRecord = CreateLongGameWithEngineComments();
+        var second = new Game();
+        second.MakeSanMove("d4");
+        var secondRecord = Pgn.FromGame(
+            second,
+            comments: ["[%clk 0:01:00] [%eval 0.35] [%emt 0:00:02] [%clk 0:00:58] [%eval 0.41] [%emt 0:00:03]"]);
+
+        var joined = Pgn.Format(firstRecord) + "\n" + Pgn.Format(secondRecord);
+        var entries = Pgn.ReadGames(new StringReader(joined)).ToList();
+
+        await Assert.That(entries.Count).IsEqualTo(2);
+        await Assert.That(entries[0].Parse().Mainline).IsEquivalentTo(firstRecord.Mainline, CollectionOrdering.Matching);
+        await Assert.That(entries[0].Parse().Comments).IsEquivalentTo(firstRecord.Comments, CollectionOrdering.Matching);
+        await Assert.That(entries[1].Parse().Mainline).IsEquivalentTo(secondRecord.Mainline, CollectionOrdering.Matching);
+        await Assert.That(entries[1].Parse().Comments).IsEquivalentTo(secondRecord.Comments, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -926,5 +1027,21 @@ public class PgnTests
 
         await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
         await Assert.That(Pgn.Format(record)).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 *\n");
+    }
+
+    private static PgnRecord CreateLongGameWithEngineComments()
+    {
+        const string shortComment = "+0.35/18 1.2s";
+        const string longComment = "+0.35/18 1.2s pv Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8 Nc3 Nc6 Nb1 Nb8 Nc3 Nc6 Nb1 Nb8 "
+            + "Nf3 Nf6 Ng1 Ng8 Nc3 Nc6 Nb1 Nb8";
+        string[] shuffle = ["Nf3", "Nf6", "Ng1", "Ng8"];
+        var game = new Game();
+        for (var ply = 0; ply < 100; ply++)
+        {
+            game.MakeSanMove(shuffle[ply % shuffle.Length]);
+        }
+
+        var comments = Enumerable.Range(0, 100).Select(ply => ply % 8 == 0 ? longComment : shortComment).ToArray();
+        return Pgn.FromGame(game, comments: comments);
     }
 }
