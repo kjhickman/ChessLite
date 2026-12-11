@@ -81,27 +81,21 @@ public class MoveDeltaTests
     }
 
     [Test]
-    public async Task TryMakeMove_IllegalMove_ReturnsEmptyDeltaWithoutChangingGame()
+    public async Task TryMakeMove_IllegalMove_ReturnsFalseWithoutChangingGame()
     {
         var game = new Game();
         game.MakeUciMove("e2e4");
-        var delta = MoveDelta.From(game.LastMove);
         var before = Fen.Format(game);
         var beforeHash = game.Position.ZobristHash;
-        var beforeMove = game.GetMoveHistory().Single();
+        var beforeMove = game.LastMove;
         var illegal = Move.CreateQuiet(Square.e7, Square.e4, PieceType.BlackPawn);
 
-        var made = game.TryMakeMove(illegal);
-        delta = made ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
-        await Assert.That(made).IsFalse();
-        await Assert.That(delta).IsEqualTo(MoveDelta.Empty);
-        var made2 = game.TryMakeMove(Move.NullMove);
-        delta = made2 ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
-        await Assert.That(made2).IsFalse();
-        await Assert.That(delta).IsEqualTo(MoveDelta.Empty);
+        await Assert.That(game.TryMakeMove(illegal)).IsFalse();
+        await Assert.That(game.TryMakeMove(Move.NullMove)).IsFalse();
         await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeMove(illegal))).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(before);
         await Assert.That(game.Position.ZobristHash).IsEqualTo(beforeHash);
+        await Assert.That(game.LastMove).IsEqualTo(beforeMove);
         await Assert.That(game.GetMoveHistory().Single()).IsEqualTo(beforeMove);
     }
 

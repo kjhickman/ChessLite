@@ -9,14 +9,6 @@ public static class Attacks
 {
     /// <summary>Gets the diagonal attack squares of a pawn.</summary>
     /// <param name="square">The pawn's square.</param>
-    /// <param name="isWhite"><see langword="true"/> for a white pawn. Otherwise, the pawn is black.</param>
-    /// <returns>The attacked squares, regardless of occupancy. Empty on the pawn's promotion rank.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Bitboard GetPawnAttacks(Square square, bool isWhite) => GetPawnAttacks(square, PlayerColor.FromIsWhite(isWhite));
-
-    /// <summary>Gets the diagonal attack squares of a pawn.</summary>
-    /// <param name="square">The pawn's square.</param>
     /// <param name="color">The pawn's color.</param>
     /// <returns>The attacked squares, regardless of occupancy. Empty on the pawn's promotion rank.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
@@ -26,13 +18,6 @@ public static class Attacks
         ValidateSquare(square);
         return AttackTables.GetPawnAttacks(square, color);
     }
-
-    /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
-    /// <param name="pawns">The squares occupied by the pawns.</param>
-    /// <param name="isWhite"><see langword="true"/> for white pawns. Otherwise, the pawns are black.</param>
-    /// <returns>The union of the attacked squares, regardless of occupancy. Pawns on their promotion rank contribute no attacks.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) => GetPawnAttacks(pawns, PlayerColor.FromIsWhite(isWhite));
 
     /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
     /// <param name="pawns">The squares occupied by the pawns.</param>

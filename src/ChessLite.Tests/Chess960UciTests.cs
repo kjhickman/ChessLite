@@ -101,10 +101,8 @@ public class Chess960UciTests
         var game = new Game(Fen.Parse(OrthodoxRooks));
 
         var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci, chess960));
-        var exceptionWithDelta = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci, chess960));
 
         await Assert.That(exception).IsNotNull();
-        await Assert.That(exceptionWithDelta).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(OrthodoxRooks);
         await Assert.That(game.GetMoveHistory()).IsEmpty();
     }

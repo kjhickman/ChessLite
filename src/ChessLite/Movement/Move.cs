@@ -247,15 +247,6 @@ public readonly struct Move : IEquatable<Move>
     /// </summary>
     /// <param name="from">The source square of the capturing pawn.</param>
     /// <param name="to">The target square (where the pawn lands).</param>
-    /// <param name="isWhite">Whether the capturing pawn is white.</param>
-    /// <returns>A new en passant move.</returns>
-    public static Move CreateEnPassant(Square from, Square to, bool isWhite) => CreateEnPassant(from, to, PlayerColor.FromIsWhite(isWhite));
-
-    /// <summary>
-    /// Creates an en passant capture move.
-    /// </summary>
-    /// <param name="from">The source square of the capturing pawn.</param>
-    /// <param name="to">The target square (where the pawn lands).</param>
     /// <param name="color">The color of the capturing pawn.</param>
     /// <returns>A new en passant move.</returns>
     public static Move CreateEnPassant(Square from, Square to, PlayerColor color)
@@ -265,13 +256,6 @@ public readonly struct Move : IEquatable<Move>
         var capturedPieceType = isWhite ? PieceType.BlackPawn : PieceType.WhitePawn;
         return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, SpecialMoveType.EnPassant);
     }
-
-    /// <summary>
-    /// Creates a kingside (short) castling move.
-    /// </summary>
-    /// <param name="isWhite">Whether the castling side is white.</param>
-    /// <returns>A new short castle move.</returns>
-    public static Move CreateShortCastle(bool isWhite) => CreateShortCastle(PlayerColor.FromIsWhite(isWhite));
 
     /// <summary>
     /// Creates a kingside (short) castling move.
@@ -286,13 +270,6 @@ public readonly struct Move : IEquatable<Move>
         var to = isWhite ? Square.g1 : Square.g8;
         return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.ShortCastle);
     }
-
-    /// <summary>
-    /// Creates a queenside (long) castling move.
-    /// </summary>
-    /// <param name="isWhite">Whether the castling side is white.</param>
-    /// <returns>A new long castle move.</returns>
-    public static Move CreateLongCastle(bool isWhite) => CreateLongCastle(PlayerColor.FromIsWhite(isWhite));
 
     /// <summary>
     /// Creates a queenside (long) castling move.
