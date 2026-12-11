@@ -128,6 +128,7 @@ internal static class PgnWriter
 
         AppendSeparator(builder);
         builder.Append(result);
+        builder.Append('\n');
     }
 
     private static void AppendSeparator(StringBuilder builder)
