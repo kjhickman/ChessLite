@@ -247,6 +247,7 @@ public class PgnTests
             [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
 
             1. O-O-O O-O *
+
             """);
         await Assert.That(reparsed.Headers["Variant"]).IsEqualTo("Chess960");
         await Assert.That(reparsed.Mainline).IsEquivalentTo(game.GetMoveHistory(), CollectionOrdering.Matching);
@@ -297,6 +298,7 @@ public class PgnTests
             [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
 
             1. O-O-O O-O 2. Kb1 Kh8 *
+
             """);
         await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
         await Assert.That(reparsed.FinalPosition.ZobristHash).IsEqualTo(record.FinalPosition.ZobristHash);
@@ -327,6 +329,7 @@ public class PgnTests
             [Result "*"]
 
             *
+
             """);
     }
 
@@ -354,6 +357,7 @@ public class PgnTests
             [ECO "C20"]
 
             *
+
             """);
     }
 
@@ -379,7 +383,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 *\n");
     }
 
     [Test]
@@ -408,6 +412,7 @@ public class PgnTests
             [FEN "8/8/8/8/8/8/4K3/7k b - - 0 17"]
 
             17... Kg1 *
+
             """);
         await Assert.That(Fen.Format(reparsed.InitialPosition)).IsEqualTo(Fen.Format(record.InitialPosition));
         await Assert.That(Fen.Format(reparsed.FinalPosition)).IsEqualTo(Fen.Format(record.FinalPosition));
@@ -502,7 +507,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n");
     }
 
     [Test]
@@ -524,6 +529,7 @@ public class PgnTests
             [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 100 51"]
 
             *
+
             """);
     }
 
@@ -546,6 +552,7 @@ public class PgnTests
             [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"]
 
             1/2-1/2
+
             """);
     }
 
@@ -563,7 +570,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O *\n");
     }
 
     [Test]
@@ -578,7 +585,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 a6 2. e5 d5 3. exd6 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 a6 2. e5 d5 3. exd6 *\n");
     }
 
     [Test]
@@ -597,7 +604,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q *\n");
     }
 
     [Test]
@@ -612,7 +619,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Qxf7+ *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Qxf7+ *\n");
     }
 
     [Test]
@@ -629,7 +636,7 @@ public class PgnTests
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
         await Assert.That(san).IsEqualTo(expectedSan);
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + $"[Result \"*\"]\n[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n1. {expectedSan} *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + $"[Result \"*\"]\n[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n1. {expectedSan} *\n");
     }
 
     [Test]
@@ -656,7 +663,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nf6 3. Bc4 Bc5 4. O-O O-O 5. Nc3 a6 6. d3 a5 7. Bd2 a4 8. Qe2 a3 9. Rae1 *\n");
     }
 
     [Test]
@@ -673,7 +680,7 @@ public class PgnTests
 
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. Nf3 a6 2. Nd4 a5 3. Nb5 h6 4. N1c3 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. Nf3 a6 2. Nd4 a5 3. Nb5 h6 4. N1c3 *\n");
     }
 
     [Test]
@@ -777,7 +784,7 @@ public class PgnTests
     {
         var pgn = Pgn.Format(Pgn.Parse("1. e4 {book} e5 *"));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {book} 1... e5 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {book} 1... e5 *\n");
     }
 
     [Test]
@@ -785,7 +792,7 @@ public class PgnTests
     {
         var pgn = Pgn.Format(Pgn.Parse("1. e4 {book} e5 2. Nf3 Nc6 {book} 3. Bb5 *"));
 
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {book} 1... e5 2. Nf3 Nc6 {book} 3. Bb5 *");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {book} 1... e5 2. Nf3 Nc6 {book} 3. Bb5 *\n");
     }
 
     [Test]
@@ -796,7 +803,7 @@ public class PgnTests
         var formatted = Pgn.Format(record);
         var reparsed = Pgn.Parse(formatted);
 
-        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 {-0.20/17 0.9s} *");
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 {-0.20/17 0.9s} *\n");
         await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
         await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
     }
@@ -808,7 +815,7 @@ public class PgnTests
 
         var formatted = Pgn.Format(record);
 
-        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 ;score } 1\n1... e5 *");
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 ;score } 1\n1... e5 *\n");
         await Assert.That(Pgn.Parse(formatted).Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
     }
 
@@ -821,7 +828,7 @@ public class PgnTests
         var reparsed = Pgn.Parse(formatted);
 
         await Assert.That(record.Comments[0]).IsEqualTo("one\r\ntwo\rthree\nfour five }");
-        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 ;one two three four five }\n1... e5 *");
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 ;one two three four five }\n1... e5 *\n");
         await Assert.That(reparsed.Comments).IsEquivalentTo(new string?[] { "one two three four five }", null }, CollectionOrdering.Matching);
         await Assert.That(Pgn.Format(reparsed)).IsEqualTo(formatted);
     }
@@ -837,7 +844,7 @@ public class PgnTests
         var record = Pgn.FromGame(game, comments: ["+0.35/18 1.2s", null, "book"]);
 
         await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "+0.35/18 1.2s", null, "book" }, CollectionOrdering.Matching);
-        await Assert.That(Pgn.Format(record)).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 2. Nf3 {book} *");
+        await Assert.That(Pgn.Format(record)).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {+0.35/18 1.2s} 1... e5 2. Nf3 {book} *\n");
     }
 
     [Test]
@@ -918,6 +925,6 @@ public class PgnTests
         var record = Pgn.FromGame(game);
 
         await Assert.That(record.Comments).IsEquivalentTo(new string?[] { null, null }, CollectionOrdering.Matching);
-        await Assert.That(Pgn.Format(record)).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 *");
+        await Assert.That(Pgn.Format(record)).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 *\n");
     }
 }
