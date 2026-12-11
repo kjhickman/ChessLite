@@ -183,11 +183,17 @@ public static class Pgn
     /// <c>Date</c> and <c>?</c> for the rest.
     /// </para>
     /// <para>
-    /// The movetext wraps so that no line passes 79 characters, and it breaks only between tokens. A token longer
-    /// than a line on its own gets a line to itself. A comment too long for a line, or one that holds both <c>}</c>
-    /// and a line break, is written as several comments, divided at single spaces, and <see cref="Parse"/> joins them
-    /// back into the same comment. A comment's own line breaks are kept. The output ends with a line break, so
-    /// formatted games joined with a line break read back as separate games through <see cref="ReadGames"/>.
+    /// The movetext wraps at 79 characters and breaks only between tokens. A comment too long for a line, or one that
+    /// holds both <c>}</c> and a line break, is written as several comments, divided at single spaces, and
+    /// <see cref="Parse"/> joins them back into the same comment. A comment's own line breaks are kept. Two kinds of
+    /// line can pass 79 characters. Each tag pair is written whole on one line, so a long value such as a
+    /// <c>FEN</c> makes a longer line. A token or comment piece with no space to divide at that is longer than a line
+    /// gets a line to itself, so a 120-character word in a comment becomes a 122-character line.
+    /// </para>
+    /// <para>
+    /// The output ends with a line break, so formatted games joined with a line break read back as separate games
+    /// through <see cref="ReadGames"/>. The exception is a comment whose own text has a blank line followed by a
+    /// line that starts with <c>[</c> but not <c>[%</c>, where <see cref="ReadGames"/> ends the game.
     /// </para>
     /// </remarks>
     public static string Format(PgnRecord record)
