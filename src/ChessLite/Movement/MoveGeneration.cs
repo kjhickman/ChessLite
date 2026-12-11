@@ -778,6 +778,7 @@ internal static class MoveGeneration
         return !IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(capturedSquare));
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static int GenerateCastling(
         Position position,
         Span<Move> moves,
