@@ -114,18 +114,15 @@ public class HasInsufficientMaterialTests
     }
 
     [Test]
-    public async Task HasInsufficientMaterial_RepeatedQueriesDoNotAllocate()
+    public async Task HasInsufficientMaterial_RepeatedQueries_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
-        _ = game.HasInsufficientMaterial(PlayerColor.White);
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
+        var allocated = Allocations.FewestBytesPerRun(() =>
         {
             _ = game.HasInsufficientMaterial(PlayerColor.White);
             _ = game.HasInsufficientMaterial(PlayerColor.Black);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
     }

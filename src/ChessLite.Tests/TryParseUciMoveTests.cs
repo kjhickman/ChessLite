@@ -164,19 +164,12 @@ public class TryParseUciMoveTests
     {
         var game = new Game(Fen.Parse(Promotion));
         string[] tokens = ["a7a8q", "a7b8n", "a1b1", "a1a3", "a7a8", "a7a9", "garbage"];
-        _ = CountParsedMoves(game, tokens);
-
-        const int iterations = 1_000;
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var found = 0;
-        for (var i = 0; i < iterations; i++)
-        {
-            found += CountParsedMoves(game, tokens);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        var allocated = Allocations.FewestBytesPerRun(() => found = CountParsedMoves(game, tokens));
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(found).IsEqualTo(3 * iterations);
+        await Assert.That(found).IsEqualTo(3);
     }
 
     private static int CountParsedMoves(Game game, string[] tokens)

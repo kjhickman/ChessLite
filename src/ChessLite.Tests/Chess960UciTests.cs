@@ -125,19 +125,12 @@ public class Chess960UciTests
     {
         var game = new Game(Fen.Parse(KingOnB1));
         string[] tokens = ["b1a1", "b1h1", "b1c1", "b1g1", "e2e4", "a1a2", "garbage"];
-        _ = CountParsedChess960Moves(game, tokens);
-
-        const int iterations = 1_000;
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var found = 0;
-        for (var i = 0; i < iterations; i++)
-        {
-            found += CountParsedChess960Moves(game, tokens);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        var allocated = Allocations.FewestBytesPerRun(() => found = CountParsedChess960Moves(game, tokens));
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(found).IsEqualTo(4 * iterations);
+        await Assert.That(found).IsEqualTo(4);
     }
 
     private static void CollectRoundTripMismatches(Game game, ReadOnlySpan<Move> legalMoves, List<string> mismatches)

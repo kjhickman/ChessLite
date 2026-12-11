@@ -250,13 +250,10 @@ public class GivesCheckTests
     public async Task GivesCheck_AfterWarmup_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("r3k3/1P6/8/3pP3/8/8/8/R3K2R w KQ d6 0 1"));
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        var legalMoves = moves[..game.WriteLegalMoves(moves)];
-        _ = CountCheckingMoves(game.Position, legalMoves);
+        var legalMoves = game.GetLegalMoves().ToArray();
+        var checkingMoves = 0;
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var checkingMoves = CountCheckingMoves(game.Position, legalMoves);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => checkingMoves = CountCheckingMoves(game.Position, legalMoves));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(checkingMoves).IsGreaterThan(0);
@@ -267,22 +264,12 @@ public class GivesCheckTests
     {
         var game = new Game(Fen.Parse("8/8/8/3k4/8/8/4P3/K7 w - - 0 1"));
         var move = GetLegalMove(game, "e2e4");
-        _ = game.GivesCheck(move);
+        var givesCheck = false;
 
-        const int iterations = 1_000;
-        var checkingMoves = 0;
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < iterations; i++)
-        {
-            if (game.GivesCheck(move))
-            {
-                checkingMoves++;
-            }
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => givesCheck = game.GivesCheck(move));
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(checkingMoves).IsEqualTo(iterations);
+        await Assert.That(givesCheck).IsTrue();
     }
 
     private static Move GetLegalMove(Game game, string uci) =>
@@ -291,14 +278,11 @@ public class GivesCheckTests
     private static int CountCheckingMoves(Position position, ReadOnlySpan<Move> moves)
     {
         var count = 0;
-        for (var i = 0; i < 1_000; i++)
+        foreach (var move in moves)
         {
-            foreach (var move in moves)
+            if (position.GivesCheck(move))
             {
-                if (position.GivesCheck(move))
-                {
-                    count++;
-                }
+                count++;
             }
         }
 

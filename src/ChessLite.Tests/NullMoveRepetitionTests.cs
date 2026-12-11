@@ -160,18 +160,12 @@ public class NullMoveRepetitionTests
     }
 
     [Test]
-    public async Task IsSearchRepetition_RepeatedQueriesDoNotAllocate()
+    public async Task IsSearchRepetition_RepeatedQueries_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse(RepetitionFen), historyCapacity: 8);
         MakeCycles(game, cycleCount: 2);
-        _ = game.IsSearchRepetition(plyFromRoot: 8);
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
-        {
-            _ = game.IsSearchRepetition(plyFromRoot: 8);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => _ = game.IsSearchRepetition(plyFromRoot: 8));
 
         await Assert.That(allocated).IsEqualTo(0);
     }

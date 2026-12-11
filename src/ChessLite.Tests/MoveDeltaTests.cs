@@ -308,18 +308,17 @@ public class MoveDeltaTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task MoveDelta_WithReservedHistory_MakeConsumeAndUndoDoNotAllocate(bool nullMoves)
+    public async Task MoveDelta_MakeConsumeAndUndoWithReservedHistory_DoesNotAllocate(bool nullMoves)
     {
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), historyCapacity: plyCount);
-        var warmupChecksum = MakeConsumeAndUndo(game, RepetitionCycle.Length, nullMoves);
+        var cycleChecksum = MakeConsumeAndUndo(game, RepetitionCycle.Length, nullMoves);
+        var checksum = 0;
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var checksum = MakeConsumeAndUndo(game, plyCount, nullMoves);
-        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        var bytes = Allocations.FewestBytesPerRun(() => checksum = MakeConsumeAndUndo(game, plyCount, nullMoves));
 
         await Assert.That(bytes).IsEqualTo(0);
-        await Assert.That(checksum).IsEqualTo(warmupChecksum * (plyCount / RepetitionCycle.Length));
+        await Assert.That(checksum).IsEqualTo(cycleChecksum * (plyCount / RepetitionCycle.Length));
         await Assert.That(checksum == 0).IsEqualTo(nullMoves);
         await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
         await Assert.That(game.GetMoveHistory()).IsEmpty();

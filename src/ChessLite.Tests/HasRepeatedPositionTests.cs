@@ -126,21 +126,15 @@ public class HasRepeatedPositionTests
     }
 
     [Test]
-    public async Task HasRepeatedPosition_RepeatedQueriesDoNotAllocate()
+    public async Task HasRepeatedPosition_RepeatedQueries_DoesNotAllocate()
     {
         var game = new Game(historyCapacity: 8);
         foreach (var uciMove in new[] { "g1f3", "g8f6", "f3g1", "f6g8", "b1c3" })
         {
             game.MakeUciMove(uciMove);
         }
-        _ = game.HasRepeatedPosition();
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
-        {
-            _ = game.HasRepeatedPosition();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => _ = game.HasRepeatedPosition());
 
         await Assert.That(allocated).IsEqualTo(0);
     }

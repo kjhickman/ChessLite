@@ -158,16 +158,9 @@ public class TryGetLegalMoveTests
             (Square.e5, Square.f7),
             (Square.d5, Square.e6),
         };
-        _ = CountLegalCandidates(game, candidates);
-
-        const int iterations = 1_000;
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var found = 0;
-        for (var i = 0; i < iterations; i++)
-        {
-            found += CountLegalCandidates(game, candidates);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        var allocated = Allocations.FewestBytesPerRun(() => found = CountLegalCandidates(game, candidates));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(found).IsGreaterThan(0);

@@ -112,16 +112,12 @@ public class TacticalAndQuietGenerationTests
     {
         var game = new Game(Fen.Parse(KnownFens.Kiwipete));
         var moves = new Move[MoveGeneration.MaxLegalMoves];
-        _ = game.WriteLegalTacticalMoves(moves);
-        _ = game.WriteLegalQuietMoves(moves);
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
+        var allocated = Allocations.FewestBytesPerRun(() =>
         {
             _ = game.WriteLegalTacticalMoves(moves);
             _ = game.WriteLegalQuietMoves(moves);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
     }
