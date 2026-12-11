@@ -232,9 +232,11 @@ public class PositionSetupTests
         var initial = PositionSetup.CreateInitial();
         var kingOffStart = Fen.ParseSetup("r3k2r/8/8/8/8/8/8/R2K3R w kq - 0 1");
 
-        var initialBytes = Allocations.FewestBytesPerRun(callsPerRun: 1, () => _ = initial.BuildUnchecked());
-        var kingOffStartBytes = Allocations.FewestBytesPerRun(callsPerRun: 1, () => _ = kingOffStart.BuildUnchecked());
+        var initialBytesPerCall = Allocations.FewestBytesPerRun(callsPerRun: 1, () => _ = initial.BuildUnchecked());
+        var initialBytes = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = initial.BuildUnchecked());
+        var kingOffStartBytes = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = kingOffStart.BuildUnchecked());
 
+        await Assert.That(initialBytes).IsEqualTo(initialBytesPerCall * 1_000);
         await Assert.That(kingOffStartBytes).IsEqualTo(initialBytes);
     }
 
