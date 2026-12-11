@@ -26,8 +26,8 @@ public readonly struct Move : IEquatable<Move>
     /// - Bits 6-11:  Target square index (0 to 63)
     /// - Bits 12-15: Promoted piece type, colored (0 when not a promotion)
     /// - Bits 16-19: Piece type (0-11)
-    /// - Bits 20-23: Captured piece type (0-11)
-    /// - Bit 24:     Is capture
+    /// - Bits 20-23: Captured piece type (0-11, 0 when not a capture)
+    /// - Bit 24:     Unused
     /// - Bits 25-27: Move type
     /// - Bits 28-30: Castling rook file XOR its standard file, h short or a long (0 when not a castle)
     /// </summary>
@@ -37,7 +37,7 @@ public readonly struct Move : IEquatable<Move>
     private const int PromotedPieceTypeOffset = 12;
     private const int PieceTypeOffset = 16;
     private const int CapturedPieceTypeOffset = 20;
-    private const int IsCaptureOffset = 24;
+    private const int CapturedPieceTypeMask = 0xF << CapturedPieceTypeOffset;
     private const int MoveTypeOffset = 25;
     private const int CastlingRookFileOffset = 28;
 
@@ -87,9 +87,10 @@ public readonly struct Move : IEquatable<Move>
     public PieceType CapturedPieceType => (PieceType)((_packed >> CapturedPieceTypeOffset) & 0xF);
 
     /// <summary>
-    /// Gets a value indicating whether this move captures an opponent's piece.
+    /// Gets a value indicating whether this move captures an opponent's piece,
+    /// which holds exactly when <see cref="CapturedPieceType"/> is not <see cref="Primitives.PieceType.None"/>.
     /// </summary>
-    public bool IsCapture => (_packed & (1 << IsCaptureOffset)) != 0;
+    public bool IsCapture => (_packed & CapturedPieceTypeMask) != 0;
 
     /// <summary>
     /// Gets the special move type (castling, en passant, double pawn push, or none).
@@ -133,19 +134,18 @@ public readonly struct Move : IEquatable<Move>
     /// <param name="to">The target square.</param>
     /// <param name="promotedPieceType">The piece type to promote to, or <see cref="PromotedPieceType.None"/>.</param>
     /// <param name="pieceType">The type of piece being moved.</param>
-    /// <param name="capturedPieceType">The type of piece being captured, or <see cref="PieceType.None"/>.</param>
-    /// <param name="isCapture">Whether this move captures a piece.</param>
+    /// <param name="capturedPieceType">The type of piece being captured, or <see cref="PieceType.None"/> for a move that captures nothing.</param>
     /// <param name="moveType">The special move type, if any.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Move(Square from, Square to, PromotedPieceType promotedPieceType, PieceType pieceType,
-        PieceType capturedPieceType, bool isCapture, SpecialMoveType moveType)
+        PieceType capturedPieceType, SpecialMoveType moveType)
     {
         var promotion = promotedPieceType == PromotedPieceType.None
             ? 0
             : (int)promotedPieceType + (pieceType.IsBlack() ? 6 : 0);
         _packed = (int)from | ((int)to << TargetSquareOffset) | (promotion << PromotedPieceTypeOffset) |
                   ((int)pieceType << PieceTypeOffset) | ((int)capturedPieceType << CapturedPieceTypeOffset) |
-                  (isCapture ? 1 << IsCaptureOffset : 0) | ((int)moveType << MoveTypeOffset);
+                  ((int)moveType << MoveTypeOffset);
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public readonly struct Move : IEquatable<Move>
     /// <returns>A new quiet move.</returns>
     public static Move CreateQuiet(Square from, Square to, PieceType pieceType)
     {
-        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, false, SpecialMoveType.None);
+        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.None);
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public readonly struct Move : IEquatable<Move>
     /// <returns>A new capture move.</returns>
     public static Move CreateCapture(Square from, Square to, PieceType pieceType, PieceType capturedPieceType)
     {
-        return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, true, SpecialMoveType.None);
+        return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, SpecialMoveType.None);
     }
 
     /// <summary>
@@ -225,7 +225,7 @@ public readonly struct Move : IEquatable<Move>
     /// <returns>A new promotion move.</returns>
     public static Move CreatePromotion(Square from, Square to, PieceType pieceType, PromotedPieceType promotedPieceType)
     {
-        return new Move(from, to, promotedPieceType, pieceType, PieceType.None, false, SpecialMoveType.None);
+        return new Move(from, to, promotedPieceType, pieceType, PieceType.None, SpecialMoveType.None);
     }
 
     /// <summary>
@@ -239,7 +239,7 @@ public readonly struct Move : IEquatable<Move>
     /// <returns>A new promotion capture move.</returns>
     public static Move CreatePromotion(Square from, Square to, PieceType pieceType, PieceType capturedPieceType, PromotedPieceType promotedPieceType)
     {
-        return new Move(from, to, promotedPieceType, pieceType, capturedPieceType, true, SpecialMoveType.None);
+        return new Move(from, to, promotedPieceType, pieceType, capturedPieceType, SpecialMoveType.None);
     }
 
     /// <summary>
@@ -263,7 +263,7 @@ public readonly struct Move : IEquatable<Move>
         var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
         var capturedPieceType = isWhite ? PieceType.BlackPawn : PieceType.WhitePawn;
-        return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, true, SpecialMoveType.EnPassant);
+        return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, SpecialMoveType.EnPassant);
     }
 
     /// <summary>
@@ -284,7 +284,7 @@ public readonly struct Move : IEquatable<Move>
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
         var from = isWhite ? Square.e1 : Square.e8;
         var to = isWhite ? Square.g1 : Square.g8;
-        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, false, SpecialMoveType.ShortCastle);
+        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.ShortCastle);
     }
 
     /// <summary>
@@ -305,7 +305,7 @@ public readonly struct Move : IEquatable<Move>
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
         var from = isWhite ? Square.e1 : Square.e8;
         var to = isWhite ? Square.c1 : Square.c8;
-        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, false, SpecialMoveType.LongCastle);
+        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.LongCastle);
     }
 
     internal static Move CreateCastle(Square kingFrom, Square rookFrom)
@@ -316,7 +316,7 @@ public readonly struct Move : IEquatable<Move>
         var kingTo = (Square)(rank | (isShort ? ShortCastleKingFile : LongCastleKingFile));
         var moveType = isShort ? SpecialMoveType.ShortCastle : SpecialMoveType.LongCastle;
         var encodedRookFile = rookFrom.GetFile() ^ (isShort ? ShortCastleStandardRookFile : LongCastleStandardRookFile);
-        var castle = new Move(kingFrom, kingTo, PromotedPieceType.None, pieceType, PieceType.None, false, moveType);
+        var castle = new Move(kingFrom, kingTo, PromotedPieceType.None, pieceType, PieceType.None, moveType);
         return new Move(castle._packed | (encodedRookFile << CastlingRookFileOffset));
     }
 
@@ -329,6 +329,6 @@ public readonly struct Move : IEquatable<Move>
     /// <returns>A new double pawn push move.</returns>
     public static Move CreateDoublePawnPush(Square from, Square to, PieceType pieceType)
     {
-        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, false, SpecialMoveType.DoublePawnPush);
+        return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.DoublePawnPush);
     }
 }
