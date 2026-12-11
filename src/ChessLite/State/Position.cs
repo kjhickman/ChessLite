@@ -434,7 +434,7 @@ public sealed class Position
     public bool HasAnyLegalMove() => MoveGeneration.HasLegalMove(this);
 
     /// <summary>Writes the legal tactical moves of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal tactical moves to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal tactical moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal tactical moves written to the span.</returns>
     /// <remarks>
     /// Includes captures, en passant, and every promotion, whether or not it captures.
@@ -444,7 +444,7 @@ public sealed class Position
     public int WriteLegalTacticalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalTacticalMoves(this, moves);
 
     /// <summary>Writes the legal quiet moves of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal quiet moves to. Should have a minimum size of 218.</param>
+    /// <param name="moves">The span to write the legal quiet moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
     /// <returns>The number of legal quiet moves written to the span.</returns>
     /// <remarks>
     /// Includes non-capturing moves that are not promotions, such as pawn pushes, double pawn pushes, piece moves and castling.

@@ -13,6 +13,12 @@ namespace ChessLite.Movement;
 public readonly struct Move : IEquatable<Move>
 {
     /// <summary>
+    /// The largest number of legal moves a position can have.
+    /// A span of this length holds everything a legal move writer produces.
+    /// </summary>
+    public const int MaxLegalMoves = 218;
+
+    /// <summary>
     /// The internal packed representation of the move.
     ///
     /// Bit layout (from least-significant to most-significant bits):
