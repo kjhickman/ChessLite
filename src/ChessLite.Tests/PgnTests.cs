@@ -833,6 +833,7 @@ public class PgnTests
         await Assert.That(record.Comments[0]).IsEqualTo("one\r\ntwo\rthree\nfour five }");
         await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 {one\r\ntwo\rthree\nfour five} ;}\n1... e5 *\n");
         await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Format(reparsed)).IsEqualTo(formatted);
     }
 
     [Test]
@@ -865,6 +866,25 @@ public class PgnTests
         var formatted = Pgn.Format(Pgn.FromGame(game, comments: [comment]));
 
         await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4\n{" + comment + "}\n*\n");
+    }
+
+    [Test]
+    public async Task Format_TagLongerThanLine_WritesTagWholeAndStillWrapsMovetext()
+    {
+        var eventName = new string('E', 100);
+        string[] shuffle = ["Nf3", "Nf6", "Ng1", "Ng8"];
+        var game = new Game();
+        for (var ply = 0; ply < 40; ply++)
+        {
+            game.MakeSanMove(shuffle[ply % shuffle.Length]);
+        }
+
+        var formatted = Pgn.Format(Pgn.FromGame(game, headers: new Dictionary<string, string> { ["Event"] = eventName }));
+        var movetextLines = formatted[(formatted.IndexOf("\n\n", StringComparison.Ordinal) + 2)..].TrimEnd('\n').Split('\n');
+
+        await Assert.That(formatted).StartsWith("[Event \"" + eventName + "\"]\n[Site \"?\"]\n");
+        await Assert.That(movetextLines.Length).IsGreaterThan(1);
+        await Assert.That(movetextLines.Where(line => line.Length > 79)).IsEmpty();
     }
 
     [Test]
