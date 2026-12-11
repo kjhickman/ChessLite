@@ -19,6 +19,16 @@ public class SanTests
     }
 
     [Test]
+    public async Task Format_NullMove_ThrowsArgumentException()
+    {
+        var position = new Game().Position;
+
+        var exception = Assert.Throws<ArgumentException>(() => San.Format(position, Move.NullMove));
+
+        await Assert.That(exception?.ParamName).IsEqualTo("move");
+    }
+
+    [Test]
     public async Task Format_Checkmate_AppendsHash()
     {
         var game = new Game();
