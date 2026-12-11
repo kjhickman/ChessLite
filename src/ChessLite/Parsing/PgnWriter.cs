@@ -88,7 +88,6 @@ internal static class PgnWriter
     {
         var position = record.InitialPosition.Clone();
         var moves = record.Mainline;
-        var executor = new MoveExecutor();
         var numberBlackMove = true;
 
         for (var ply = 0; ply < moves.Count; ply++)
@@ -106,8 +105,8 @@ internal static class PgnWriter
                 builder.Append("... ");
             }
 
-            builder.Append(FormatSan(position, move, executor));
-            executor.MakeMove(position, move);
+            builder.Append(FormatSan(position, move));
+            MoveExecutor.MakeMove(position, move);
 
             var comment = record.GetComment(ply);
             numberBlackMove = comment is not null;
@@ -161,19 +160,14 @@ internal static class PgnWriter
 
     internal static string FormatSan(Position position, Move move)
     {
-        return FormatSan(position, move, executor: null);
-    }
-
-    private static string FormatSan(Position position, Move move, MoveExecutor? executor)
-    {
         if (move.SpecialMoveType == SpecialMoveType.ShortCastle)
         {
-            return AppendCheckSuffix(position, move, "O-O", executor);
+            return AppendCheckSuffix(position, move, "O-O");
         }
 
         if (move.SpecialMoveType == SpecialMoveType.LongCastle)
         {
-            return AppendCheckSuffix(position, move, "O-O-O", executor);
+            return AppendCheckSuffix(position, move, "O-O-O");
         }
 
         Span<Move> moves = stackalloc Move[218];
@@ -259,10 +253,10 @@ internal static class PgnWriter
             builder.Append(GetPromotionLetter(move.PromotedPieceType));
         }
 
-        return AppendCheckSuffix(position, move, builder.ToString(), executor);
+        return AppendCheckSuffix(position, move, builder.ToString());
     }
 
-    private static string AppendCheckSuffix(Position position, Move move, string san, MoveExecutor? executor)
+    private static string AppendCheckSuffix(Position position, Move move, string san)
     {
         if (!AttackGeneration.GivesCheck(position, move))
         {
@@ -270,7 +264,7 @@ internal static class PgnWriter
         }
 
         var next = position.Clone();
-        (executor ?? new MoveExecutor(1)).MakeMove(next, move);
+        MoveExecutor.MakeMove(next, move);
         Span<Move> moves = stackalloc Move[218];
         var replyCount = MoveGeneration.GenerateLegalMoves(next, moves);
         return replyCount == 0 ? san + '#' : san + '+';

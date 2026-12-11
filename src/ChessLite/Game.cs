@@ -17,9 +17,7 @@ public class Game
     private const int FiftyMoveRuleHalfmoves = 100;
     private const int SeventyFiveMoveRuleHalfmoves = 150;
 
-    private MoveExecutor _moveExecutor;
-    private ulong[] _repetitionTable;
-    private int _currentPly;
+    private readonly GameHistory _history;
 
     /// <summary>
     /// Gets the live, externally read-only position of the chess game.
@@ -33,9 +31,7 @@ public class Game
     public Game()
     {
         Position = new Position();
-        _moveExecutor = new MoveExecutor();
-        _repetitionTable = new ulong[512];
-        ResetRepetitionTable();
+        _history = new GameHistory(GameHistory.DefaultCapacity);
     }
 
     /// <summary>
@@ -51,9 +47,7 @@ public class Game
         }
 
         Position = new Position();
-        _moveExecutor = new MoveExecutor(historyCapacity);
-        _repetitionTable = new ulong[historyCapacity + 1];
-        ResetRepetitionTable();
+        _history = new GameHistory(historyCapacity);
     }
 
     /// <summary>
@@ -65,9 +59,7 @@ public class Game
     {
         ArgumentNullException.ThrowIfNull(position);
         Position = position.Clone();
-        _moveExecutor = new MoveExecutor();
-        _repetitionTable = new ulong[512];
-        ResetRepetitionTable();
+        _history = new GameHistory(GameHistory.DefaultCapacity);
     }
 
     /// <summary>
@@ -86,17 +78,13 @@ public class Game
         }
 
         Position = position.Clone();
-        _moveExecutor = new MoveExecutor(historyCapacity);
-        _repetitionTable = new ulong[historyCapacity + 1];
-        ResetRepetitionTable();
+        _history = new GameHistory(historyCapacity);
     }
 
-    private Game(Position position, MoveExecutor moveExecutor, ulong[] repetitionTable, int currentPly)
+    private Game(Position position, GameHistory history)
     {
         Position = position;
-        _moveExecutor = moveExecutor;
-        _repetitionTable = repetitionTable;
-        _currentPly = currentPly;
+        _history = history;
     }
 
     /// <summary>
@@ -105,9 +93,7 @@ public class Game
     /// <returns>A new <see cref="Game"/> instance with identical state.</returns>
     public Game Clone()
     {
-        var repetitionTable = new ulong[_repetitionTable.Length];
-        Array.Copy(_repetitionTable, repetitionTable, _currentPly);
-        return new Game(Position.Clone(), _moveExecutor.Clone(), repetitionTable, _currentPly);
+        return new Game(Position.Clone(), _history.Clone());
     }
 
     /// <summary>
@@ -312,7 +298,7 @@ public class Game
     /// <returns>An enumerable collection of moves from the game history.</returns>
     public IEnumerable<Move> GetMoveHistory()
     {
-        return _moveExecutor.GetMoveHistory();
+        return _history.GetMoves();
     }
 
     /// <summary>
@@ -401,9 +387,7 @@ public class Game
     /// </remarks>
     public void MakeMoveUnchecked(Move legalMove)
     {
-        EnsureRepetitionTableCapacity();
-        _moveExecutor.MakeMove(Position, legalMove);
-        _repetitionTable[_currentPly++] = Position.ZobristHash;
+        _history.MakeMove(Position, legalMove);
     }
 
     /// <summary>Makes a trusted legal move without validating it again and reports the piece changes.</summary>
@@ -449,9 +433,7 @@ public class Game
     /// </remarks>
     public void MakeNullMoveUnchecked()
     {
-        EnsureRepetitionTableCapacity();
-        _moveExecutor.MakeNullMove(Position);
-        _repetitionTable[_currentPly++] = Position.ZobristHash;
+        _history.MakeNullMove(Position);
     }
 
     /// <summary>Makes a trusted null move without checking for check and reports an empty delta.</summary>
@@ -475,12 +457,12 @@ public class Game
     /// </exception>
     public bool IsSearchRepetition(int plyFromRoot)
     {
-        if (plyFromRoot < 0 || plyFromRoot >= _currentPly)
+        if (plyFromRoot < 0 || plyFromRoot > _history.Count)
         {
             throw new ArgumentOutOfRangeException(nameof(plyFromRoot));
         }
 
-        return IsRepetition(plyFromRoot);
+        return _history.IsRepetition(Position, plyFromRoot);
     }
 
     /// <summary>
@@ -502,12 +484,12 @@ public class Game
     /// </exception>
     public bool IsSearchDraw(int plyFromRoot)
     {
-        if (plyFromRoot < 0 || plyFromRoot >= _currentPly)
+        if (plyFromRoot < 0 || plyFromRoot > _history.Count)
         {
             throw new ArgumentOutOfRangeException(nameof(plyFromRoot));
         }
 
-        if (IsInsufficientMaterial() || IsRepetition(plyFromRoot))
+        if (IsInsufficientMaterial() || _history.IsRepetition(Position, plyFromRoot))
         {
             return true;
         }
@@ -613,8 +595,7 @@ public class Game
     /// </summary>
     public void UndoMove()
     {
-        _moveExecutor.UndoMove(Position);
-        _currentPly--;
+        _history.UndoMove(Position);
     }
 
     /// <summary>Undoes the last move and reports the piece changes that restore the previous position.</summary>
@@ -622,8 +603,7 @@ public class Game
     /// <exception cref="InvalidOperationException">Thrown when there are no moves to undo.</exception>
     public void UndoMove(out MoveDelta delta)
     {
-        var undoneMove = _moveExecutor.LastMoveOrNull;
-        UndoMove();
+        var undoneMove = _history.UndoMove(Position);
         delta = MoveDelta.FromCanonicalMove(undoneMove).Reverse();
     }
 
@@ -641,32 +621,13 @@ public class Game
     internal void ResetPositionOwned(Position position)
     {
         Position = position;
-        _moveExecutor.ClearMoveHistory();
-        ResetRepetitionTable();
+        _history.Clear();
     }
 
     internal void ResetPositionCopiedFrom(Position source)
     {
         Position.CopyFrom(source);
-        _moveExecutor.ClearMoveHistory();
-        ResetRepetitionTable();
-    }
-
-    internal void ResetRepetitionTable()
-    {
-        _currentPly = 1;
-        _repetitionTable[0] = Position.ZobristHash;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void EnsureRepetitionTableCapacity()
-    {
-        if (_currentPly < _repetitionTable.Length)
-        {
-            return;
-        }
-
-        Array.Resize(ref _repetitionTable, checked(_repetitionTable.Length * 2));
+        _history.Clear();
     }
 
     /// <summary>
@@ -745,7 +706,7 @@ public class Game
     /// <returns>The number of occurrences of the current position.</returns>
     public int GetRepetitionCount()
     {
-        return CountRepetitions(int.MaxValue);
+        return _history.CountRepetitions(Position, int.MaxValue);
     }
 
     /// <summary>
@@ -755,14 +716,14 @@ public class Game
     /// <returns>The available draw claims, or <see cref="DrawClaim.None"/>.</returns>
     public DrawClaim GetCurrentDrawClaims()
     {
-        if (_moveExecutor.HasActiveNullMove
+        if (_history.HasActiveNullMove
             || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
             || IsInsufficientMaterial())
         {
             return DrawClaim.None;
         }
 
-        var repetitionCount = CountRepetitions(FivefoldRepetitionCount);
+        var repetitionCount = _history.CountRepetitions(Position, FivefoldRepetitionCount);
         if (repetitionCount >= FivefoldRepetitionCount)
         {
             return DrawClaim.None;
@@ -801,10 +762,10 @@ public class Game
             throw new ArgumentException("An intended game move cannot be a null move.", nameof(legalMove));
         }
 
-        if (_moveExecutor.HasActiveNullMove
+        if (_history.HasActiveNullMove
             || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
             || IsInsufficientMaterial()
-            || CountRepetitions(FivefoldRepetitionCount) >= FivefoldRepetitionCount)
+            || _history.CountRepetitions(Position, FivefoldRepetitionCount) >= FivefoldRepetitionCount)
         {
             return DrawClaim.None;
         }
@@ -813,7 +774,7 @@ public class Game
         try
         {
             var claims = DrawClaim.None;
-            if (CountRepetitions(ThreefoldRepetitionCount) >= ThreefoldRepetitionCount)
+            if (_history.CountRepetitions(Position, ThreefoldRepetitionCount) >= ThreefoldRepetitionCount)
             {
                 claims |= DrawClaim.ThreefoldRepetition;
             }
@@ -853,7 +814,7 @@ public class Game
             return new GameOutcome(winner: null, GameTermination.Stalemate);
         }
 
-        if (_moveExecutor.HasActiveNullMove)
+        if (_history.HasActiveNullMove)
         {
             return null;
         }
@@ -861,7 +822,7 @@ public class Game
         {
             return new GameOutcome(winner: null, GameTermination.SeventyFiveMoveRule);
         }
-        if (CountRepetitions(FivefoldRepetitionCount) >= FivefoldRepetitionCount)
+        if (_history.CountRepetitions(Position, FivefoldRepetitionCount) >= FivefoldRepetitionCount)
         {
             return new GameOutcome(winner: null, GameTermination.FivefoldRepetition);
         }
@@ -879,71 +840,7 @@ public class Game
     /// </remarks>
     public bool HasRepeatedPosition()
     {
-        var newest = _currentPly - 1;
-        var oldest = newest - RepetitionWindowPlies();
-
-        for (var later = newest; later >= oldest + 2; later--)
-        {
-            var hash = _repetitionTable[later];
-            for (var earlier = later - 2; earlier >= oldest; earlier -= 2)
-            {
-                if (_repetitionTable[earlier] == hash)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private int RepetitionWindowPlies()
-    {
-        var plies = Math.Min(Position.HalfmoveClock, _moveExecutor.PliesFromNull);
-        return Math.Min(plies, _currentPly - 1);
-    }
-
-    private bool IsRepetition(int plyFromRoot)
-    {
-        var maxDistance = RepetitionWindowPlies();
-        var previousMatches = 0;
-
-        for (var distance = 2; distance <= maxDistance; distance += 2)
-        {
-            if (_repetitionTable[_currentPly - distance - 1] != Position.ZobristHash)
-            {
-                continue;
-            }
-
-            if (distance < plyFromRoot || ++previousMatches >= 2)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private int CountRepetitions(int stopAfter)
-    {
-        var maxDistance = RepetitionWindowPlies();
-        var occurrences = 1;
-
-        for (var distance = 2; distance <= maxDistance; distance += 2)
-        {
-            if (_repetitionTable[_currentPly - distance - 1] != Position.ZobristHash)
-            {
-                continue;
-            }
-
-            occurrences++;
-            if (occurrences >= stopAfter)
-            {
-                break;
-            }
-        }
-
-        return occurrences;
+        return _history.HasRepeatedPosition(Position);
     }
 
     private bool IsInsufficientMaterial()
