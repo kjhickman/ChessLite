@@ -111,13 +111,6 @@ public sealed class PositionSetup
         set => _pieces[PieceType.BlackKing] = value;
     }
 
-    /// <summary>Gets or sets a value indicating whether it is White's turn to move.</summary>
-    public bool WhiteToMove
-    {
-        get => SideToMove == PlayerColor.White;
-        set => SideToMove = PlayerColor.FromIsWhite(value);
-    }
-
     /// <summary>Gets or sets the side whose turn it is to move. Defaults to <see cref="PlayerColor.White"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is neither White nor Black.</exception>
     public PlayerColor SideToMove

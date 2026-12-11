@@ -108,13 +108,6 @@ public sealed class Position
 
     private PlayerColor _sideToMove;
 
-    /// <summary>Gets a value indicating whether it is White's turn to move.</summary>
-    public bool WhiteToMove
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _sideToMove == PlayerColor.White;
-    }
-
     /// <summary>Gets the side whose turn it is to move.</summary>
     public PlayerColor SideToMove
     {
@@ -373,25 +366,10 @@ public sealed class Position
     }
 
     /// <summary>Gets the squares attacked by the specified side in the current position.</summary>
-    /// <param name="forWhite"><see langword="true"/> for White's attacks. Otherwise, returns Black's attacks.</param>
-    /// <returns>The union of the side's attacked squares.</returns>
-    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
-    public Bitboard GetAttacks(bool forWhite) => GetAttacks(PlayerColor.FromIsWhite(forWhite));
-
-    /// <summary>Gets the squares attacked by the specified side in the current position.</summary>
     /// <param name="side">The side whose attacks are returned.</param>
     /// <returns>The union of the side's attacked squares.</returns>
     /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
     public Bitboard GetAttacks(PlayerColor side) => AttackGeneration.CalculateAttacks(this, side);
-
-    /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
-    /// <param name="square">The square to test.</param>
-    /// <param name="byWhite"><see langword="true"/> to test White's attacks. Otherwise, tests Black's attacks.</param>
-    /// <returns><see langword="true"/> if the side attacks the square. Otherwise, <see langword="false"/>.</returns>
-    /// <remarks>Includes attacks by pinned pieces and attacks on friendly pieces. Does not check move legality.</remarks>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool IsSquareAttacked(Square square, bool byWhite) => IsSquareAttacked(square, PlayerColor.FromIsWhite(byWhite));
 
     /// <summary>Determines whether the specified side attacks a square in the current position.</summary>
     /// <param name="square">The square to test.</param>

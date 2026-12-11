@@ -164,14 +164,6 @@ public class Game
     }
 
     /// <summary>
-    /// Writes all legal moves from the specified square to the specified span.
-    /// </summary>
-    /// <param name="from">The source square to filter by.</param>
-    /// <param name="moves">The span to write the matching legal moves to.</param>
-    /// <returns>The number of matching legal moves written to the span.</returns>
-    public int WriteLegalMovesFrom(Square from, Span<Move> moves) => Position.WriteLegalMovesFrom(from, moves);
-
-    /// <summary>
     /// Gets the legal move matching the specified source, destination, and promotion piece.
     /// </summary>
     /// <param name="from">The source square.</param>
@@ -284,18 +276,6 @@ public class Game
         }
     }
 
-    /// <summary>Validates and makes a move and reports the piece changes.</summary>
-    /// <param name="move">The move to make.</param>
-    /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="move"/> is not legal in the current position.</exception>
-    public void MakeMove(Move move, out MoveDelta delta)
-    {
-        if (!TryMakeMove(move, out delta))
-        {
-            throw new ArgumentException("Move is not legal in the current position.", nameof(move));
-        }
-    }
-
     /// <summary>
     /// Attempts to validate and make a move on the board.
     /// </summary>
@@ -313,22 +293,6 @@ public class Game
         }
 
         MakeMoveUnchecked(legalMove);
-        return true;
-    }
-
-    /// <summary>Attempts to validate and make a move and reports the piece changes.</summary>
-    /// <param name="move">The move to make.</param>
-    /// <param name="delta">The piece changes from making the legal move, or <see cref="MoveDelta.Empty"/> if the move is illegal.</param>
-    /// <returns><see langword="true"/> if the move was made. Otherwise, <see langword="false"/> and the game is unchanged.</returns>
-    public bool TryMakeMove(Move move, out MoveDelta delta)
-    {
-        if (!TryResolveMove(move, out var legalMove))
-        {
-            delta = MoveDelta.Empty;
-            return false;
-        }
-
-        MakeMoveUnchecked(legalMove, out delta);
         return true;
     }
 
@@ -360,18 +324,6 @@ public class Game
         _history.MakeMove(Position, legalMove);
     }
 
-    /// <summary>Makes a trusted legal move without validating it again and reports the piece changes.</summary>
-    /// <param name="legalMove">A legal move generated for the current position.</param>
-    /// <param name="delta">The piece changes from making the move.</param>
-    /// <remarks>
-    /// This method is intended for search code. Passing an illegal, stale, or malformed move can corrupt game state.
-    /// </remarks>
-    public void MakeMoveUnchecked(Move legalMove, out MoveDelta delta)
-    {
-        MakeMoveUnchecked(legalMove);
-        delta = MoveDelta.From(legalMove);
-    }
-
     /// <summary>
     /// Makes a null move, passing the turn without moving a piece, when the current side is not in check.
     /// </summary>
@@ -386,15 +338,6 @@ public class Game
         MakeNullMoveUnchecked();
     }
 
-    /// <summary>Makes a null move when the current side is not in check and reports an empty delta.</summary>
-    /// <param name="delta"><see cref="MoveDelta.Empty"/> because a null move does not change any pieces.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the current side is in check.</exception>
-    public void MakeNullMove(out MoveDelta delta)
-    {
-        MakeNullMove();
-        delta = MoveDelta.Empty;
-    }
-
     /// <summary>
     /// Makes a trusted null move without checking whether the current side is in check.
     /// </summary>
@@ -404,15 +347,6 @@ public class Game
     public void MakeNullMoveUnchecked()
     {
         _history.MakeNullMove(Position);
-    }
-
-    /// <summary>Makes a trusted null move without checking for check and reports an empty delta.</summary>
-    /// <param name="delta"><see cref="MoveDelta.Empty"/> because a null move does not change any pieces.</param>
-    /// <remarks>This method is intended for search code that has already established that the current side is not in check.</remarks>
-    public void MakeNullMoveUnchecked(out MoveDelta delta)
-    {
-        MakeNullMoveUnchecked();
-        delta = MoveDelta.Empty;
     }
 
     /// <summary>
@@ -506,35 +440,6 @@ public class Game
         MakeMoveUnchecked(legalMove);
     }
 
-    /// <summary>Parses and makes a legal move in UCI notation and reports the piece changes.</summary>
-    /// <param name="uciMove">The UCI move string.</param>
-    /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
-    public void MakeUciMove(ReadOnlySpan<char> uciMove, out MoveDelta delta)
-    {
-        MakeUciMove(uciMove, chess960: false, out delta);
-    }
-
-    /// <summary>
-    /// Parses and makes a legal move in UCI notation, in standard or Chess960 form, and reports the piece changes.
-    /// </summary>
-    /// <param name="uciMove">The UCI move string.</param>
-    /// <param name="chess960">
-    /// <see langword="true"/> to read a castle as its king's square followed by its castling rook's square, for example
-    /// <c>b1a1</c>, as <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
-    /// </param>
-    /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
-    public void MakeUciMove(ReadOnlySpan<char> uciMove, bool chess960, out MoveDelta delta)
-    {
-        if (!TryParseUciMove(uciMove, chess960, out var legalMove))
-        {
-            ThrowInvalidUciMove(nameof(uciMove));
-        }
-
-        MakeMoveUnchecked(legalMove, out delta);
-    }
-
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowInvalidUciMove(string paramName) =>
         throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
@@ -577,31 +482,13 @@ public class Game
         MakeMoveUnchecked(move);
     }
 
-    /// <summary>Parses and makes a legal move in SAN notation and reports the piece changes.</summary>
-    /// <param name="sanMove">The SAN move string.</param>
-    /// <param name="delta">The piece changes from making the legal move.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
-    public void MakeSanMove(ReadOnlySpan<char> sanMove, out MoveDelta delta)
-    {
-        var move = SanParser.MatchMove(Position, sanMove, nameof(sanMove));
-        MakeMoveUnchecked(move, out delta);
-    }
-
     /// <summary>
     /// Undoes the last move made on the board and restores the previous position.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when there are no moves to undo.</exception>
     public void UndoMove()
     {
         _history.UndoMove(Position);
-    }
-
-    /// <summary>Undoes the last move and reports the piece changes that restore the previous position.</summary>
-    /// <param name="delta">The reverse of the original move's delta, or <see cref="MoveDelta.Empty"/> for a null move.</param>
-    /// <exception cref="InvalidOperationException">Thrown when there are no moves to undo.</exception>
-    public void UndoMove(out MoveDelta delta)
-    {
-        var undoneMove = _history.UndoMove(Position);
-        delta = MoveDelta.From(undoneMove).Reverse();
     }
 
     /// <summary>
@@ -648,19 +535,6 @@ public class Game
     /// </summary>
     /// <returns>The current position status.</returns>
     public PositionStatus GetPositionStatus() => Position.GetStatus();
-
-    /// <summary>
-    /// Determines whether one side lacks the material to checkmate by any series of legal moves.
-    /// </summary>
-    /// <param name="side">The side whose mating material is judged.</param>
-    /// <returns><see langword="true"/> if <paramref name="side"/> cannot checkmate. Otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// A lone king cannot checkmate. A king with one knight, or with bishops on one square color only, cannot checkmate a lone king.
-    /// Bishops on one square color also cannot checkmate a king whose only other pieces are bishops on that same color.
-    /// Any other material can checkmate. <see cref="PositionStatus.HasInsufficientMaterial"/>
-    /// is the two-sided check, which is <see langword="true"/> when neither side can checkmate. Does not allocate.
-    /// </remarks>
-    public bool HasInsufficientMaterial(PlayerColor side) => Position.HasInsufficientMaterial(side);
 
     /// <summary>
     /// Gets the number of occurrences of the current position in the available repetition history.
