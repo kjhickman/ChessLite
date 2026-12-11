@@ -226,7 +226,7 @@ public sealed class Position
     public Bitboard AllPieces { get; private set; }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal Bitboard Occupancy(PlayerColor color) => _occupancy[color];
+    internal Bitboard Occupancy(PlayerColor color) => color == PlayerColor.White ? WhitePieces : BlackPieces;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void ToggleOccupancy(PlayerColor mover, Bitboard own, Bitboard enemy)
@@ -341,16 +341,18 @@ public sealed class Position
     internal ref Bitboard GetMutablePieceBitboard(PieceType pieceType) => ref _pieces[pieceType];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal Bitboard Pieces(PlayerColor color, PieceKind kind) => _pieces[color, kind];
+    internal Bitboard Pieces(PlayerColor color, PieceKind kind) => color == PlayerColor.White
+        ? _pieces[PieceType.Of(PlayerColor.White, kind)]
+        : _pieces[PieceType.Of(PlayerColor.Black, kind)];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal Bitboard DiagonalSliders(PlayerColor color) => _pieces[color, PieceKind.Bishop] | _pieces[color, PieceKind.Queen];
+    internal Bitboard DiagonalSliders(PlayerColor color) => Pieces(color, PieceKind.Bishop) | Pieces(color, PieceKind.Queen);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal Bitboard OrthogonalSliders(PlayerColor color) => _pieces[color, PieceKind.Rook] | _pieces[color, PieceKind.Queen];
+    internal Bitboard OrthogonalSliders(PlayerColor color) => Pieces(color, PieceKind.Rook) | Pieces(color, PieceKind.Queen);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal Square KingSquare(PlayerColor color) => _pieces[color, PieceKind.King].GetFirstSquare();
+    internal Square KingSquare(PlayerColor color) => Pieces(color, PieceKind.King).GetFirstSquare();
 
     /// <summary>
     /// Gets the piece occupying the specified square, or <see cref="PieceType.None"/> if the square is empty.
