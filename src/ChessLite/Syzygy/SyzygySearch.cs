@@ -243,15 +243,9 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
 
     private bool TryProbeWdlTable(Position position, out int wdl)
     {
-        var key = SyzygyMaterial.KeyOf(position);
-        if (key == 0)
-        {
-            wdl = 0;
-            return true;
-        }
-
         wdl = 0;
-        return tables.TryGetValue(key, out var tableSet) && tableSet.Wdl is { } table && table.TryProbe(position, key, out wdl);
+        var key = SyzygyMaterial.KeyOf(position);
+        return key == 0 || (tables.TryGetValue(key, out var tableSet) && tableSet.Wdl is { } table && table.TryProbe(position, key, out wdl));
     }
 
     private DtzLookup ProbeDtzTable(Position position, int wdl, out int dtz)
