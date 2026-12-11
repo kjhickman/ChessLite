@@ -37,18 +37,10 @@ internal static class AttackTables
     internal static Bitboard GetKingAttacks(Square square) =>
         Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(KingAttacks), (int)square & 63);
 
-    /// <summary>
-    /// Gets the squares strictly between two aligned squares.
-    /// Empty when the squares do not share a rank, file, or diagonal.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard GetRayBetween(Square from, Square to) =>
         Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(RayBetween), SquarePairIndex(from, to));
 
-    /// <summary>
-    /// Gets the full line through two aligned squares, edge to edge.
-    /// Empty when the squares do not share a rank, file, or diagonal.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard GetLine(Square a, Square b) =>
         Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(Line), SquarePairIndex(a, b));
