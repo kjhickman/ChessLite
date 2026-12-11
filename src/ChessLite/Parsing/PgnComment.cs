@@ -1,14 +1,40 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace ChessLite.Parsing;
 
 internal static class PgnComment
 {
-    internal static string MakeWritable(string comment)
+    internal static ReadOnlySpan<char> MakeWritable(string comment)
     {
-        return comment.Contains('}')
-            ? comment.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ')
-            : comment;
+        var text = comment.AsSpan().Trim();
+        if (!text.Contains('}') || !text.ContainsAny('\r', '\n'))
+        {
+            return text;
+        }
+
+        StringBuilder? writable = null;
+        var copied = 0;
+        for (int start = 0, end; start < text.Length; start = end + 1)
+        {
+            end = FirstDivider(text, start, text.Length);
+            var part = text[start..end];
+            if (part.Contains('}') && part.ContainsAny('\r', '\n'))
+            {
+                writable ??= new StringBuilder(text.Length);
+                writable.Append(text[copied..start]);
+                writable.Append(part.ToString().Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' '));
+                copied = end;
+            }
+        }
+
+        if (writable is null)
+        {
+            return text;
+        }
+
+        writable.Append(text[copied..]);
+        return writable.ToString();
     }
 
     internal static int LastDivider(ReadOnlySpan<char> comment, int start, int end)
