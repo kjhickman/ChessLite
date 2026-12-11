@@ -167,8 +167,7 @@ internal static class PgnLexer
             return TagPairStatus.Malformed;
         }
 
-        QuotedString.TryRead(text, ref index, out var value);
-        if (value is null)
+        if (!QuotedString.TryRead(text, ref index, out var value))
         {
             return TagPairStatus.Malformed;
         }

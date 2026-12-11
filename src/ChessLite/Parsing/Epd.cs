@@ -10,7 +10,8 @@ namespace ChessLite.Parsing;
 /// An EPD line is FEN's first four fields followed by zero or more operations, each an opcode, its operands and a
 /// <c>;</c>. The final <c>;</c> may be omitted. The <c>hmvc</c> and <c>fmvn</c> operations set the position's clocks.
 /// A line that carries FEN clock fields in place of operations is also accepted, so every string
-/// <see cref="Fen.Parse"/> accepts gives the same position here.
+/// <see cref="Fen.Parse"/> accepts gives the same position here. A quoted operand reads <c>\\</c> as a backslash and
+/// <c>\"</c> as a quote, and keeps any other backslash as written.
 /// </remarks>
 public static class Epd
 {

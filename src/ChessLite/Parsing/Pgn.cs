@@ -21,6 +21,11 @@ public static class Pgn
     /// </exception>
     /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
+    /// <remarks>
+    /// Moves are read as <see cref="Game.TryParseSanMove(ReadOnlySpan{char}, out Move)"/> describes. In a tag value,
+    /// <c>\\</c> reads as a backslash and <c>\"</c> as a quote, and any other backslash is kept as written, so
+    /// <c>[Site "C:\games"]</c> reads as <c>C:\games</c>.
+    /// </remarks>
     public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
         if (!PgnParser.TryParse(pgn, out var record, out var error))
@@ -55,7 +60,8 @@ public static class Pgn
     /// </returns>
     /// <remarks>
     /// <para>
-    /// Each game's tag section is read as the game is reached. Its moves are matched only when
+    /// Each game's tag section is read as the game is reached, with tag values read as <see cref="Parse"/> describes.
+    /// Its moves are matched only when
     /// <see cref="PgnEntry.Parse"/> or <see cref="PgnEntry.TryParse"/> is called, so listing the headers of every
     /// game builds no position. Memory use is bounded by the longest game, not by the source.
     /// </para>
