@@ -302,7 +302,7 @@ public class GameStatusTests
             game.MakeMoveUnchecked(RepetitionCycle[i]);
         }
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
             _ = game.GetPositionStatus();
             _ = game.GetRepetitionCount();

@@ -84,7 +84,7 @@ public class GameHistoryTests
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), plyCount);
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () =>
         {
             MakeMoves(game, plyCount);
             for (var i = 0; i < plyCount; i++)
@@ -102,7 +102,7 @@ public class GameHistoryTests
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), plyCount);
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () =>
         {
             for (var i = 0; i < plyCount; i++)
             {

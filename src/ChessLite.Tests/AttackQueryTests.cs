@@ -326,7 +326,7 @@ public class AttackQueryTests
         var position = new Position();
         Bitboard result = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() => result = QueryAllAttacks(position));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () => result = QueryAllAttacks(position));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(result.IsNotEmpty()).IsTrue();

@@ -113,7 +113,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse(KnownFens.Kiwipete));
         var moves = new Move[MoveGeneration.MaxLegalMoves];
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
             _ = game.WriteLegalTacticalMoves(moves);
             _ = game.WriteLegalQuietMoves(moves);

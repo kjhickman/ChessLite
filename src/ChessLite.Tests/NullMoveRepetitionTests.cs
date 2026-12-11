@@ -165,7 +165,7 @@ public class NullMoveRepetitionTests
         var game = new Game(Fen.Parse(RepetitionFen), historyCapacity: 8);
         MakeCycles(game, cycleCount: 2);
 
-        var allocated = Allocations.FewestBytesPerRun(() => _ = game.IsSearchRepetition(plyFromRoot: 8));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = game.IsSearchRepetition(plyFromRoot: 8));
 
         await Assert.That(allocated).IsEqualTo(0);
     }
