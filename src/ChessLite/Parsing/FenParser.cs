@@ -204,7 +204,9 @@ internal static class FenParser
     {
         var isWhite = char.IsAsciiLetterUpper(letter);
         var backRank = isWhite ? 0 : 7;
-        var kingOnBackRank = (isWhite ? setup.WhiteKing : setup.BlackKing) & Bitboard.GetRankMask(backRank);
+        var pieces = setup.Pieces;
+        var color = PlayerColor.FromIsWhite(isWhite);
+        var kingOnBackRank = pieces[color, PieceKind.King] & Bitboard.GetRankMask(backRank);
         var king = kingOnBackRank.IsEmpty()
             ? SquareExtensions.FromRankFile(backRank, StandardKingFile)
             : kingOnBackRank.GetFirstSquare();
@@ -214,7 +216,7 @@ internal static class FenParser
         {
             case 'k' or 'q':
                 kingside = lowercase == 'k';
-                rook = FindOutermostRook(isWhite ? setup.WhiteRooks : setup.BlackRooks, king, kingside);
+                rook = FindOutermostRook(pieces[color, PieceKind.Rook], king, kingside);
                 break;
             case >= 'a' and <= 'h':
                 rook = SquareExtensions.FromRankFile(backRank, lowercase - 'a');
