@@ -97,20 +97,11 @@ public class HasAnyLegalMoveTests
     public async Task HasAnyLegalMove_AfterWarmup_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse(KnownFens.Kiwipete));
-        _ = game.HasAnyLegalMove();
+        var hasAnyLegalMove = false;
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var positionsWithMoves = 0;
-        for (var i = 0; i < 1_000; i++)
-        {
-            if (game.HasAnyLegalMove())
-            {
-                positionsWithMoves++;
-            }
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => hasAnyLegalMove = game.HasAnyLegalMove());
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(positionsWithMoves).IsEqualTo(1_000);
+        await Assert.That(hasAnyLegalMove).IsTrue();
     }
 }

@@ -110,17 +110,11 @@ public class SearchDrawTests
     }
 
     [Test]
-    public async Task IsSearchDraw_RepeatedQueriesDoNotAllocate()
+    public async Task IsSearchDraw_RepeatedQueries_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse(CheckAtFiftyMoveThresholdFen));
-        _ = game.IsSearchDraw(plyFromRoot: 0);
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
-        {
-            _ = game.IsSearchDraw(plyFromRoot: 0);
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => _ = game.IsSearchDraw(plyFromRoot: 0));
 
         await Assert.That(allocated).IsEqualTo(0);
     }

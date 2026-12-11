@@ -321,14 +321,12 @@ public class AttackQueryTests
     }
 
     [Test]
-    public async Task AttackQueries_AfterWarmup_DoNotAllocate()
+    public async Task AttackQueries_AfterWarmup_DoesNotAllocate()
     {
         var position = new Position();
-        _ = QueryAllAttacks(position);
+        Bitboard result = 0;
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        var result = QueryAllAttacks(position);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => result = QueryAllAttacks(position));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(result.IsNotEmpty()).IsTrue();

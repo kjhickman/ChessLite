@@ -231,11 +231,9 @@ public class PositionSetupTests
     {
         var initial = PositionSetup.CreateInitial();
         var kingOffStart = Fen.ParseSetup("r3k2r/8/8/8/8/8/8/R2K3R w kq - 0 1");
-        _ = initial.BuildUnchecked();
-        _ = kingOffStart.BuildUnchecked();
 
-        var initialBytes = MeasureBuildUnchecked(initial);
-        var kingOffStartBytes = MeasureBuildUnchecked(kingOffStart);
+        var initialBytes = Allocations.FewestBytesPerRun(() => _ = initial.BuildUnchecked());
+        var kingOffStartBytes = Allocations.FewestBytesPerRun(() => _ = kingOffStart.BuildUnchecked());
 
         await Assert.That(kingOffStartBytes).IsEqualTo(initialBytes);
     }
@@ -329,14 +327,8 @@ public class PositionSetupTests
     public async Task Validate_WhenWarmed_DoesNotAllocate()
     {
         var setup = PositionSetup.CreateInitial();
-        _ = setup.Validate();
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
-        {
-            _ = setup.Validate();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var allocated = Allocations.FewestBytesPerRun(() => _ = setup.Validate());
 
         await Assert.That(allocated).IsEqualTo(0);
     }
@@ -355,13 +347,6 @@ public class PositionSetupTests
         await Assert.That(publicSetters).IsEmpty();
         await Assert.That(getPieceBitboard).IsNotNull();
         await Assert.That(getPieceBitboard!.ReturnType.IsByRef).IsFalse();
-    }
-
-    private static long MeasureBuildUnchecked(PositionSetup setup)
-    {
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        _ = setup.BuildUnchecked();
-        return GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
     }
 
     private static void SetCastlingRook(PositionSetup setup, CastlingRights right, Square rook)

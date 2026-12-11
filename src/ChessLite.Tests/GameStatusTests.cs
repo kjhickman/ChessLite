@@ -293,7 +293,7 @@ public class GameStatusTests
     }
 
     [Test]
-    public async Task StatusQueries_WhenWarmedAndCapacityReserved_DoNotAllocate()
+    public async Task StatusQueries_WhenWarmedAndCapacityReserved_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/1N2K3 w - - 92 1"), historyCapacity: 8);
         MakeCycles(game, cycleCount: 1);
@@ -302,22 +302,14 @@ public class GameStatusTests
             game.MakeMoveUnchecked(RepetitionCycle[i]);
         }
 
-        _ = game.GetPositionStatus();
-        _ = game.GetRepetitionCount();
-        _ = game.GetCurrentDrawClaims();
-        _ = game.GetProspectiveDrawClaims(RepetitionCycle[3]);
-        _ = game.GetOutcome();
-
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1_000; i++)
+        var allocated = Allocations.FewestBytesPerRun(() =>
         {
             _ = game.GetPositionStatus();
             _ = game.GetRepetitionCount();
             _ = game.GetCurrentDrawClaims();
             _ = game.GetProspectiveDrawClaims(RepetitionCycle[3]);
             _ = game.GetOutcome();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
     }

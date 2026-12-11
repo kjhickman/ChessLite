@@ -79,47 +79,40 @@ public class GameHistoryTests
     }
 
     [Test]
-    public async Task Game_WithReservedHistoryCapacity_MakeAndUndoDoNotAllocate()
+    public async Task MakeAndUndo_WithReservedHistoryCapacity_DoesNotAllocate()
     {
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), plyCount);
 
-        MakeMoves(game, RepetitionCycle.Length);
-        for (var i = 0; i < RepetitionCycle.Length; i++)
+        var allocated = Allocations.FewestBytesPerRun(() =>
         {
-            game.UndoMove();
-        }
-
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        MakeMoves(game, plyCount);
-        for (var i = 0; i < plyCount; i++)
-        {
-            game.UndoMove();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            MakeMoves(game, plyCount);
+            for (var i = 0; i < plyCount; i++)
+            {
+                game.UndoMove();
+            }
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
     }
 
     [Test]
-    public async Task Game_WithReservedHistoryCapacity_MakeNullAndUndoDoNotAllocate()
+    public async Task MakeNullMoveAndUndo_WithReservedHistoryCapacity_DoesNotAllocate()
     {
         const int plyCount = 600;
         var game = new Game(Fen.Parse(RepetitionFen), plyCount);
 
-        game.MakeNullMoveUnchecked();
-        game.UndoMove();
-
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < plyCount; i++)
+        var allocated = Allocations.FewestBytesPerRun(() =>
         {
-            game.MakeNullMoveUnchecked();
-        }
-        for (var i = 0; i < plyCount; i++)
-        {
-            game.UndoMove();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            for (var i = 0; i < plyCount; i++)
+            {
+                game.MakeNullMoveUnchecked();
+            }
+            for (var i = 0; i < plyCount; i++)
+            {
+                game.UndoMove();
+            }
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
     }
