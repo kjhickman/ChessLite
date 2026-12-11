@@ -160,7 +160,7 @@ public class TryGetLegalMoveTests
         };
         var found = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() => found = CountLegalCandidates(game, candidates));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => found = CountLegalCandidates(game, candidates));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(found).IsGreaterThan(0);

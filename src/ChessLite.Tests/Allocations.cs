@@ -7,27 +7,31 @@ internal static class Allocations
     private const int WarmupRuns = 40;
     private const int MeasuredRuns = 5;
 
-    internal static long FewestBytesPerRun(Action action)
+    internal static long FewestBytesPerRun(int callsPerRun, Action action)
     {
         for (var run = 0; run < WarmupRuns; run++)
         {
-            action();
+            _ = BytesAllocatedBy(callsPerRun, action);
         }
 
         var fewest = long.MaxValue;
         for (var run = 0; run < MeasuredRuns; run++)
         {
-            fewest = Math.Min(fewest, BytesAllocatedBy(action));
+            fewest = Math.Min(fewest, BytesAllocatedBy(callsPerRun, action));
         }
 
         return fewest;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static long BytesAllocatedBy(Action action)
+    private static long BytesAllocatedBy(int calls, Action action)
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
-        action();
+        for (var call = 0; call < calls; call++)
+        {
+            action();
+        }
+
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 }

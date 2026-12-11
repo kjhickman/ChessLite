@@ -118,7 +118,7 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
             _ = game.HasInsufficientMaterial(PlayerColor.White);
             _ = game.HasInsufficientMaterial(PlayerColor.Black);

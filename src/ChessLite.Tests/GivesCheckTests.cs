@@ -253,7 +253,7 @@ public class GivesCheckTests
         var legalMoves = game.GetLegalMoves().ToArray();
         var checkingMoves = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() => checkingMoves = CountCheckingMoves(game.Position, legalMoves));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () => checkingMoves = CountCheckingMoves(game.Position, legalMoves));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(checkingMoves).IsGreaterThan(0);
@@ -266,7 +266,7 @@ public class GivesCheckTests
         var move = GetLegalMove(game, "e2e4");
         var givesCheck = false;
 
-        var allocated = Allocations.FewestBytesPerRun(() => givesCheck = game.GivesCheck(move));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => givesCheck = game.GivesCheck(move));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(givesCheck).IsTrue();

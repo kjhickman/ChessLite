@@ -114,7 +114,7 @@ public class SearchDrawTests
     {
         var game = new Game(Fen.Parse(CheckAtFiftyMoveThresholdFen));
 
-        var allocated = Allocations.FewestBytesPerRun(() => _ = game.IsSearchDraw(plyFromRoot: 0));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = game.IsSearchDraw(plyFromRoot: 0));
 
         await Assert.That(allocated).IsEqualTo(0);
     }

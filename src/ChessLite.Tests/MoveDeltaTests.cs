@@ -315,7 +315,7 @@ public class MoveDeltaTests
         var cycleChecksum = MakeConsumeAndUndo(game, RepetitionCycle.Length, nullMoves);
         var checksum = 0;
 
-        var bytes = Allocations.FewestBytesPerRun(() => checksum = MakeConsumeAndUndo(game, plyCount, nullMoves));
+        var bytes = Allocations.FewestBytesPerRun(callsPerRun: 1, () => checksum = MakeConsumeAndUndo(game, plyCount, nullMoves));
 
         await Assert.That(bytes).IsEqualTo(0);
         await Assert.That(checksum).IsEqualTo(cycleChecksum * (plyCount / RepetitionCycle.Length));

@@ -134,7 +134,7 @@ public class HasRepeatedPositionTests
             game.MakeUciMove(uciMove);
         }
 
-        var allocated = Allocations.FewestBytesPerRun(() => _ = game.HasRepeatedPosition());
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = game.HasRepeatedPosition());
 
         await Assert.That(allocated).IsEqualTo(0);
     }

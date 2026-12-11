@@ -99,7 +99,7 @@ public class HasAnyLegalMoveTests
         var game = new Game(Fen.Parse(KnownFens.Kiwipete));
         var hasAnyLegalMove = false;
 
-        var allocated = Allocations.FewestBytesPerRun(() => hasAnyLegalMove = game.HasAnyLegalMove());
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => hasAnyLegalMove = game.HasAnyLegalMove());
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(hasAnyLegalMove).IsTrue();

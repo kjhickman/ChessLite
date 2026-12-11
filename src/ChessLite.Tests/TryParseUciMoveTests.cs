@@ -166,7 +166,7 @@ public class TryParseUciMoveTests
         string[] tokens = ["a7a8q", "a7b8n", "a1b1", "a1a3", "a7a8", "a7a9", "garbage"];
         var found = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() => found = CountParsedMoves(game, tokens));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => found = CountParsedMoves(game, tokens));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(found).IsEqualTo(3);

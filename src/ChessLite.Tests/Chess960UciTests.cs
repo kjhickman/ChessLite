@@ -127,7 +127,7 @@ public class Chess960UciTests
         string[] tokens = ["b1a1", "b1h1", "b1c1", "b1g1", "e2e4", "a1a2", "garbage"];
         var found = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() => found = CountParsedChess960Moves(game, tokens));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => found = CountParsedChess960Moves(game, tokens));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(found).IsEqualTo(4);

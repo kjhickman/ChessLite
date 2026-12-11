@@ -3,25 +3,44 @@ namespace ChessLite.Tests;
 public class AllocationsTests
 {
     [Test]
-    public async Task FewestBytesPerRun_ActionThatAllocatesEveryRun_ReportsTheAllocation()
+    public async Task FewestBytesPerRun_ActionThatAllocatesEveryCall_ReportsTheAllocation()
     {
         byte[]? kept = null;
 
-        var allocated = Allocations.FewestBytesPerRun(() => kept = new byte[64]);
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () => kept = new byte[64]);
 
         await Assert.That(allocated).IsGreaterThanOrEqualTo(64);
         await Assert.That(kept).IsNotNull();
     }
 
     [Test]
-    public async Task FewestBytesPerRun_ActionThatAllocatesInSomeRuns_ReportsZero()
+    public async Task FewestBytesPerRun_ActionThatAllocatesOnEveryTenthCall_ReportsTheAllocation()
     {
         byte[]? kept = null;
-        var runs = 0;
+        var calls = 0;
 
-        var allocated = Allocations.FewestBytesPerRun(() =>
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
-            if (runs++ % 2 == 0)
+            if (calls++ % 10 == 0)
+            {
+                kept = new byte[64];
+            }
+        });
+
+        await Assert.That(allocated).IsGreaterThanOrEqualTo(100 * 64);
+        await Assert.That(kept).IsNotNull();
+    }
+
+    [Test]
+    public async Task FewestBytesPerRun_ActionThatAllocatesInSomeRuns_ReportsZero()
+    {
+        const int callsPerRun = 10;
+        byte[]? kept = null;
+        var calls = 0;
+
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun, () =>
+        {
+            if (calls++ / callsPerRun % 2 == 0)
             {
                 kept = new byte[64];
             }
