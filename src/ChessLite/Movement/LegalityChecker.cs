@@ -63,11 +63,6 @@ internal static class LegalityChecker
         return false;
     }
 
-    /// <summary>
-    /// Plays the en passant capture on the occupancy and tests whether the king is attacked afterwards.
-    /// This covers pins along any line (including the rank both pawns leave) and whether the capture
-    /// resolves a check.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsEnPassantLegal(Position position, PlayerColor us, Square kingSquare, Square from, Square to)
     {
