@@ -69,7 +69,7 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 
 - **Performance**: Use `Span<T>`, `stackalloc`, `[MethodImpl(AggressiveInlining)]` in hot paths (see `src/ChessLite/Primitives/Bitboard.cs:38-57`)
 - **Testing**: Pattern is `{MethodName}_{Scenario}_{ExpectedBehavior}` with TUnit's `await Assert.That()` (see `src/ChessLite.Tests/GenerateLegalMovesTests.cs:11-20`)
-- **Allocations**: Move generation must be allocation-free. Use `stackalloc Move[218]` (218 = max legal moves in any position)
+- **Allocations**: Move generation must be allocation-free. Use `stackalloc Move[Move.MaxLegalMoves]` (218, the most legal moves any position has)
 **Formatting**: Enforced by `.editorconfig` (4 spaces, LF line endings, UTF-8). Let the editor handle it.
 **Documentation**: XML comments required for all public APIs. See `src/ChessLite/State/Position.cs` for examples.
 **Comments**: Do not write `//` or `/* */` comments; make the code clear through names and structure instead. Any comment that remains must be approved by the user. XML doc comments on public APIs are the exception.
@@ -78,7 +78,7 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 
 ### Important Technical Details
 
-- **Chess-specific constants**: 218 max legal moves (`MoveGeneration.MaxLegalMoves` in `src/ChessLite/Movement/MoveGeneration.cs`)
+- **Chess-specific constants**: 218 max legal moves (`Move.MaxLegalMoves` in `src/ChessLite/Movement/Move.cs`)
 - **Bitboard operations**: See `src/ChessLite/Primitives/Bitboard.cs` for common patterns
 - **Move construction**: Use static factory methods (e.g., `Move.CreateQuiet`, `Move.CreateCapture`) - see `src/ChessLite/Movement/Move.cs:200-314`
 
