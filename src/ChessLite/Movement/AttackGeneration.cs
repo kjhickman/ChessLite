@@ -30,16 +30,12 @@ internal static class AttackGeneration
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker) =>
-        IsSquareAttacked(position, square, attacker, position.AllPieces, excluded: 0);
+        IsSquareAttacked(position, square, attacker, position.AllPieces, ignoredAttackers: 0);
 
-    /// <summary>
-    /// Determines whether <paramref name="attacker"/> attacks <paramref name="square"/> when sliders are blocked
-    /// by <paramref name="occupancy"/> and the pieces on <paramref name="excluded"/> are off the board.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker, Bitboard occupancy, Bitboard excluded)
+    internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker, Bitboard occupancy, Bitboard ignoredAttackers)
     {
-        var remaining = ~excluded;
+        var remaining = ~ignoredAttackers;
         return (GetNonSliderAttackers(position, square, attacker) & remaining).IsNotEmpty()
             || (MagicBitboards.GetBishopAttacks(square, occupancy) & position.DiagonalSliders(attacker) & remaining).IsNotEmpty()
             || (MagicBitboards.GetRookAttacks(square, occupancy) & position.OrthogonalSliders(attacker) & remaining).IsNotEmpty();
