@@ -56,7 +56,7 @@ public class SingleMoveValidationBenchmarks
     [Benchmark(Baseline = true)]
     public bool GenerateAllAndScan()
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var count = _game.WriteLegalMoves(moves);
         for (var i = 0; i < count; i++)
         {

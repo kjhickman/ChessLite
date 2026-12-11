@@ -7,7 +7,7 @@ namespace ChessLite.Benchmarks;
 [MemoryDiagnoser]
 public class MakeMoveBenchmarks
 {
-    private const int MoveBufferSize = 218;
+    private const int MoveBufferSize = Move.MaxLegalMoves;
 
     public static IEnumerable<FenScenario> MakeMoveScenarios =>
     [
@@ -63,9 +63,11 @@ public class MakeMoveBenchmarks
         var checksum = 0;
         for (var i = 0; i < _moveCount; i++)
         {
-            _game.MakeMoveUnchecked(_moves[i], out var makeDelta);
+            _game.MakeMoveUnchecked(_moves[i]);
+            var makeDelta = MoveDelta.From(_game.LastMove);
             checksum += Sum(makeDelta.Removed) + Sum(makeDelta.Added);
-            _game.UndoMove(out var undoDelta);
+            var undoDelta = MoveDelta.From(_game.LastMove).Reverse();
+            _game.UndoMove();
             checksum += Sum(undoDelta.Removed) + Sum(undoDelta.Added);
         }
 

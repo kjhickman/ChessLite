@@ -59,7 +59,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game(Fen.Parse("1R6/2N5/8/k7/pP6/K7/8/8 b - b3 0 1"));
 
-        var moves = new Move[MoveGeneration.MaxLegalMoves];
+        var moves = new Move[Move.MaxLegalMoves];
         var count = game.WriteLegalMoves(moves);
 
         await Assert.That(game.HasAnyLegalMove()).IsTrue();

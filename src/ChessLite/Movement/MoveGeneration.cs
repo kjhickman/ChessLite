@@ -314,7 +314,7 @@ internal static class MoveGeneration
                 return false;
             }
 
-            move = Move.CreateEnPassant(from, to, isWhite);
+            move = Move.CreateEnPassant(from, to, us);
             return true;
         }
         else
@@ -569,7 +569,7 @@ internal static class MoveGeneration
             var from = candidates.GetFirstSquare();
             if (IsEnPassantLegalOutOfLine(position, us, kingSquare, from, enPassantTarget))
             {
-                count = MoveBatch.Write(moves, count, Move.CreateEnPassant(from, enPassantTarget, us == PlayerColor.White));
+                count = MoveBatch.Write(moves, count, Move.CreateEnPassant(from, enPassantTarget, us));
             }
 
             candidates &= candidates - 1;

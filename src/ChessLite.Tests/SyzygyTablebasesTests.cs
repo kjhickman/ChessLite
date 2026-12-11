@@ -897,9 +897,9 @@ public class SyzygyTablebasesTests
                     setup.SetPiece(third, thirdPiece);
                     foreach (var whiteToMove in (bool[])[true, false])
                     {
-                        setup.WhiteToMove = whiteToMove;
+                        setup.SideToMove = whiteToMove ? PlayerColor.White : PlayerColor.Black;
                         var position = setup.Build();
-                        if (position.IsSquareAttacked(whiteToMove ? blackKing : whiteKing, byWhite: whiteToMove))
+                        if (position.IsSquareAttacked(whiteToMove ? blackKing : whiteKing, whiteToMove ? PlayerColor.White : PlayerColor.Black))
                         {
                             continue;
                         }

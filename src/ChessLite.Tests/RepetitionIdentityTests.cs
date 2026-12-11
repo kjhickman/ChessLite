@@ -109,7 +109,7 @@ public class RepetitionIdentityTests
         var setup = Fen.Parse("7k/8/8/3pP3/8/8/8/7K b - - 0 1").ToSetup();
         setup.EnPassantTarget = Square.d6;
 
-        setup.WhiteToMove = true;
+        setup.SideToMove = PlayerColor.White;
         var position = setup.Build();
 
         await Assert.That(position.HasLegalEnPassant).IsTrue();

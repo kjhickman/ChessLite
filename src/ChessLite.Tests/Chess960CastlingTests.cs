@@ -94,7 +94,7 @@ public class Chess960CastlingTests
         await Assert.That(actual.BlackQueensideRook).IsEqualTo(expected.BlackQueensideRook);
         await Assert.That(actual.ZobristHash).IsEqualTo(expected.ZobristHash);
         await Assert.That(actual.PawnKey).IsEqualTo(expected.PawnKey);
-        await Assert.That(actual.WhiteToMove).IsEqualTo(expected.WhiteToMove);
+        await Assert.That(actual.SideToMove).IsEqualTo(expected.SideToMove);
         await Assert.That(actual.EnPassantTarget).IsEqualTo(expected.EnPassantTarget);
         await Assert.That(actual.HalfmoveClock).IsEqualTo(expected.HalfmoveClock);
         await Assert.That(actual.FullmoveNumber).IsEqualTo(expected.FullmoveNumber);

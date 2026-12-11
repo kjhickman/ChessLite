@@ -93,7 +93,7 @@ internal static class PgnWriter
         {
             var move = moves[ply];
             AppendSeparator(builder);
-            if (position.WhiteToMove)
+            if (position.SideToMove == PlayerColor.White)
             {
                 builder.Append(position.FullmoveNumber);
                 builder.Append(". ");

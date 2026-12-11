@@ -18,8 +18,8 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("4k3/8/1q6/8/8/8/8/7K w - - 0 1"));
 
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
     }
 
     [Test]
@@ -27,7 +27,7 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
 
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/R3K3 w - - 0 1"));
 
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
     }
 
     [Test]
@@ -43,8 +43,8 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
 
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsTrue();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.White)).IsTrue();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.Black)).IsTrue();
     }
 
     [Test]
@@ -52,8 +52,8 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse("1b2k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
 
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.White)).IsFalse();
-        await Assert.That(game.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.White)).IsFalse();
+        await Assert.That(game.Position.HasInsufficientMaterial(PlayerColor.Black)).IsFalse();
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class HasInsufficientMaterialTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        await Assert.That(game.HasInsufficientMaterial(side)).IsFalse();
+        await Assert.That(game.Position.HasInsufficientMaterial(side)).IsFalse();
     }
 
     [Test]
@@ -88,7 +88,7 @@ public class HasInsufficientMaterialTests
                 setup.BlackKnights = blackKnights;
                 setup.BlackBishops = blackBishops;
                 var game = new Game(setup.Build());
-                setup.WhiteToMove = false;
+                setup.SideToMove = PlayerColor.Black;
                 var blackToMove = new Game(setup.Build());
                 var fen = Fen.Format(game);
                 positions++;
@@ -100,8 +100,8 @@ public class HasInsufficientMaterialTests
                 }
 
                 var twoSided = game.GetPositionStatus().HasInsufficientMaterial;
-                var oneSided = game.HasInsufficientMaterial(PlayerColor.White)
-                    && game.HasInsufficientMaterial(PlayerColor.Black);
+                var oneSided = game.Position.HasInsufficientMaterial(PlayerColor.White)
+                    && game.Position.HasInsufficientMaterial(PlayerColor.Black);
                 if (twoSided != oneSided)
                 {
                     mismatches.Add($"{fen}: two-sided {twoSided}, one-sided {oneSided}");
@@ -120,8 +120,8 @@ public class HasInsufficientMaterialTests
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
-            _ = game.HasInsufficientMaterial(PlayerColor.White);
-            _ = game.HasInsufficientMaterial(PlayerColor.Black);
+            _ = game.Position.HasInsufficientMaterial(PlayerColor.White);
+            _ = game.Position.HasInsufficientMaterial(PlayerColor.Black);
         });
 
         await Assert.That(allocated).IsEqualTo(0);

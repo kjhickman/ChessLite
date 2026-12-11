@@ -13,7 +13,7 @@ public class FenTests
             throw new InvalidOperationException("Expected the starting position to parse.");
         }
 
-        await Assert.That(position.WhiteToMove).IsTrue();
+        await Assert.That(position.SideToMove).IsEqualTo(PlayerColor.White);
     }
 
     [Test]

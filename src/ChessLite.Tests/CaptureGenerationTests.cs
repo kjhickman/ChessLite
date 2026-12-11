@@ -10,7 +10,7 @@ public class CaptureGenerationTests
     {
         var game = new Game();
 
-        Span<Move> captures = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> captures = stackalloc Move[Move.MaxLegalMoves];
         var count = game.WriteLegalCaptures(captures);
 
         await Assert.That(count).IsEqualTo(0);

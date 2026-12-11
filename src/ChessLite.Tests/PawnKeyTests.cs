@@ -19,7 +19,7 @@ public class PawnKeyTests
                 return;
             }
 
-            Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+            Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
             var moveCount = game.WriteLegalMoves(moves);
             var fen = Fen.Format(game.Position);
             for (var i = 0; i < moveCount && Failure is null; i++)

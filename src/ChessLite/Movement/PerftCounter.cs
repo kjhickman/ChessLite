@@ -6,7 +6,7 @@ internal static class PerftCounter
     {
         if (depth == 0) return 1;
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
 
         if (depth == 1) return moveCount;

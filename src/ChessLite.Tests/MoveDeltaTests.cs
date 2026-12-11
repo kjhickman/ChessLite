@@ -57,7 +57,8 @@ public class MoveDeltaTests
     {
         var game = new Game();
 
-        var made = game.TryMakeMove(Move.CreateQuiet(Square.e2, Square.e4, PieceType.WhitePawn), out var delta);
+        var made = game.TryMakeMove(Move.CreateQuiet(Square.e2, Square.e4, PieceType.WhitePawn));
+        var delta = made ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
 
         await Assert.That(made).IsTrue();
         await Assert.That(Describe(delta)).IsEqualTo(("e2 WhitePawn", "e4 WhitePawn"));
@@ -72,7 +73,8 @@ public class MoveDeltaTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        var made = game.TryMakeMove(Move.CreateQuiet(from, to, mover), out var delta);
+        var made = game.TryMakeMove(Move.CreateQuiet(from, to, mover));
+        var delta = made ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
 
         await Assert.That(made).IsTrue();
         await Assert.That(Describe(delta)).IsEqualTo((removed, added));
@@ -82,17 +84,22 @@ public class MoveDeltaTests
     public async Task TryMakeMove_IllegalMove_ReturnsEmptyDeltaWithoutChangingGame()
     {
         var game = new Game();
-        game.MakeUciMove("e2e4", out var delta);
+        game.MakeUciMove("e2e4");
+        var delta = MoveDelta.From(game.LastMove);
         var before = Fen.Format(game);
         var beforeHash = game.Position.ZobristHash;
         var beforeMove = game.GetMoveHistory().Single();
         var illegal = Move.CreateQuiet(Square.e7, Square.e4, PieceType.BlackPawn);
 
-        await Assert.That(game.TryMakeMove(illegal, out delta)).IsFalse();
+        var made = game.TryMakeMove(illegal);
+        delta = made ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
+        await Assert.That(made).IsFalse();
         await Assert.That(delta).IsEqualTo(MoveDelta.Empty);
-        await Assert.That(game.TryMakeMove(Move.NullMove, out delta)).IsFalse();
+        var made2 = game.TryMakeMove(Move.NullMove);
+        delta = made2 ? MoveDelta.From(game.LastMove) : MoveDelta.Empty;
+        await Assert.That(made2).IsFalse();
         await Assert.That(delta).IsEqualTo(MoveDelta.Empty);
-        await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeMove(illegal, out _))).IsNotNull();
+        await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeMove(illegal))).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(before);
         await Assert.That(game.Position.ZobristHash).IsEqualTo(beforeHash);
         await Assert.That(game.GetMoveHistory().Single()).IsEqualTo(beforeMove);
@@ -104,18 +111,18 @@ public class MoveDeltaTests
     public async Task MakeNotationMove_IllegalMove_ThrowsWithoutChangingGame(string notation, bool isUci)
     {
         var game = new Game();
-        game.MakeUciMove("e2e4", out _);
+        game.MakeUciMove("e2e4");
         var before = Fen.Format(game);
         var beforeHash = game.Position.ZobristHash;
         var beforeMove = game.GetMoveHistory().Single();
 
         if (isUci)
         {
-            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeUciMove(notation, out _))).IsNotNull();
+            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeUciMove(notation))).IsNotNull();
         }
         else
         {
-            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeSanMove(notation, out _))).IsNotNull();
+            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeSanMove(notation))).IsNotNull();
         }
 
         await Assert.That(Fen.Format(game)).IsEqualTo(before);
@@ -128,7 +135,8 @@ public class MoveDeltaTests
     {
         var game = new Game(Fen.Parse(WhiteCastlingFen));
 
-        game.MakeSanMove("O-O", out var delta);
+        game.MakeSanMove("O-O");
+        var delta = MoveDelta.From(game.LastMove);
 
         await Assert.That(Describe(delta)).IsEqualTo(("e1 WhiteKing, h1 WhiteRook", "g1 WhiteKing, f1 WhiteRook"));
         await Assert.That(game.Position.PieceAt(Square.g1)).IsEqualTo(PieceType.WhiteKing);
@@ -150,13 +158,15 @@ public class MoveDeltaTests
         var game = new Game(Chess960.BuildPosition(fen, rook));
         var board = new IncrementalBoard(game.Position);
 
-        game.MakeMoveUnchecked(Move.CreateCastle(king, rook), out var delta);
+        game.MakeMoveUnchecked(Move.CreateCastle(king, rook));
+        var delta = MoveDelta.From(game.LastMove);
         board.Apply(delta);
 
         await Assert.That(Describe(delta)).IsEqualTo((removed, added));
         board.Verify(game.Position);
 
-        game.UndoMove(out var undoDelta);
+        var undoDelta = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         board.Apply(undoDelta);
 
         await Assert.That(Describe(undoDelta)).IsEqualTo((added, removed));
@@ -169,7 +179,7 @@ public class MoveDeltaTests
         const string fen = "4r1k1/8/8/8/8/8/8/4K3 w - - 0 1";
         var game = new Game(Fen.Parse(fen));
 
-        await Assert.That(Assert.Throws<InvalidOperationException>(() => game.MakeNullMove(out _))).IsNotNull();
+        await Assert.That(Assert.Throws<InvalidOperationException>(() => game.MakeNullMove())).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(fen);
         await Assert.That(game.GetMoveHistory()).IsEmpty();
     }
@@ -179,11 +189,13 @@ public class MoveDeltaTests
     {
         var game = new Game();
 
-        await Assert.That(Assert.Throws<InvalidOperationException>(() => game.UndoMove(out _))).IsNotNull();
+        await Assert.That(Assert.Throws<InvalidOperationException>(() => game.UndoMove())).IsNotNull();
         await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
 
-        game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight), out var delta);
-        game.UndoMove(out var undoDelta);
+        game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight));
+        var delta = MoveDelta.From(game.LastMove);
+        var undoDelta = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(undoDelta.Removed).IsEqualTo(delta.Added);
         await Assert.That(undoDelta.Added).IsEqualTo(delta.Removed);
         await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
@@ -195,27 +207,34 @@ public class MoveDeltaTests
         var game = new Game();
         game.MakeUciMove("e2e4");
         var afterPush = Fen.Format(game);
-        game.MakeNullMove(out var firstNull);
+        game.MakeNullMove();
+        var firstNull = MoveDelta.From(game.LastMove);
         var afterFirstNull = Fen.Format(game);
-        game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight), out var knight);
+        game.MakeMove(Move.CreateQuiet(Square.g1, Square.f3, PieceType.WhiteKnight));
+        var knight = MoveDelta.From(game.LastMove);
         var afterKnight = Fen.Format(game);
-        game.MakeNullMoveUnchecked(out var secondNull);
+        game.MakeNullMoveUnchecked();
+        var secondNull = MoveDelta.From(game.LastMove);
 
         await Assert.That(firstNull.IsEmpty).IsTrue();
         await Assert.That(secondNull.IsEmpty).IsTrue();
-        await Assert.That(game.Position.WhiteToMove).IsTrue();
+        await Assert.That(game.Position.SideToMove).IsEqualTo(PlayerColor.White);
 
-        game.UndoMove(out var undoSecondNull);
+        var undoSecondNull = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(Describe(undoSecondNull)).IsEqualTo(("", ""));
         await Assert.That(Fen.Format(game)).IsEqualTo(afterKnight);
-        game.UndoMove(out var undoKnight);
+        var undoKnight = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(undoKnight.Removed).IsEqualTo(knight.Added);
         await Assert.That(undoKnight.Added).IsEqualTo(knight.Removed);
         await Assert.That(Fen.Format(game)).IsEqualTo(afterFirstNull);
-        game.UndoMove(out var undoFirstNull);
+        var undoFirstNull = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(undoFirstNull).IsEqualTo(MoveDelta.Empty);
         await Assert.That(Fen.Format(game)).IsEqualTo(afterPush);
-        game.UndoMove(out var undoPush);
+        var undoPush = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(Describe(undoPush)).IsEqualTo(("e4 WhitePawn", "e2 WhitePawn"));
         await Assert.That(Fen.Format(game)).IsEqualTo(KnownFens.Initial);
         await Assert.That(game.GetMoveHistory()).IsEmpty();
@@ -242,7 +261,8 @@ public class MoveDeltaTests
     public async Task SquarePieceList_IndexAndForeach_ReadEntriesInTheSameOrder()
     {
         var game = new Game(Fen.Parse(CaptureFen));
-        game.MakeUciMove("d4e5", out var delta);
+        game.MakeUciMove("d4e5");
+        var delta = MoveDelta.From(game.LastMove);
         var removed = delta.Removed;
         var entries = new List<SquarePiece>();
 
@@ -268,9 +288,12 @@ public class MoveDeltaTests
     public async Task MoveDelta_ValueSemantics_CompareAndDescribePieceChanges()
     {
         var game = new Game(Fen.Parse(CaptureFen));
-        game.MakeUciMove("d4e5", out var first);
-        game.UndoMove(out var undo);
-        game.MakeUciMove("d4e5", out var second);
+        game.MakeUciMove("d4e5");
+        var first = MoveDelta.From(game.LastMove);
+        var undo = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
+        game.MakeUciMove("d4e5");
+        var second = MoveDelta.From(game.LastMove);
 
         await Assert.That(first.IsEmpty).IsFalse();
         await Assert.That(first == second && first.Equals((object)second)).IsTrue();
@@ -328,10 +351,12 @@ public class MoveDeltaTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        game.MakeUciMove(uci, out var delta);
+        game.MakeUciMove(uci);
+        var delta = MoveDelta.From(game.LastMove);
         await Assert.That(Describe(delta)).IsEqualTo((removed, added));
 
-        game.UndoMove(out var undoDelta);
+        var undoDelta = MoveDelta.From(game.LastMove).Reverse();
+        game.UndoMove();
         await Assert.That(Describe(undoDelta)).IsEqualTo((added, removed));
         await Assert.That(Fen.Format(game)).IsEqualTo(fen);
     }
@@ -360,11 +385,13 @@ public class MoveDeltaTests
             MoveDelta delta;
             if (nullMoves)
             {
-                game.MakeNullMoveUnchecked(out delta);
+                game.MakeNullMoveUnchecked();
+                delta = MoveDelta.From(game.LastMove);
             }
             else
             {
-                game.MakeMoveUnchecked(RepetitionCycle[i % RepetitionCycle.Length], out delta);
+                game.MakeMoveUnchecked(RepetitionCycle[i % RepetitionCycle.Length]);
+                delta = MoveDelta.From(game.LastMove);
             }
 
             checksum += Consume(delta);
@@ -372,7 +399,8 @@ public class MoveDeltaTests
 
         for (var i = 0; i < plies; i++)
         {
-            game.UndoMove(out var delta);
+            var delta = MoveDelta.From(game.LastMove).Reverse();
+            game.UndoMove();
             checksum += Consume(delta);
         }
 
@@ -403,17 +431,19 @@ public class MoveDeltaTests
             return 1;
         }
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
         var nodes = 0;
         foreach (var move in moves[..moveCount])
         {
-            game.MakeMoveUnchecked(move, out var makeDelta);
+            game.MakeMoveUnchecked(move);
+            var makeDelta = MoveDelta.From(game.LastMove);
             board.Apply(makeDelta);
             board.Verify(game.Position);
             nodes += CountNodes(game, board, depth - 1);
 
-            game.UndoMove(out var undoDelta);
+            var undoDelta = MoveDelta.From(game.LastMove).Reverse();
+            game.UndoMove();
             if (undoDelta.Removed != makeDelta.Added || undoDelta.Added != makeDelta.Removed)
             {
                 throw new InvalidOperationException($"Undo of {move} did not reverse {makeDelta}. Got {undoDelta}.");

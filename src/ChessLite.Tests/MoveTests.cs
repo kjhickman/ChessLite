@@ -75,7 +75,7 @@ public class MoveTests
     [Arguments(Square.e8, Square.h8, false)]
     public async Task CreateCastle_OrthodoxKingsideSquares_EqualsCreateShortCastle(Square king, Square rook, bool isWhite)
     {
-        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateShortCastle(isWhite));
+        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateShortCastle(isWhite ? PlayerColor.White : PlayerColor.Black));
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class MoveTests
     [Arguments(Square.e8, Square.a8, false)]
     public async Task CreateCastle_OrthodoxQueensideSquares_EqualsCreateLongCastle(Square king, Square rook, bool isWhite)
     {
-        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateLongCastle(isWhite));
+        await Assert.That(Move.CreateCastle(king, rook)).IsEqualTo(Move.CreateLongCastle(isWhite ? PlayerColor.White : PlayerColor.Black));
     }
 
     [Test]

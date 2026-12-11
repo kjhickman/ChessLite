@@ -13,7 +13,7 @@ public class GenerateLegalMovesTests
     {
         var position = new Position();
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
 
         await Assert.That(moveCount).IsEqualTo(20);
@@ -24,7 +24,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1");
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
 
         await Assert.That(moveCount).IsEqualTo(218);
@@ -35,7 +35,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1PP2/2N2N2/PPPP2PP/R1BQK2R w KQkq - 2 6");
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var movesArray = moves[..moveCount].ToArray();
 
@@ -48,7 +48,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqkbnr/pppp1ppp/8/4p3/2B1P3/3P1N2/PPn2PPP/RNBQK2R w KQkq - 0 5");
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var movesArray = moves[..moveCount].ToArray();
 
@@ -61,7 +61,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("r1bqk1nr/pppp1ppp/2n5/4p3/1b2P3/2NP4/PPP2PPP/R1BQKBNR w KQkq - 3 4");
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var movesArray = moves[..moveCount].ToArray();
 
@@ -73,7 +73,7 @@ public class GenerateLegalMovesTests
     {
         var position = Fen.Parse("4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1");
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var movesArray = moves[..moveCount].ToArray();
 
@@ -95,7 +95,7 @@ public class GenerateLegalMovesTests
     public async Task WriteLegalMoves_WhenSpanIsTooShort_ThrowsWithoutWritingPastEnd(string fen)
     {
         var game = new Game(Fen.Parse(fen));
-        var reference = new Move[MoveGeneration.MaxLegalMoves];
+        var reference = new Move[Move.MaxLegalMoves];
         var fullCount = game.WriteLegalMoves(reference);
 
         await AssertTooShortSpanThrows(game.WriteLegalMoves);
@@ -117,10 +117,10 @@ public class GenerateLegalMovesTests
         Array.Fill(buffer, Sentinel);
 
         var exception = Assert.Throws<IndexOutOfRangeException>(
-            () => MoveGeneration.GenerateLegalMoves(position, buffer.AsSpan(0, MoveGeneration.MaxLegalMoves)));
+            () => MoveGeneration.GenerateLegalMoves(position, buffer.AsSpan(0, Move.MaxLegalMoves)));
 
         await Assert.That(exception).IsNotNull();
-        await AssertUntouchedFrom(buffer, MoveGeneration.MaxLegalMoves);
+        await AssertUntouchedFrom(buffer, Move.MaxLegalMoves);
     }
 
     [Test]
@@ -147,7 +147,7 @@ public class GenerateLegalMovesTests
 
     private static async Task AssertTooShortSpanThrows(MoveWriterAction writeMoves)
     {
-        var reference = new Move[MoveGeneration.MaxLegalMoves];
+        var reference = new Move[Move.MaxLegalMoves];
         var fullCount = writeMoves(reference);
         var buffer = new Move[fullCount + 16];
 

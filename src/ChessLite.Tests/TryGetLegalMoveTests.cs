@@ -40,7 +40,7 @@ public class TryGetLegalMoveTests
     public async Task TryGetLegalMove_EveryCandidate_MatchesWriteLegalMoves(string fen)
     {
         var game = new Game(Fen.Parse(fen));
-        var legalMoves = new Move[MoveGeneration.MaxLegalMoves];
+        var legalMoves = new Move[Move.MaxLegalMoves];
         var count = game.WriteLegalMoves(legalMoves);
         var mismatches = new List<string>();
 
@@ -133,7 +133,7 @@ public class TryGetLegalMoveTests
         var found = game.TryGetLegalMove(Square.e1, Square.g1, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateShortCastle(true));
+        await Assert.That(move).IsEqualTo(Move.CreateShortCastle(PlayerColor.White));
     }
 
     [Test]
@@ -144,7 +144,7 @@ public class TryGetLegalMoveTests
         var found = game.TryGetLegalMove(Square.e5, Square.d6, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsTrue();
-        await Assert.That(move).IsEqualTo(Move.CreateEnPassant(Square.e5, Square.d6, isWhite: true));
+        await Assert.That(move).IsEqualTo(Move.CreateEnPassant(Square.e5, Square.d6, PlayerColor.White));
     }
 
     [Test]

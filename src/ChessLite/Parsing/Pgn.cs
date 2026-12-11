@@ -272,7 +272,7 @@ internal static class PgnHeader
             }
         }
 
-        return position.WhiteToMove == StartingPosition.WhiteToMove
+        return position.SideToMove == StartingPosition.SideToMove
             && position.CastlingRights == StartingPosition.CastlingRights
             && position.CastlingLayout == StartingPosition.CastlingLayout
             && position.EnPassantTarget == StartingPosition.EnPassantTarget
