@@ -187,8 +187,9 @@ public static class Pgn
     /// holds both <c>}</c> and a line break, is written as several comments, divided at single spaces, and
     /// <see cref="Parse"/> joins them back into the same comment. A comment's own line breaks are kept. Two kinds of
     /// line can pass 79 characters. Each tag pair is written whole on one line, so a long value such as a
-    /// <c>FEN</c> makes a longer line. A comment piece with no space to divide at that is longer than a line gets a
-    /// line to itself, so a 120-character word in a comment becomes a 122-character line.
+    /// <c>FEN</c> makes a longer line. A comment piece with no space to divide at that does not fit on a line once
+    /// its braces are counted gets a line to itself, so a 120-character word in a comment becomes a 122-character
+    /// line.
     /// </para>
     /// <para>
     /// The output ends with a line break, so formatted games joined with a line break read back as separate games
