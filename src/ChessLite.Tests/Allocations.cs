@@ -7,6 +7,8 @@ internal static class Allocations
     private const int WarmupRuns = 40;
     private const int MeasuredRuns = 5;
 
+    internal const int RunCount = WarmupRuns + MeasuredRuns;
+
     internal static long FewestBytesPerRun(int callsPerRun, Action action)
     {
         for (var run = 0; run < WarmupRuns; run++)

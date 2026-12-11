@@ -118,7 +118,7 @@ public class GameHistoryTests
     }
 
     [Test]
-    public async Task Game_StartingPositionWithReservedHistoryCapacity_MakeAndUndoDoNotAllocate()
+    public async Task MakeMoveAndUndo_FirstUseOfReservedHistoryCapacity_DoesNotAllocate()
     {
         const int plyCount = 64;
         Move[] knightShuffle =
@@ -128,30 +128,33 @@ public class GameHistoryTests
             Move.CreateQuiet(Square.f3, Square.g1, PieceType.WhiteKnight),
             Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
         ];
-        var game = new Game(plyCount);
+        var freshGames = new Game[Allocations.RunCount];
+        for (var i = 0; i < freshGames.Length; i++)
+        {
+            freshGames[i] = new Game(plyCount);
+        }
+        var nextGame = 0;
 
-        game.MakeMoveUnchecked(knightShuffle[0]);
-        game.MakeNullMoveUnchecked();
-        game.UndoMove();
-        game.UndoMove();
-
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < plyCount / 2; i++)
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () =>
         {
-            game.MakeMoveUnchecked(knightShuffle[i % knightShuffle.Length]);
-        }
-        for (var i = 0; i < plyCount / 2; i++)
-        {
-            game.MakeNullMoveUnchecked();
-        }
-        for (var i = 0; i < plyCount; i++)
-        {
-            game.UndoMove();
-        }
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            var game = freshGames[nextGame++];
+            for (var i = 0; i < plyCount / 2; i++)
+            {
+                game.MakeMoveUnchecked(knightShuffle[i % knightShuffle.Length]);
+            }
+            for (var i = 0; i < plyCount / 2; i++)
+            {
+                game.MakeNullMoveUnchecked();
+            }
+            for (var i = 0; i < plyCount; i++)
+            {
+                game.UndoMove();
+            }
+        });
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(Fen.Format(game)).IsEqualTo(Fen.Format(new Game()));
+        await Assert.That(nextGame).IsEqualTo(freshGames.Length);
+        await Assert.That(Fen.Format(freshGames[^1])).IsEqualTo(Fen.Format(new Game()));
     }
 
     [Test]
