@@ -18,19 +18,6 @@ public readonly struct Move : IEquatable<Move>
     /// </summary>
     public const int MaxLegalMoves = 218;
 
-    /// <summary>
-    /// The internal packed representation of the move.
-    ///
-    /// Bit layout (from least-significant to most-significant bits):
-    /// - Bits 0-5:   Source square index (0 to 63)
-    /// - Bits 6-11:  Target square index (0 to 63)
-    /// - Bits 12-15: Promoted piece type, colored (0 when not a promotion)
-    /// - Bits 16-19: Piece type (0-11)
-    /// - Bits 20-23: Captured piece type (0-11, 0 when not a capture)
-    /// - Bit 24:     Unused
-    /// - Bits 25-27: Move type
-    /// - Bits 28-30: Castling rook file XOR its standard file, h short or a long (0 when not a castle)
-    /// </summary>
     private readonly int _packed;
 
     private const int TargetSquareOffset = 6;
@@ -38,8 +25,8 @@ public readonly struct Move : IEquatable<Move>
     private const int PieceTypeOffset = 16;
     private const int CapturedPieceTypeOffset = 20;
     private const int CapturedPieceTypeMask = 0xF << CapturedPieceTypeOffset;
-    private const int MoveTypeOffset = 25;
-    private const int CastlingRookFileOffset = 28;
+    private const int MoveTypeOffset = 24;
+    private const int CastlingRookFileOffset = 27;
 
     private const int RankBits = 0x38;
     private const int ShortCastleStandardRookFile = 7;
