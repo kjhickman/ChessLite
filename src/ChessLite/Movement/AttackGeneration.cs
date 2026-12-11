@@ -52,8 +52,8 @@ internal static class AttackGeneration
         var knights = position.Pieces(attacker, PieceKind.Knight);
         var king = position.Pieces(attacker, PieceKind.King);
         return (AttackTables.GetPawnAttacks(square, attacker.Opponent()) & pawns)
-            | (AttackTables.KnightAttacks[(int)square] & knights)
-            | (AttackTables.KingAttacks[(int)square] & king);
+            | (AttackTables.GetKnightAttacks(square) & knights)
+            | (AttackTables.GetKingAttacks(square) & king);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -62,8 +62,8 @@ internal static class AttackGeneration
         var queens = position.WhiteQueens | position.BlackQueens;
         var attackers = (AttackTables.GetPawnAttacks(square, PlayerColor.Black) & position.WhitePawns)
             | (AttackTables.GetPawnAttacks(square, PlayerColor.White) & position.BlackPawns)
-            | (AttackTables.KnightAttacks[(int)square] & (position.WhiteKnights | position.BlackKnights))
-            | (AttackTables.KingAttacks[(int)square] & (position.WhiteKing | position.BlackKing))
+            | (AttackTables.GetKnightAttacks(square) & (position.WhiteKnights | position.BlackKnights))
+            | (AttackTables.GetKingAttacks(square) & (position.WhiteKing | position.BlackKing))
             | (MagicBitboards.GetBishopAttacks(square, occupancy) & (position.WhiteBishops | position.BlackBishops | queens))
             | (MagicBitboards.GetRookAttacks(square, occupancy) & (position.WhiteRooks | position.BlackRooks | queens));
         return attackers & occupancy;
@@ -131,8 +131,8 @@ internal static class AttackGeneration
         }
 
         return (AttackTables.GetPawnAttacks(enemyKingSquare, mover.Opponent()) & pawns).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)enemyKingSquare] & knights).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)enemyKingSquare] & king).IsNotEmpty()
+            || (AttackTables.GetKnightAttacks(enemyKingSquare) & knights).IsNotEmpty()
+            || (AttackTables.GetKingAttacks(enemyKingSquare) & king).IsNotEmpty()
             || (bishopsQueens.IsNotEmpty() && (MagicBitboards.GetBishopAttacks(enemyKingSquare, occupied) & bishopsQueens).IsNotEmpty())
             || (rooksQueens.IsNotEmpty() && (MagicBitboards.GetRookAttacks(enemyKingSquare, occupied) & rooksQueens).IsNotEmpty());
     }
@@ -154,7 +154,7 @@ internal static class AttackGeneration
         while (currentKnights.IsNotEmpty())
         {
             var square = currentKnights.GetFirstSquare();
-            attacks |= AttackTables.KnightAttacks[(int)square];
+            attacks |= AttackTables.GetKnightAttacks(square);
             currentKnights &= currentKnights - 1;
         }
 
@@ -166,7 +166,7 @@ internal static class AttackGeneration
     {
         if (king.IsEmpty()) return 0;
         var square = king.GetFirstSquare();
-        return AttackTables.KingAttacks[(int)square];
+        return AttackTables.GetKingAttacks(square);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
