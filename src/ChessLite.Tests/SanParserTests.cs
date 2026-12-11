@@ -20,20 +20,6 @@ public class SanParserTests
         "g1", "g1=Q", "gxh1", "gxh1=Q", "fxg1=Q", "O-O", "O-O-O+", "0-0", "0-0-0#",
     ];
 
-    private static readonly string[] ErrorMessages =
-    [
-        "Invalid SAN token. (Parameter 'san')",
-        "Invalid SAN promotion. (Parameter 'san')",
-        "Invalid SAN promotion. (Parameter 'token')",
-        "Invalid SAN square. (Parameter 'squareToken')",
-        "Invalid SAN disambiguation. (Parameter 'san')",
-        "Invalid SAN pawn move. (Parameter 'san')",
-        "Invalid SAN pawn capture. (Parameter 'san')",
-        "No legal move matches SAN '<san>'. (Parameter 'san')",
-        "SAN '<san>' is ambiguous. (Parameter 'san')",
-        "No legal castling move available. (Parameter 'position')",
-    ];
-
     [Test]
     public async Task MatchMove_SanVariantsInPerftPositionsAndTheirChildren_AgreesWithLegalMoveFilter()
     {
@@ -68,21 +54,25 @@ public class SanParserTests
     }
 
     [Test]
-    public async Task MatchMove_MalformedSan_ThrowsEveryErrorTheLegalMoveFilterThrows()
+    public async Task TryMatch_MalformedSan_FailsWithEveryReasonWhereTheLegalMoveFilterFails()
     {
         var mismatches = new List<string>();
-        var errors = new HashSet<string>();
+        var reasons = new HashSet<SanError>();
         foreach (var fen in (string[])["4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1", "n1n5/PPPk4/8/8/8/8/4Kppp/5N1N b - - 0 1"])
         {
             var position = Fen.Parse(fen);
-            foreach (var (san, error) in CompareWithLegalMoveFilter(position, MalformedTokens, mismatches))
+            CompareWithLegalMoveFilter(position, MalformedTokens, mismatches);
+            foreach (var san in MalformedTokens)
             {
-                errors.Add(san.Length == 0 ? error : error.Replace($"'{san}'", "'<san>'"));
+                if (!SanParser.TryMatch(position, san, out _, out var reason))
+                {
+                    reasons.Add(reason);
+                }
             }
         }
 
         await Assert.That(mismatches).IsEmpty();
-        await Assert.That(errors).IsEquivalentTo(ErrorMessages);
+        await Assert.That(reasons).IsEquivalentTo(Enum.GetValues<SanError>().Where(reason => reason != SanError.None));
     }
 
     private static Move[] LegalMoves(Position position)
@@ -148,39 +138,28 @@ public class SanParserTests
         return variants;
     }
 
-    private static List<(string San, string Error)> CompareWithLegalMoveFilter(
-        Position position,
-        IEnumerable<string> sans,
-        List<string> mismatches)
+    private static void CompareWithLegalMoveFilter(Position position, IEnumerable<string> sans, List<string> mismatches)
     {
-        var errors = new List<(string San, string Error)>();
         foreach (var san in sans)
         {
             var expected = Resolve(() => LegalMoveFilter.MatchMove(position, san));
-            var actual = Resolve(() => SanParser.MatchMove(position, san));
+            SanParser.TryMatch(position, san, out var actual, out _);
             if (actual != expected)
             {
                 mismatches.Add($"{Fen.Format(position)} '{san}': expected {expected}, got {actual}");
             }
-
-            if (expected.Error is not null)
-            {
-                errors.Add((san, expected.Error));
-            }
         }
-
-        return errors;
     }
 
-    private static (Move Move, string? Error) Resolve(Func<Move> matchMove)
+    private static Move Resolve(Func<Move> matchMove)
     {
         try
         {
-            return (matchMove(), null);
+            return matchMove();
         }
-        catch (ArgumentException exception)
+        catch (ArgumentException)
         {
-            return (Move.NullMove, exception.Message);
+            return Move.NullMove;
         }
     }
 }
