@@ -94,17 +94,8 @@ internal sealed class CastlingLayout
     internal ulong GetCastlingKey(CastlingRights rights) => _castlingKeys[(int)rights];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static CastlingRights RightsOf(PlayerColor color) => ForColor(WhiteRights, color);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static CastlingRights KingsideRight(PlayerColor color) => ForColor(CastlingRights.WhiteKingside, color);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static CastlingRights QueensideRight(PlayerColor color) => ForColor(CastlingRights.WhiteQueenside, color);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static CastlingRights ForColor(CastlingRights whiteRights, PlayerColor color) =>
-        (CastlingRights)((int)whiteRights << (RightsPerColor * ((int)color & 1)));
+    internal static CastlingRights RightsOf(PlayerColor color) =>
+        (CastlingRights)((int)WhiteRights << (RightsPerColor * ((int)color & 1)));
 
     private static CastlingRights FlagOf(int right) => (CastlingRights)(1 << right);
 
