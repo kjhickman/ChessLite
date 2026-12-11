@@ -48,4 +48,25 @@ public class PgnInputPolicyTests
 
         await Assert.That(exception.Message).IsEqualTo("SAN 'a8q' at ply 1 has an invalid promotion. (Parameter 'pgn')");
     }
+
+    [Test]
+    [Arguments("1. e4 $1 e5 $14 *", 2)]
+    [Arguments("1.e4 e5 2.Nf3 2...Nc6 10.Bb5 *", 5)]
+    public async Task Parse_AsciiMoveNumbersAndNags_AreAccepted(string pgn, int plies)
+    {
+        var record = Pgn.Parse(pgn);
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(plies);
+    }
+
+    [Test]
+    [Arguments("\u0661. e4 *", "SAN '\u0661.' at ply 1 has no valid destination square.")]
+    [Arguments("1. e4 $\u0661 *", "Invalid PGN NAG '$\u0661' after ply 1.")]
+    [Arguments("1. e4 $e5 *", "Invalid PGN NAG '$e5' after ply 1.")]
+    public async Task Parse_NonAsciiMoveNumbersAndMalformedNags_AreRejected(string pgn, string message)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+
+        await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'pgn')");
+    }
 }

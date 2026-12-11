@@ -130,6 +130,8 @@ internal static class PgnParser
                         break;
                     case PgnTokenKind.VariationEnd:
                         return FailAt("Unexpected PGN variation end", token);
+                    case PgnTokenKind.Nag when _pgn[(token.Start + 1)..token.End].ContainsAnyExceptInRange('0', '9'):
+                        return FailAt("Invalid PGN NAG", token);
                     case PgnTokenKind.OpenBracket:
                         return FailAt("Unexpected PGN tag", token);
                     case PgnTokenKind.Result:
@@ -261,7 +263,7 @@ internal static class PgnParser
         private static ReadOnlySpan<char> StripMoveNumber(ReadOnlySpan<char> token)
         {
             var index = 0;
-            while (index < token.Length && char.IsDigit(token[index]))
+            while (index < token.Length && char.IsAsciiDigit(token[index]))
             {
                 index++;
             }
