@@ -865,14 +865,47 @@ public class PgnTests
     }
 
     [Test]
-    public async Task FromGame_CommentContainingBrace_Throws()
+    public async Task FromGame_CommentContainingBrace_RoundTripsUnchanged()
     {
         var game = new Game();
         game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, comments: ["score } 1"]));
+        var record = Pgn.FromGame(game, comments: ["score } 1", "{nested} }"]);
 
-        await Assert.That(exception.ParamName).IsEqualTo("comments");
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "score } 1", "{nested} }" }, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Parse(Pgn.Format(record)).Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task FromGame_CommentWithBraceAndLineBreaks_JoinsLinesWithSpaces()
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var record = Pgn.FromGame(game, comments: ["one\r\ntwo\rthree\n\nfour }", "five\nsix"]);
+
+        await Assert.That(record.Comments).IsEquivalentTo(new string?[] { "one two three  four }", "five\nsix" }, CollectionOrdering.Matching);
+        await Assert.That(Pgn.Parse(Pgn.Format(record)).Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("1. e4 ;score } 1\ne5 *", new[] { "score } 1", null })]
+    [Arguments("1. e4 e5 ;} after black\n2. Nf3 *", new[] { null, "} after black", null })]
+    [Arguments("1. e4 {a\nb} ;c }\ne5 *", new[] { "a b c }", null })]
+    [Arguments("1. e4 {first} ;second\ne5 {third} ;fourth }\n*", new[] { "first second", "third fourth }" })]
+    [Arguments("1. e4 {one\r\ntwo} e5 {three\r\nfour} *", new[] { "one\r\ntwo", "three\r\nfour" })]
+    [Arguments("1. e4 {one\r\ntwo} ;}\r\ne5 ;\t}\t\r\n*", new[] { "one two }", "}" })]
+    public async Task FromGame_ParsedComments_RoundTripThroughFormat(string pgn, string?[] expectedComments)
+    {
+        var parsed = Pgn.Parse(pgn);
+
+        var record = Pgn.FromGame(parsed.CreateGame(), comments: parsed.Comments);
+        var reparsed = Pgn.Parse(Pgn.Format(record));
+
+        await Assert.That(record.Comments).IsEquivalentTo(expectedComments, CollectionOrdering.Matching);
+        await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
     }
 
     [Test]
