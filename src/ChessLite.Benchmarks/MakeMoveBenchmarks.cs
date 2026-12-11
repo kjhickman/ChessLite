@@ -63,10 +63,11 @@ public class MakeMoveBenchmarks
         var checksum = 0;
         for (var i = 0; i < _moveCount; i++)
         {
-            _game.MakeMoveUnchecked(_moves[i]);
-            var makeDelta = MoveDelta.From(_game.LastMove);
+            var move = _moves[i];
+            _game.MakeMoveUnchecked(move);
+            var makeDelta = MoveDelta.From(move);
             checksum += Sum(makeDelta.Removed) + Sum(makeDelta.Added);
-            var undoDelta = MoveDelta.From(_game.LastMove).Reverse();
+            var undoDelta = MoveDelta.From(move).Reverse();
             _game.UndoMove();
             checksum += Sum(undoDelta.Removed) + Sum(undoDelta.Added);
         }
