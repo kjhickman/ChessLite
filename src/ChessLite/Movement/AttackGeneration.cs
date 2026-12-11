@@ -15,6 +15,7 @@ internal static class AttackGeneration
         return CalculateAttacks(position, color, position.AllPieces.ClearSquares(kingMask));
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static Bitboard CalculateAttacks(Position position, PlayerColor color, Bitboard occupancy)
     {
         Bitboard attacks = 0;
@@ -127,6 +128,7 @@ internal static class AttackGeneration
             : ((pawns & ~Constants.FileA) >> 9) | ((pawns & ~Constants.FileH) >> 7);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculateKnightAttacks(Bitboard knights)
     {
         Bitboard attacks = 0;
@@ -142,6 +144,7 @@ internal static class AttackGeneration
         return attacks;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculateKingAttacks(Bitboard king)
     {
         if (king.IsEmpty()) return 0;
@@ -149,6 +152,7 @@ internal static class AttackGeneration
         return AttackTables.KingAttacks[(int)square];
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculateBishopAttacks(Bitboard bishops, Bitboard allPieces)
     {
         Bitboard attacks = 0;
@@ -164,6 +168,7 @@ internal static class AttackGeneration
         return attacks;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculateRookAttacks(Bitboard rooks, Bitboard allPieces)
     {
         Bitboard attacks = 0;
@@ -179,6 +184,7 @@ internal static class AttackGeneration
         return attacks;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Bitboard CalculateQueenAttacks(Bitboard queens, Bitboard allPieces)
     {
         Bitboard attacks = 0;
