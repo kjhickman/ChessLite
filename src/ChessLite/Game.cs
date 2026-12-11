@@ -570,13 +570,31 @@ public class Game
         throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
 
     /// <summary>
+    /// Parses a move in Standard Algebraic Notation (SAN) and gets the matching legal move for the current position
+    /// without playing it.
+    /// </summary>
+    /// <param name="sanMove">The SAN move text, for example <c>Nf3</c>, <c>exd5</c>, <c>e8=Q</c>, or <c>O-O</c>.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="sanMove"/> is malformed, ambiguous, or not legal in the current position.
+    /// </param>
+    /// <returns><see langword="true"/> if exactly one legal move matches; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not change the game, does not allocate, and does not throw.
+    /// </remarks>
+    public bool TryParseSanMove(ReadOnlySpan<char> sanMove, out Move move)
+    {
+        return SanParser.TryMatch(Position, sanMove, out move, out _);
+    }
+
+    /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
     /// </summary>
     /// <param name="sanMove">The SAN move string.</param>
     /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
     public void MakeSanMove(ReadOnlySpan<char> sanMove)
     {
-        var move = PgnParser.MatchSanMove(Position, sanMove);
+        var move = SanParser.MatchMove(Position, sanMove, nameof(sanMove));
         MakeMoveUnchecked(move);
     }
 
@@ -586,7 +604,7 @@ public class Game
     /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
     public void MakeSanMove(ReadOnlySpan<char> sanMove, out MoveDelta delta)
     {
-        var move = PgnParser.MatchSanMove(Position, sanMove);
+        var move = SanParser.MatchMove(Position, sanMove, nameof(sanMove));
         MakeMoveUnchecked(move, out delta);
     }
 

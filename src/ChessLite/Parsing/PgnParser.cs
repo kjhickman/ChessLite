@@ -30,11 +30,6 @@ internal static class PgnParser
         return builder.Build();
     }
 
-    internal static Move MatchSanMove(Position position, ReadOnlySpan<char> san)
-    {
-        return SanParser.MatchMove(position, san);
-    }
-
     private ref struct RecordBuilder
     {
         private readonly ReadOnlySpan<char> _pgn;
@@ -122,7 +117,7 @@ internal static class PgnParser
                 return;
             }
 
-            var move = PgnParser.MatchSanMove(_game.Position, san);
+            var move = SanParser.MatchMove(_game.Position, san);
             _game.MakeMoveUnchecked(move);
             _plies++;
         }

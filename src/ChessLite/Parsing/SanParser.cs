@@ -4,31 +4,69 @@ using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
+internal enum SanError : byte
+{
+    None,
+    Malformed,
+    InvalidSquare,
+    InvalidPromotion,
+    InvalidDisambiguation,
+    PawnMoveWithOrigin,
+    PawnCaptureWithoutFile,
+    NoLegalMove,
+    Ambiguous,
+    NoLegalCastle,
+}
+
 internal static class SanParser
 {
-    internal static Move MatchMove(Position position, ReadOnlySpan<char> san)
+    internal static Move MatchMove(Position position, ReadOnlySpan<char> san, string? paramName = null)
+    {
+        if (!TryMatch(position, san, out var move, out var error))
+        {
+            throw new ArgumentException($"SAN '{san}' {Describe(error)}.", paramName);
+        }
+
+        return move;
+    }
+
+    internal static string Describe(SanError error) => error switch
+    {
+        SanError.Malformed => "is not a SAN move",
+        SanError.InvalidSquare => "has no valid destination square",
+        SanError.InvalidPromotion => "has an invalid promotion",
+        SanError.InvalidDisambiguation => "has an invalid origin file, rank, or square",
+        SanError.PawnMoveWithOrigin => "gives an origin for a pawn move that is not a capture",
+        SanError.PawnCaptureWithoutFile => "is a pawn capture without the pawn's file",
+        SanError.NoLegalMove => "matches no legal move",
+        SanError.Ambiguous => "matches more than one legal move",
+        SanError.NoLegalCastle => "is not a legal castle",
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
+
+    internal static bool TryMatch(Position position, ReadOnlySpan<char> san, out Move move, out SanError error)
     {
         var trimmed = TrimAnnotations(san);
         if (trimmed.IsEmpty)
         {
-            throw new ArgumentException("Invalid SAN token.", nameof(san));
+            return Fail(SanError.Malformed, out move, out error);
         }
 
         if (trimmed[0] is 'O' or '0' && TryParseCastle(trimmed, out var castleType))
         {
-            return MatchCastleMove(position, castleType);
+            return TryMatchCastle(position, castleType, out move, out error);
         }
 
         var promotion = PromotedPieceType.None;
         var promotionIndex = trimmed.IndexOf('=');
         if (promotionIndex >= 0)
         {
-            if (promotionIndex + 1 >= trimmed.Length)
+            if (promotionIndex + 1 >= trimmed.Length
+                || !Notation.TryParsePromotion(trimmed[promotionIndex + 1], lowercase: false, out promotion))
             {
-                throw new ArgumentException("Invalid SAN promotion.", nameof(san));
+                return Fail(SanError.InvalidPromotion, out move, out error);
             }
 
-            promotion = ParsePromotion(trimmed[promotionIndex + 1]);
             trimmed = trimmed[..promotionIndex];
         }
 
@@ -46,7 +84,7 @@ internal static class SanParser
         var cleaned = cleanedBuffer[..cleanedLength];
         if (cleaned.Length < 2)
         {
-            throw new ArgumentException("Invalid SAN token.", nameof(san));
+            return Fail(SanError.Malformed, out move, out error);
         }
 
         var startIndex = 0;
@@ -59,52 +97,31 @@ internal static class SanParser
             pieceType = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
         }
 
-        var destinationSpan = cleaned[^2..];
-        var destination = ParseSquare(destinationSpan);
+        if (!Notation.TryParseSquare(cleaned[^2..], out var destination))
+        {
+            return Fail(SanError.InvalidSquare, out move, out error);
+        }
+
         var disambiguation = cleaned.Slice(startIndex, cleaned.Length - startIndex - 2);
-        Bitboard origins = ulong.MaxValue;
-        if (disambiguation.Length == 1)
+        if (!TryParseOrigins(disambiguation, out var origins))
         {
-            if (Notation.TryParseFile(disambiguation[0], out var file))
-            {
-                origins = Constants.FileA << file;
-            }
-            else if (Notation.TryParseRank(disambiguation[0], out var rank))
-            {
-                origins = Bitboard.GetRankMask(rank);
-            }
-            else
-            {
-                throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
-            }
-        }
-        else if (disambiguation.Length == 2)
-        {
-            if (!Notation.TryParseSquare(disambiguation, out var origin))
-            {
-                throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
-            }
-
-            origins = Bitboard.Mask(origin);
-        }
-        else if (disambiguation.Length > 2)
-        {
-            throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
+            return Fail(SanError.InvalidDisambiguation, out move, out error);
         }
 
-        if (promotion != PromotedPieceType.None && pieceType != (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn))
+        var isPawn = pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn);
+        if (promotion != PromotedPieceType.None && !isPawn)
         {
-            throw new ArgumentException("Invalid SAN promotion.", nameof(san));
+            return Fail(SanError.InvalidPromotion, out move, out error);
         }
 
-        if (pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn) && !isCapture && disambiguation.Length > 0)
+        if (isPawn && !isCapture && disambiguation.Length > 0)
         {
-            throw new ArgumentException("Invalid SAN pawn move.", nameof(san));
+            return Fail(SanError.PawnMoveWithOrigin, out move, out error);
         }
 
-        if (pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn) && isCapture && disambiguation.Length == 0)
+        if (isPawn && isCapture && disambiguation.Length == 0)
         {
-            throw new ArgumentException("Invalid SAN pawn capture.", nameof(san));
+            return Fail(SanError.PawnCaptureWithoutFile, out move, out error);
         }
 
         var candidates = CandidateOrigins(position, pieceType, destination, isCapture, origins);
@@ -112,25 +129,24 @@ internal static class SanParser
         var matchedMove = Move.NullMove;
         while (candidates.IsNotEmpty())
         {
-            if (MoveGeneration.TryGetLegalMove(position, candidates.GetFirstSquare(), destination, promotion, out var move)
-                && move.IsCapture == isCapture)
+            if (MoveGeneration.TryGetLegalMove(position, candidates.GetFirstSquare(), destination, promotion, out var candidate)
+                && candidate.IsCapture == isCapture)
             {
-                matchedMove = move;
+                matchedMove = candidate;
                 matches++;
             }
 
             candidates &= candidates - 1;
         }
 
-        if (matches == 1)
+        if (matches != 1)
         {
-            return matchedMove;
+            return Fail(matches == 0 ? SanError.NoLegalMove : SanError.Ambiguous, out move, out error);
         }
 
-        throw new ArgumentException(matches == 0
-            ? $"No legal move matches SAN '{san.ToString()}'."
-            : $"SAN '{san.ToString()}' is ambiguous.",
-            nameof(san));
+        move = matchedMove;
+        error = SanError.None;
+        return true;
     }
 
     internal static Bitboard CandidateOrigins(Position position, PieceType pieceType, Square destination, bool isCapture, Bitboard origins)
@@ -181,6 +197,34 @@ internal static class SanParser
         return token;
     }
 
+    private static bool Fail(SanError reason, out Move move, out SanError error)
+    {
+        move = Move.NullMove;
+        error = reason;
+        return false;
+    }
+
+    private static bool TryParseOrigins(ReadOnlySpan<char> disambiguation, out Bitboard origins)
+    {
+        origins = ulong.MaxValue;
+        switch (disambiguation.Length)
+        {
+            case 0:
+                return true;
+            case 1 when Notation.TryParseFile(disambiguation[0], out var file):
+                origins = Constants.FileA << file;
+                return true;
+            case 1 when Notation.TryParseRank(disambiguation[0], out var rank):
+                origins = Bitboard.GetRankMask(rank);
+                return true;
+            case 2 when Notation.TryParseSquare(disambiguation, out var origin):
+                origins = Bitboard.Mask(origin);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static bool TryParseCastle(ReadOnlySpan<char> san, out SpecialMoveType castleType)
     {
         if (san.Equals("O-O", StringComparison.Ordinal) || san.Equals("0-0", StringComparison.Ordinal))
@@ -199,31 +243,18 @@ internal static class SanParser
         return false;
     }
 
-    private static Move MatchCastleMove(Position position, SpecialMoveType castleType)
+    private static bool TryMatchCastle(Position position, SpecialMoveType castleType, out Move move, out SanError error)
     {
         var right = castleType == SpecialMoveType.ShortCastle
             ? (position.WhiteToMove ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside)
             : (position.WhiteToMove ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside);
         if (position.CastlingRights.Contains(right)
-            && MoveGeneration.TryGetLegalCastle(position, position.CastlingLayout.GetCastlePath(right).Castle, out var castle))
+            && MoveGeneration.TryGetLegalCastle(position, position.CastlingLayout.GetCastlePath(right).Castle, out move))
         {
-            return castle;
+            error = SanError.None;
+            return true;
         }
 
-        throw new ArgumentException("No legal castling move available.", nameof(position));
-    }
-
-    private static PromotedPieceType ParsePromotion(char token)
-    {
-        return Notation.TryParsePromotion(token, lowercase: false, out var promotion)
-            ? promotion
-            : throw new ArgumentException("Invalid SAN promotion.", nameof(token));
-    }
-
-    private static Square ParseSquare(ReadOnlySpan<char> squareToken)
-    {
-        return Notation.TryParseSquare(squareToken, out var square)
-            ? square
-            : throw new ArgumentException("Invalid SAN square.", nameof(squareToken));
+        return Fail(SanError.NoLegalCastle, out move, out error);
     }
 }
