@@ -83,7 +83,7 @@ internal static class PgnLexer
                 return new PgnToken(PgnTokenKind.OpenBracket, start, index, start, index);
             case '$':
                 index++;
-                while (index < text.Length && char.IsDigit(text[index]))
+                while (index < text.Length && !EndsSymbol(text[index]))
                 {
                     index++;
                 }
