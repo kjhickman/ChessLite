@@ -68,13 +68,13 @@ internal static class MoveGeneration
         var pieceSquares = captureSquares | quietSquares;
         var pawnSquares = captureSquares | (quietSquares & ~promotionRank) | quietPromotionSquares;
         var kingHasDestination = (AttackTables.GetKingAttacks(kingSquare) & pieceSquares).IsNotEmpty();
-        var castles = checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, us);
-        if (castles && !kingHasDestination)
+        var mayCastle = checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, us);
+        if (mayCastle && !kingHasDestination)
         {
-            castles = HasOpenCastlePath(position, us, occupied);
+            mayCastle = HasOpenCastlePath(position, us, occupied);
         }
 
-        Bitboard kingDanger = kingHasDestination || castles
+        Bitboard kingDanger = kingHasDestination || mayCastle
             ? AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent)
             : ulong.MaxValue;
 
@@ -135,7 +135,7 @@ internal static class MoveGeneration
         count = AddMoves(position, moves, count, kingSquare, AttackTables.GetKingAttacks(kingSquare) & pieceSquares & ~kingDanger, them,
             PieceType.Of(us, PieceKind.King));
 
-        if (castles)
+        if (mayCastle)
         {
             count = GenerateCastling(position, moves, count, us, occupied, kingDanger);
         }
