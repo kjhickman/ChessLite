@@ -5,21 +5,21 @@ namespace ChessLite.Parsing;
 
 internal static class PgnWriter
 {
-    private static readonly (string Name, string UnknownValue)[] SevenTagRoster =
+    private static readonly (string Name, string UnknownTag)[] SevenTagRoster =
     [
-        ("Event", "?"),
-        ("Site", "?"),
-        ("Date", "????.??.??"),
-        ("Round", "?"),
-        ("White", "?"),
-        ("Black", "?"),
+        ("Event", "[Event \"?\"]\n"),
+        ("Site", "[Site \"?\"]\n"),
+        ("Date", "[Date \"????.??.??\"]\n"),
+        ("Round", "[Round \"?\"]\n"),
+        ("White", "[White \"?\"]\n"),
+        ("Black", "[Black \"?\"]\n"),
     ];
 
     internal static string Format(PgnRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        var builder = new StringBuilder();
+        var builder = new StringBuilder(256);
         AppendHeaders(builder, record);
         AppendMovetext(builder, record, PgnResultCodec.Format(record.Result));
         return builder.ToString();
@@ -27,9 +27,16 @@ internal static class PgnWriter
 
     private static void AppendHeaders(StringBuilder builder, PgnRecord record)
     {
-        foreach (var (name, unknownValue) in SevenTagRoster)
+        foreach (var (name, unknownTag) in SevenTagRoster)
         {
-            AppendHeader(builder, name, record.Headers.GetValueOrDefault(name, unknownValue));
+            if (record.Headers.TryGetValue(name, out var value))
+            {
+                AppendHeader(builder, name, value);
+            }
+            else
+            {
+                builder.Append(unknownTag);
+            }
         }
 
         AppendHeader(builder, "Result", record.Headers["Result"]);
