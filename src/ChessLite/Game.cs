@@ -807,8 +807,7 @@ public class Game
         {
             if (IsInCheck())
             {
-                var winner = Position.WhiteToMove ? PlayerColor.Black : PlayerColor.White;
-                return new GameOutcome(winner, GameTermination.Checkmate);
+                return new GameOutcome(Position.SideToMove.Opponent(), GameTermination.Checkmate);
             }
 
             return new GameOutcome(winner: null, GameTermination.Stalemate);
