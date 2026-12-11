@@ -4,45 +4,10 @@ using ChessLite.State;
 
 namespace ChessLite.Movement;
 
-internal class MoveExecutor
+internal static class MoveExecutor
 {
-    private MoveHistory[] _moveHistory;
-    private int _moveHistoryCount;
-    private int _lastNullMovePly = -1;
-
-    internal int PliesFromNull => _lastNullMovePly < 0
-        ? _moveHistoryCount
-        : _moveHistoryCount - _lastNullMovePly;
-
-    internal bool HasActiveNullMove => _lastNullMovePly >= 0;
-
-    internal Move LastMoveOrNull => _moveHistoryCount > 0 ? _moveHistory[_moveHistoryCount - 1].Move : Move.NullMove;
-
-    internal MoveExecutor(int historyCapacity = 256)
+    internal static void MakeMove(Position position, Move move)
     {
-        _moveHistory = new MoveHistory[historyCapacity];
-    }
-
-    internal void ClearMoveHistory()
-    {
-        _moveHistoryCount = 0;
-        _lastNullMovePly = -1;
-    }
-
-    internal MoveExecutor Clone()
-    {
-        var clone = new MoveExecutor(_moveHistory.Length);
-        Array.Copy(_moveHistory, clone._moveHistory, _moveHistoryCount);
-        clone._moveHistoryCount = _moveHistoryCount;
-        clone._lastNullMovePly = _lastNullMovePly;
-
-        return clone;
-    }
-
-    internal void MakeMove(Position position, Move move)
-    {
-        SaveMoveHistory(position, move, position.FullmoveNumber);
-
         var from = move.From;
         var to = move.To;
         var piece = move.PieceType;
@@ -159,49 +124,14 @@ internal class MoveExecutor
         position.ZobristHash = hash;
     }
 
-    internal void MakeNullMove(Position position)
+    internal static void MakeNullMove(Position position)
     {
         var previousHash = position.ZobristHash;
         var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
 
-        SaveMoveHistory(position, Move.NullMove, _lastNullMovePly);
-        _lastNullMovePly = _moveHistoryCount;
-
         position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
         position.SideToMove = position.SideToMove.Opponent();
         position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousLegalEnPassantTarget);
-    }
-
-    internal IEnumerable<Move> GetMoveHistory()
-    {
-        for (var i = 0; i < _moveHistoryCount; i++)
-        {
-            yield return _moveHistory[i].Move;
-        }
-    }
-
-    private void SaveMoveHistory(Position position, Move move, int previousFullmoveNumberOrNullMovePly)
-    {
-        EnsureMoveHistoryCapacity();
-
-        ref var moveHistory = ref _moveHistory[_moveHistoryCount++];
-        moveHistory.Move = move;
-        moveHistory.PreviousCastlingRights = position.CastlingRights;
-        moveHistory.PreviousEnPassantState = position.EnPassantState;
-        moveHistory.PreviousHalfmoveClock = position.HalfmoveClock;
-        moveHistory.PreviousFullmoveNumberOrNullMovePly = previousFullmoveNumberOrNullMovePly;
-        moveHistory.PreviousZobristHash = position.ZobristHash;
-    }
-
-    private void EnsureMoveHistoryCapacity()
-    {
-        if (_moveHistoryCount < _moveHistory.Length)
-        {
-            return;
-        }
-
-        var newCapacity = _moveHistory.Length == 0 ? 4 : checked(_moveHistory.Length * 2);
-        Array.Resize(ref _moveHistory, newCapacity);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -218,24 +148,17 @@ internal class MoveExecutor
         return hash;
     }
 
-    internal void UndoMove(Position position)
+    internal static void UndoMove(Position position, in MoveRecord record, ulong previousHash)
     {
-        if (_moveHistoryCount == 0)
-        {
-            throw new InvalidOperationException("Move history is empty.");
-        }
-
-        var moveHistory = _moveHistory[--_moveHistoryCount];
-        var previousMove = moveHistory.Move;
+        var previousMove = record.Move;
 
         if (previousMove == Move.NullMove)
         {
-            _lastNullMovePly = moveHistory.PreviousFullmoveNumberOrNullMovePly;
-            position.SetEnPassantState(moveHistory.PreviousEnPassantState);
-            position.CastlingRights = moveHistory.PreviousCastlingRights;
-            position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
+            position.SetEnPassantState(record.PreviousEnPassantState);
+            position.CastlingRights = record.PreviousCastlingRights;
+            position.HalfmoveClock = record.PreviousHalfmoveClock;
             position.SideToMove = position.SideToMove.Opponent();
-            position.ZobristHash = moveHistory.PreviousZobristHash;
+            position.ZobristHash = previousHash;
             return;
         }
 
@@ -296,11 +219,11 @@ internal class MoveExecutor
 
         position.ToggleOccupancy(mover, own, enemy);
 
-        position.SetEnPassantState(moveHistory.PreviousEnPassantState);
-        position.CastlingRights = moveHistory.PreviousCastlingRights;
-        position.HalfmoveClock = moveHistory.PreviousHalfmoveClock;
-        position.FullmoveNumber = moveHistory.PreviousFullmoveNumberOrNullMovePly;
+        position.SetEnPassantState(record.PreviousEnPassantState);
+        position.CastlingRights = record.PreviousCastlingRights;
+        position.HalfmoveClock = record.PreviousHalfmoveClock;
+        position.FullmoveNumber = record.PreviousFullmoveNumber;
         position.SideToMove = mover;
-        position.ZobristHash = moveHistory.PreviousZobristHash;
+        position.ZobristHash = previousHash;
     }
 }
