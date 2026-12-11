@@ -238,18 +238,14 @@ public class Game
         Position.TryParseUciMove(uciMove, chess960, out move);
 
     /// <summary>
-    /// Gets an enumerable collection of all legal moves for the current position.
+    /// Gets the legal moves for the current position as a new array.
     /// </summary>
-    /// <returns>An enumerable collection of legal moves.</returns>
-    public IEnumerable<Move> GetLegalMoves()
-    {
-        var moves = new Move[218];
-        var count = MoveGeneration.GenerateLegalMoves(Position, moves);
-        for (var i = 0; i < count; i++)
-        {
-            yield return moves[i];
-        }
-    }
+    /// <returns>An array that holds exactly the legal moves. It does not change when the game changes later.</returns>
+    /// <remarks>
+    /// Generates the moves before it returns and allocates the array.
+    /// Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.
+    /// </remarks>
+    public Move[] GetLegalMoves() => Position.GetLegalMoves();
 
     /// <summary>
     /// Gets an enumerable collection of all moves made in the game. Ordered from first to last.
