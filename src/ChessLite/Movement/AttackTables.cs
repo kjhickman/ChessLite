@@ -10,18 +10,8 @@ internal static class AttackTables
     internal static readonly Bitboard[] KingAttacks = new Bitboard[64];
     private static readonly Bitboard[] PawnAttacks = new Bitboard[2 * 64];
 
-    /// <summary>
-    /// Precomputed rays between any two squares. RayBetween[from][to] contains
-    /// all squares strictly between 'from' and 'to' (exclusive of both endpoints).
-    /// Returns 0 if squares are not aligned on a rank, file, or diagonal.
-    /// </summary>
-    internal static readonly Bitboard[][] RayBetween = new Bitboard[64][];
-
-    /// <summary>
-    /// Full lines through two aligned squares, edge to edge, indexed by <c>a * 64 + b</c>.
-    /// Zero when the squares do not share a rank, file, or diagonal.
-    /// </summary>
-    internal static readonly Bitboard[] Line = new Bitboard[64 * 64];
+    private static readonly Bitboard[] RayBetween = new Bitboard[64 * 64];
+    private static readonly Bitboard[] Line = new Bitboard[64 * 64];
 
     static AttackTables()
     {
@@ -38,6 +28,33 @@ internal static class AttackTables
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int PawnAttacksIndex(Square square, PlayerColor color) => (((int)color & 1) << 6) | ((int)square & 63);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetKnightAttacks(Square square) =>
+        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(KnightAttacks), (int)square & 63);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetKingAttacks(Square square) =>
+        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(KingAttacks), (int)square & 63);
+
+    /// <summary>
+    /// Gets the squares strictly between two aligned squares.
+    /// Empty when the squares do not share a rank, file, or diagonal.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetRayBetween(Square from, Square to) =>
+        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(RayBetween), SquarePairIndex(from, to));
+
+    /// <summary>
+    /// Gets the full line through two aligned squares, edge to edge.
+    /// Empty when the squares do not share a rank, file, or diagonal.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetLine(Square a, Square b) =>
+        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(Line), SquarePairIndex(a, b));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int SquarePairIndex(Square a, Square b) => (((int)a & 63) << 6) | ((int)b & 63);
 
     private static void InitializeLine()
     {
@@ -164,7 +181,6 @@ internal static class AttackTables
     {
         for (var from = 0; from < 64; from++)
         {
-            RayBetween[from] = new Bitboard[64];
             var fromFile = from % 8;
             var fromRank = from / 8;
 
@@ -172,7 +188,6 @@ internal static class AttackTables
             {
                 if (from == to)
                 {
-                    RayBetween[from][to] = 0;
                     continue;
                 }
 
@@ -186,7 +201,6 @@ internal static class AttackTables
 
                 if (!isOrthogonal && !isDiagonal)
                 {
-                    RayBetween[from][to] = 0;
                     continue;
                 }
 
@@ -202,7 +216,7 @@ internal static class AttackTables
                     current += squareStep;
                 }
 
-                RayBetween[from][to] = ray;
+                RayBetween[from * 64 + to] = ray;
             }
         }
     }

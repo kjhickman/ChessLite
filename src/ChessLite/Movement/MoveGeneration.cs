@@ -67,7 +67,7 @@ internal static class MoveGeneration
         Bitboard quietPromotionSquares = (selection & MoveSelection.QuietPromotions) != 0 ? empty & promotionRank : 0;
         var pieceSquares = captureSquares | quietSquares;
         var pawnSquares = captureSquares | (quietSquares & ~promotionRank) | quietPromotionSquares;
-        var kingHasDestination = (AttackTables.KingAttacks[(int)kingSquare] & pieceSquares).IsNotEmpty();
+        var kingHasDestination = (AttackTables.GetKingAttacks(kingSquare) & pieceSquares).IsNotEmpty();
         var castles = checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, us);
         if (castles && !kingHasDestination)
         {
@@ -80,13 +80,13 @@ internal static class MoveGeneration
 
         if ((checkers & (checkers - 1)) != 0)
         {
-            return AddMoves(position, moves, 0, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
+            return AddMoves(position, moves, 0, kingSquare, AttackTables.GetKingAttacks(kingSquare) & pieceSquares & ~kingDanger, them,
                 PieceType.Of(us, PieceKind.King));
         }
 
         Bitboard evasion = checkers.IsEmpty()
             ? ulong.MaxValue
-            : checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()];
+            : checkers | AttackTables.GetRayBetween(kingSquare, checkers.GetFirstSquare());
         var pieceTargets = pieceSquares & evasion;
         var pawnTargets = pawnSquares & evasion;
 
@@ -98,7 +98,7 @@ internal static class MoveGeneration
         while (knights.IsNotEmpty())
         {
             var from = knights.GetFirstSquare();
-            count = AddMoves(position, moves, count, from, AttackTables.KnightAttacks[(int)from] & pieceTargets, them, knightType);
+            count = AddMoves(position, moves, count, from, AttackTables.GetKnightAttacks(from) & pieceTargets, them, knightType);
             knights &= knights - 1;
         }
 
@@ -132,7 +132,7 @@ internal static class MoveGeneration
             queens &= queens - 1;
         }
 
-        count = AddMoves(position, moves, count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
+        count = AddMoves(position, moves, count, kingSquare, AttackTables.GetKingAttacks(kingSquare) & pieceSquares & ~kingDanger, them,
             PieceType.Of(us, PieceKind.King));
 
         if (castles)
@@ -152,7 +152,7 @@ internal static class MoveGeneration
         var kingSquare = position.KingSquare(us);
         var checkers = ComputeCheckersAndPins(position, kingSquare, us, out var pinned);
         var notOurs = ~(position.Occupancy(us) | enemyKing);
-        var kingDestinations = AttackTables.KingAttacks[(int)kingSquare] & notOurs;
+        var kingDestinations = AttackTables.GetKingAttacks(kingSquare) & notOurs;
         var targets = notOurs;
 
         if (checkers.IsNotEmpty())
@@ -167,7 +167,7 @@ internal static class MoveGeneration
                 return false;
             }
 
-            targets &= checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()];
+            targets &= checkers | AttackTables.GetRayBetween(kingSquare, checkers.GetFirstSquare());
         }
 
         var hasPawnsOrPieces = position.Occupancy(us) != position.Pieces(us, PieceKind.King);
@@ -351,7 +351,7 @@ internal static class MoveGeneration
         }
 
         var captured = position.PieceOn(to);
-        if (!AttackTables.KingAttacks[(int)from].Intersects(to) || IsOwnPiece(captured, us))
+        if (!AttackTables.GetKingAttacks(from).Intersects(to) || IsOwnPiece(captured, us))
         {
             return TryGetCastlingMove(position, us, from, to, out move);
         }
@@ -488,7 +488,7 @@ internal static class MoveGeneration
     {
         return piece switch
         {
-            PieceType.WhiteKnight or PieceType.BlackKnight => AttackTables.KnightAttacks[(int)from],
+            PieceType.WhiteKnight or PieceType.BlackKnight => AttackTables.GetKnightAttacks(from),
             PieceType.WhiteBishop or PieceType.BlackBishop => MagicBitboards.GetBishopAttacks(from, occupied),
             PieceType.WhiteRook or PieceType.BlackRook => MagicBitboards.GetRookAttacks(from, occupied),
             PieceType.WhiteQueen or PieceType.BlackQueen => MagicBitboards.GetQueenAttacks(from, occupied),
@@ -500,7 +500,7 @@ internal static class MoveGeneration
     private static Bitboard PinFilter(Bitboard destinations, Bitboard pinned, Square kingSquare, Square from)
     {
         return pinned.Intersects(from)
-            ? destinations & AttackTables.Line[(int)kingSquare * 64 + (int)from]
+            ? destinations & AttackTables.GetLine(kingSquare, from)
             : destinations;
     }
 
@@ -553,7 +553,7 @@ internal static class MoveGeneration
         while (pinnedPawns.IsNotEmpty())
         {
             var from = pinnedPawns.GetFirstSquare();
-            count = AddPawnMoves(position, moves, count, us, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]);
+            count = AddPawnMoves(position, moves, count, us, Bitboard.Mask(from), targets & AttackTables.GetLine(kingSquare, from));
             pinnedPawns &= pinnedPawns - 1;
         }
 
@@ -594,7 +594,7 @@ internal static class MoveGeneration
         while (pinnedPawns.IsNotEmpty())
         {
             var from = pinnedPawns.GetFirstSquare();
-            if (HasPawnDestination(position, us, Bitboard.Mask(from), targets & AttackTables.Line[(int)kingSquare * 64 + (int)from]))
+            if (HasPawnDestination(position, us, Bitboard.Mask(from), targets & AttackTables.GetLine(kingSquare, from)))
             {
                 return true;
             }
@@ -848,7 +848,7 @@ internal static class MoveGeneration
         while (candidatePinners.IsNotEmpty())
         {
             var pinnerSquare = candidatePinners.GetFirstSquare();
-            var blockers = AttackTables.RayBetween[(int)kingSquare][(int)pinnerSquare] & position.AllPieces;
+            var blockers = AttackTables.GetRayBetween(kingSquare, pinnerSquare) & position.AllPieces;
             if (blockers.IsEmpty())
             {
                 checkers |= Bitboard.Mask(pinnerSquare);
