@@ -426,23 +426,7 @@ internal static class MoveGeneration
     private static bool IsKingAttackedAfterMove(Position position, PlayerColor us, Square kingSquare, Square from, Square to, Bitboard captured)
     {
         var occupied = (position.AllPieces & ~Bitboard.Mask(from) & ~captured) | Bitboard.Mask(to);
-        return IsSquareAttackedByEnemy(position, us, kingSquare, occupied, captured);
-    }
-
-    private static bool IsSquareAttackedByEnemy(Position position, PlayerColor us, Square square, Bitboard occupied, Bitboard removed)
-    {
-        var opponent = us.Opponent();
-        var enemyPawns = position.Pieces(opponent, PieceKind.Pawn) & ~removed;
-        var enemyKnights = position.Pieces(opponent, PieceKind.Knight) & ~removed;
-        var enemyKing = position.Pieces(opponent, PieceKind.King);
-        var enemyBishopsQueens = position.DiagonalSliders(opponent) & ~removed;
-        var enemyRooksQueens = position.OrthogonalSliders(opponent) & ~removed;
-
-        return (AttackTables.GetPawnAttacks(square, us) & enemyPawns).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)square] & enemyKnights).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)square] & enemyKing).IsNotEmpty()
-            || (MagicBitboards.GetBishopAttacks(square, occupied) & enemyBishopsQueens).IsNotEmpty()
-            || (MagicBitboards.GetRookAttacks(square, occupied) & enemyRooksQueens).IsNotEmpty();
+        return AttackGeneration.IsSquareAttacked(position, kingSquare, us.Opponent(), occupied, captured);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -772,6 +756,7 @@ internal static class MoveGeneration
     /// This covers pins along any line (including the rank both pawns leave) and whether the capture
     /// resolves a check. No other move may use the en passant square as a check evasion.
     /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool IsEnPassantLegal(Position position, PlayerColor us, Square kingSquare, Square from, Square to)
     {
         var capturedSquare = us == PlayerColor.White ? to - 8 : to + 8;
@@ -843,16 +828,11 @@ internal static class MoveGeneration
     private static Bitboard ComputeCheckersAndPins(Position position, Square kingSquare, PlayerColor us, out Bitboard pinned)
     {
         var opponent = us.Opponent();
-        var enemyPawns = position.Pieces(opponent, PieceKind.Pawn);
-        var enemyKnights = position.Pieces(opponent, PieceKind.Knight);
-        var enemyKing = position.Pieces(opponent, PieceKind.King);
         var enemyBishopsQueens = position.DiagonalSliders(opponent);
         var enemyRooksQueens = position.OrthogonalSliders(opponent);
         var friendlyPieces = position.Occupancy(us);
 
-        var checkers = (AttackTables.GetPawnAttacks(kingSquare, us) & enemyPawns)
-            | (AttackTables.KnightAttacks[(int)kingSquare] & enemyKnights)
-            | (AttackTables.KingAttacks[(int)kingSquare] & enemyKing);
+        var checkers = AttackGeneration.GetNonSliderAttackers(position, kingSquare, opponent);
 
         var candidatePinners = (MagicBitboards.GetBishopAttacks(kingSquare, 0) & enemyBishopsQueens)
             | (MagicBitboards.GetRookAttacks(kingSquare, 0) & enemyRooksQueens);

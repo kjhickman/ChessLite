@@ -29,14 +29,31 @@ internal static class AttackGeneration
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker)
+    internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker) =>
+        IsSquareAttacked(position, square, attacker, position.AllPieces, excluded: 0);
+
+    /// <summary>
+    /// Determines whether <paramref name="attacker"/> attacks <paramref name="square"/> when sliders are blocked
+    /// by <paramref name="occupancy"/> and the pieces on <paramref name="excluded"/> are off the board.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsSquareAttacked(Position position, Square square, PlayerColor attacker, Bitboard occupancy, Bitboard excluded)
     {
-        var occupied = position.AllPieces;
-        return (AttackTables.GetPawnAttacks(square, attacker.Opponent()) & position.Pieces(attacker, PieceKind.Pawn)).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)square] & position.Pieces(attacker, PieceKind.Knight)).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)square] & position.Pieces(attacker, PieceKind.King)).IsNotEmpty()
-            || (MagicBitboards.GetBishopAttacks(square, occupied) & position.DiagonalSliders(attacker)).IsNotEmpty()
-            || (MagicBitboards.GetRookAttacks(square, occupied) & position.OrthogonalSliders(attacker)).IsNotEmpty();
+        var remaining = ~excluded;
+        return (GetNonSliderAttackers(position, square, attacker) & remaining).IsNotEmpty()
+            || (MagicBitboards.GetBishopAttacks(square, occupancy) & position.DiagonalSliders(attacker) & remaining).IsNotEmpty()
+            || (MagicBitboards.GetRookAttacks(square, occupancy) & position.OrthogonalSliders(attacker) & remaining).IsNotEmpty();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Bitboard GetNonSliderAttackers(Position position, Square square, PlayerColor attacker)
+    {
+        var pawns = position.Pieces(attacker, PieceKind.Pawn);
+        var knights = position.Pieces(attacker, PieceKind.Knight);
+        var king = position.Pieces(attacker, PieceKind.King);
+        return (AttackTables.GetPawnAttacks(square, attacker.Opponent()) & pawns)
+            | (AttackTables.KnightAttacks[(int)square] & knights)
+            | (AttackTables.KingAttacks[(int)square] & king);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
