@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using ChessLite.Primitives;
 using ChessLite.State;
 
@@ -54,7 +55,7 @@ internal static class FenParser
     {
         var halfmoveField = NextField(ref text);
         var fullmoveField = NextField(ref text);
-        if (!text.TrimStart(' ').IsEmpty)
+        if (!text.TrimStart().IsEmpty)
         {
             return false;
         }
@@ -75,15 +76,16 @@ internal static class FenParser
         return true;
     }
 
-    internal static bool TryParseClock(ReadOnlySpan<char> text, out int value) => int.TryParse(text, out value);
+    internal static bool TryParseClock(ReadOnlySpan<char> text, out int value) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
 
     private static ReadOnlySpan<char> NextField(ref ReadOnlySpan<char> text)
     {
-        text = text.TrimStart(' ');
-        var end = text.IndexOf(' ');
-        if (end < 0)
+        text = text.TrimStart();
+        var end = 0;
+        while (end < text.Length && !char.IsWhiteSpace(text[end]))
         {
-            end = text.Length;
+            end++;
         }
         var field = text[..end];
         text = text[end..];
