@@ -63,6 +63,19 @@ public class PositionQueryTests
     }
 
     [Test]
+    public async Task GetLegalMoves_GameChangesBeforeTheResultIsRead_KeepsTheMovesOfTheCall()
+    {
+        var game = new Game();
+
+        var moves = game.GetLegalMoves();
+        game.MakeUciMove("e2e4");
+        var read = moves.ToArray();
+
+        await Assert.That(read.Length).IsEqualTo(20);
+        await Assert.That(read.All(move => move.PieceType.IsWhite())).IsTrue();
+    }
+
+    [Test]
     [Arguments(Square.e2, "e2e3 e2e4")]
     [Arguments(Square.g1, "g1f3 g1h3")]
     [Arguments(Square.e1, "")]
