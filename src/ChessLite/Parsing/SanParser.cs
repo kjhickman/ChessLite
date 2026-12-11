@@ -46,69 +46,49 @@ internal static class SanParser
 
     internal static bool TryMatch(Position position, ReadOnlySpan<char> san, out Move move, out SanError error)
     {
-        var trimmed = TrimAnnotations(san);
-        if (trimmed.IsEmpty)
-        {
-            return Fail(SanError.Malformed, out move, out error);
-        }
-
-        if (trimmed[0] is 'O' or '0' && TryParseCastle(trimmed, out var castleType))
+        var token = TrimAnnotations(san);
+        if (!token.IsEmpty && token[0] is 'O' or '0' && TryParseCastle(token, out var castleType))
         {
             return TryMatchCastle(position, castleType, out move, out error);
         }
 
-        var promotion = PromotedPieceType.None;
-        var promotionIndex = trimmed.IndexOf('=');
-        if (promotionIndex >= 0)
+        if (!TryTakePromotion(ref token, out var promotion))
         {
-            if (promotionIndex + 1 >= trimmed.Length
-                || !Notation.TryParsePromotion(trimmed[promotionIndex + 1], lowercase: false, out promotion))
-            {
-                return Fail(SanError.InvalidPromotion, out move, out error);
-            }
-
-            trimmed = trimmed[..promotionIndex];
+            return Fail(SanError.InvalidPromotion, out move, out error);
         }
 
-        var isCapture = trimmed.IndexOf('x') >= 0;
-        Span<char> cleanedBuffer = stackalloc char[trimmed.Length];
-        var cleanedLength = 0;
-        foreach (var ch in trimmed)
-        {
-            if (ch != 'x')
-            {
-                cleanedBuffer[cleanedLength++] = ch;
-            }
-        }
-
-        var cleaned = cleanedBuffer[..cleanedLength];
-        if (cleaned.Length < 2)
+        if (token.Length < 2)
         {
             return Fail(SanError.Malformed, out move, out error);
         }
 
-        var startIndex = 0;
-        if (Notation.TryParseSanPiece(cleaned[0], position.WhiteToMove, out var pieceType))
-        {
-            startIndex = 1;
-        }
-        else
-        {
-            pieceType = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
-        }
-
-        if (!Notation.TryParseSquare(cleaned[^2..], out var destination))
+        if (!Notation.TryParseSquare(token[^2..], out var destination))
         {
             return Fail(SanError.InvalidSquare, out move, out error);
         }
 
-        var disambiguation = cleaned.Slice(startIndex, cleaned.Length - startIndex - 2);
+        token = token[..^2];
+        var isCapture = token.EndsWith('x');
+        if (isCapture)
+        {
+            token = token[..^1];
+        }
+
+        var pawn = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
+        var pieceType = pawn;
+        if (!token.IsEmpty && Notation.TryParseSanPiece(token[0], position.WhiteToMove, out var piece))
+        {
+            pieceType = piece;
+            token = token[1..];
+        }
+
+        var disambiguation = token;
         if (!TryParseOrigins(disambiguation, out var origins))
         {
             return Fail(SanError.InvalidDisambiguation, out move, out error);
         }
 
-        var isPawn = pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn);
+        var isPawn = pieceType == pawn;
         if (promotion != PromotedPieceType.None && !isPawn)
         {
             return Fail(SanError.InvalidPromotion, out move, out error);
@@ -202,6 +182,37 @@ internal static class SanParser
         move = Move.NullMove;
         error = reason;
         return false;
+    }
+
+    private static bool TryTakePromotion(ref ReadOnlySpan<char> token, out PromotedPieceType promotion)
+    {
+        promotion = PromotedPieceType.None;
+        var equals = token.IndexOf('=');
+        if (equals >= 0)
+        {
+            if (equals != token.Length - 2
+                || !(Notation.TryParsePromotion(token[^1], lowercase: false, out promotion)
+                    || Notation.TryParsePromotion(token[^1], lowercase: true, out promotion)))
+            {
+                return false;
+            }
+
+            token = token[..equals];
+            return true;
+        }
+
+        if (token.IsEmpty)
+        {
+            return true;
+        }
+
+        if (Notation.TryParsePromotion(token[^1], lowercase: false, out promotion))
+        {
+            token = token[..^1];
+            return true;
+        }
+
+        return !Notation.TryParsePromotion(token[^1], lowercase: true, out _);
     }
 
     private static bool TryParseOrigins(ReadOnlySpan<char> disambiguation, out Bitboard origins)

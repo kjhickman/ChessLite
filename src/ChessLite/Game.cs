@@ -580,7 +580,16 @@ public class Game
     /// </param>
     /// <returns><see langword="true"/> if exactly one legal move matches; otherwise, <see langword="false"/>.</returns>
     /// <remarks>
-    /// Does not change the game, does not allocate, and does not throw.
+    /// <para>Does not change the game, does not allocate, and does not throw.</para>
+    /// <para>
+    /// A move is an optional uppercase piece letter (<c>N</c>, <c>B</c>, <c>R</c>, <c>Q</c>, or <c>K</c>), an optional
+    /// origin file, rank, or square, <c>x</c> right before the destination square when the move captures, the destination
+    /// square, and, for a promotion, the piece written as <c>=Q</c>, <c>=q</c>, or <c>Q</c>. A capture needs its
+    /// <c>x</c>, and a move that captures nothing must not have one. A pawn capture gives its origin, usually its file
+    /// as in <c>exd5</c>, and any other pawn move gives none. Castles are <c>O-O</c> and <c>O-O-O</c>, or
+    /// <c>0-0</c> and <c>0-0-0</c>. Trailing <c>+</c>, <c>#</c>, <c>!</c>, and <c>?</c> are ignored, and nothing else
+    /// may follow the move.
+    /// </para>
     /// </remarks>
     public bool TryParseSanMove(ReadOnlySpan<char> sanMove, out Move move)
     {
