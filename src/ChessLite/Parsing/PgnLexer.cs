@@ -50,7 +50,12 @@ internal enum PgnTagSectionStatus : byte
 
 internal static class PgnLexer
 {
-    internal static PgnTagError InvalidTag => TagSyntaxError("Invalid PGN tag.");
+    internal static PgnError InvalidTag(ReadOnlySpan<char> text, int pairStart)
+    {
+        var line = text[pairStart..];
+        var lineEnd = line.IndexOfAny('\n', '\r');
+        return PgnError.Syntax($"Invalid PGN tag '{(lineEnd < 0 ? line : line[..lineEnd])}'.");
+    }
 
     internal static PgnToken Next(ReadOnlySpan<char> text, ref int index)
     {
@@ -93,7 +98,7 @@ internal static class PgnLexer
         ReadOnlySpan<char> text,
         ref int index,
         Dictionary<string, string> headers,
-        ref PgnTagError firstError)
+        ref PgnError firstError)
     {
         while (true)
         {
@@ -116,14 +121,15 @@ internal static class PgnLexer
                 return PgnTagSectionStatus.UnclosedTag;
             }
 
+            if (status == TagPairStatus.Malformed)
+            {
+                error = InvalidTag(text, pairStart);
+                SkipToLineBreak(text, ref index);
+            }
+
             if (firstError.IsNone)
             {
                 firstError = error;
-            }
-
-            if (status == TagPairStatus.Malformed)
-            {
-                SkipToLineBreak(text, ref index);
             }
         }
     }
@@ -134,9 +140,9 @@ internal static class PgnLexer
         ReadOnlySpan<char> text,
         ref int index,
         Dictionary<string, string> headers,
-        out PgnTagError error)
+        out PgnError error)
     {
-        error = InvalidTag;
+        error = default;
         index++;
         var nameStart = index;
         while (index < text.Length && !char.IsWhiteSpace(text[index]) && text[index] != ']')
@@ -161,12 +167,9 @@ internal static class PgnLexer
             return TagPairStatus.Malformed;
         }
 
-        var quoted = QuotedString.TryRead(text, ref index, out var value);
+        QuotedString.TryRead(text, ref index, out var value);
         if (value is null)
         {
-            error = TagSyntaxError(quoted == QuotedStringStatus.InvalidEscape
-                ? "Invalid PGN tag escape."
-                : "Unterminated PGN tag.");
             return TagPairStatus.Malformed;
         }
 
@@ -186,13 +189,11 @@ internal static class PgnLexer
         error = PgnHeader.Check(tagName, value);
         if (!headers.TryAdd(tagName, value) && error.IsNone)
         {
-            error = TagSyntaxError($"Duplicate PGN tag '{tagName}'.");
+            error = PgnError.Syntax($"Duplicate PGN tag '{tagName}'.");
         }
 
         return TagPairStatus.Read;
     }
-
-    private static PgnTagError TagSyntaxError(string message) => new(message, "_pgn");
 
     private static void SkipWhitespace(ReadOnlySpan<char> text, ref int index)
     {

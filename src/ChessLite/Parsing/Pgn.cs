@@ -15,9 +15,20 @@ public static class Pgn
     /// </summary>
     /// <param name="pgn">The PGN string representing the game.</param>
     /// <returns>A new <see cref="PgnRecord"/> containing the parsed mainline and the comment after each move.</returns>
+    /// <exception cref="ArgumentException">
+    /// Thrown when a tag, the movetext, or a SAN move is invalid. The message names the offending tag or token, and for
+    /// the movetext says where it is, such as the ply of a bad move.
+    /// </exception>
+    /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
+    /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
-        return PgnParser.Parse(pgn);
+        if (!PgnParser.TryParse(pgn, out var record, out var error))
+        {
+            throw error.ToException(nameof(pgn));
+        }
+
+        return record;
     }
 
     /// <summary>
@@ -26,20 +37,12 @@ public static class Pgn
     /// <param name="pgn">The PGN string representing the game.</param>
     /// <param name="record">The parsed record if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
+    /// <remarks>Reads <paramref name="pgn"/> as <see cref="Parse"/> does, and does not throw.</remarks>
     public static bool TryParse(
         ReadOnlySpan<char> pgn,
         [NotNullWhen(true)] out PgnRecord? record)
     {
-        try
-        {
-            record = PgnParser.Parse(pgn);
-            return true;
-        }
-        catch
-        {
-            record = null;
-            return false;
-        }
+        return PgnParser.TryParse(pgn, out record, out _);
     }
 
     /// <summary>
@@ -123,7 +126,12 @@ public static class Pgn
         {
             foreach (var header in headers)
             {
-                PgnHeader.Validate(header.Key, header.Value);
+                var error = PgnHeader.Check(header.Key, header.Value);
+                if (!error.IsNone)
+                {
+                    throw error.ToException(nameof(headers));
+                }
+
                 if (!normalizedHeaders.TryAdd(header.Key, header.Value))
                 {
                     throw new ArgumentException($"Duplicate PGN header '{header.Key}'.", nameof(headers));
@@ -211,18 +219,6 @@ public static class Pgn
     }
 }
 
-internal readonly record struct PgnTagError(string? Message, string? ParameterName = null, bool IsNotSupported = false)
-{
-    internal bool IsNone => Message is null;
-
-    internal Exception ToException()
-    {
-        return IsNotSupported
-            ? new NotSupportedException(Message)
-            : new ArgumentException(Message, ParameterName);
-    }
-}
-
 internal static class PgnHeader
 {
     private static readonly string[] SupportedVariants = ["Standard", "Chess960", "Fischerandom"];
@@ -277,49 +273,40 @@ internal static class PgnHeader
             && position.FullmoveNumber == StartingPosition.FullmoveNumber;
     }
 
-    internal static PgnTagError Check(string? name, string? value)
+    internal static PgnError Check(string? name, string? value)
     {
         if (string.IsNullOrEmpty(name))
         {
-            return new PgnTagError("PGN header names cannot be empty.");
+            return PgnError.Syntax("PGN header names cannot be empty.");
         }
 
         foreach (var character in name)
         {
             if (!char.IsAsciiLetterOrDigit(character) && character != '_')
             {
-                return new PgnTagError($"Invalid PGN header name '{name}'.");
+                return PgnError.Syntax($"Invalid PGN header name '{name}'.");
             }
         }
 
         if (value is null)
         {
-            return new PgnTagError($"PGN header '{name}' cannot have a null value.");
+            return PgnError.Syntax($"PGN header '{name}' cannot have a null value.");
         }
 
         foreach (var character in value)
         {
             if (char.IsControl(character))
             {
-                return new PgnTagError($"PGN header '{name}' contains a control character.");
+                return PgnError.Syntax($"PGN header '{name}' contains a control character.");
             }
         }
 
         if (name.Equals("Variant", StringComparison.Ordinal)
             && !SupportedVariants.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
-            return new PgnTagError($"PGN variant '{value}' is not supported.", IsNotSupported: true);
+            return PgnError.NotSupported($"PGN variant '{value}' is not supported.");
         }
 
         return default;
-    }
-
-    internal static void Validate(string? name, string? value)
-    {
-        var error = Check(name, value);
-        if (!error.IsNone)
-        {
-            throw error.ToException();
-        }
     }
 }
