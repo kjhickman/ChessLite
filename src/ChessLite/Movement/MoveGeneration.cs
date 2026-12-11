@@ -142,24 +142,51 @@ internal static class MoveGeneration
         var occupied = position.AllPieces;
         var kingSquare = position.KingSquare(us);
         var checkers = ComputeCheckersAndPins(position, kingSquare, us, out var pinned);
-        var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent);
         var notOurs = ~(position.Occupancy(us) | enemyKing);
+        var kingDestinations = AttackTables.KingAttacks[(int)kingSquare] & notOurs;
+        var targets = notOurs;
 
-        if ((AttackTables.KingAttacks[(int)kingSquare] & notOurs & ~kingDanger).IsNotEmpty())
+        if (checkers.IsNotEmpty())
+        {
+            if ((kingDestinations & ~AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent)).IsNotEmpty())
+            {
+                return true;
+            }
+
+            if ((checkers & (checkers - 1)) != 0)
+            {
+                return false;
+            }
+
+            targets &= checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()];
+        }
+
+        var hasPawnsOrPieces = position.Occupancy(us) != position.Pieces(us, PieceKind.King);
+        if (hasPawnsOrPieces && HasPawnOrPieceMove(position, us, kingSquare, occupied, targets, pinned))
         {
             return true;
         }
 
-        if ((checkers & (checkers - 1)) != 0)
+        if (checkers.IsNotEmpty())
         {
             return false;
         }
 
-        var targets = checkers.IsEmpty()
-            ? notOurs
-            : notOurs & (checkers | AttackTables.RayBetween[(int)kingSquare][(int)checkers.GetFirstSquare()]);
+        var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent);
+        if ((kingDestinations & ~kingDanger).IsNotEmpty())
+        {
+            return true;
+        }
 
-        if (HasPawnMove(position, us, kingSquare, targets, pinned) || position.HasLegalEnPassant)
+        Span<Move> castling = stackalloc Move[2];
+        return GenerateCastling(position, castling, 0, us, occupied, kingDanger) > 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HasPawnOrPieceMove(Position position, PlayerColor us, Square kingSquare, Bitboard occupied, Bitboard targets, Bitboard pinned)
+    {
+        if (position.Pieces(us, PieceKind.Pawn).IsNotEmpty()
+            && (HasPawnMove(position, us, kingSquare, targets, pinned) || position.HasLegalEnPassant))
         {
             return true;
         }
@@ -194,13 +221,7 @@ internal static class MoveGeneration
             pinnedSliders &= pinnedSliders - 1;
         }
 
-        if (checkers.IsNotEmpty())
-        {
-            return false;
-        }
-
-        Span<Move> castling = stackalloc Move[2];
-        return GenerateCastling(position, castling, 0, us, occupied, kingDanger) > 0;
+        return false;
     }
 
     internal static bool TryGetLegalMove(Position position, Square from, Square to, PromotedPieceType promotion, out Move move)
