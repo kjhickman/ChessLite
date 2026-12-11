@@ -1,18 +1,6 @@
 namespace ChessLite;
 
 /// <summary>
-/// Specifies a player's color.
-/// </summary>
-public enum PlayerColor
-{
-    /// <summary>The player with the white pieces.</summary>
-    White,
-
-    /// <summary>The player with the black pieces.</summary>
-    Black,
-}
-
-/// <summary>
 /// Specifies the rule that automatically ended a game.
 /// </summary>
 public enum GameTermination

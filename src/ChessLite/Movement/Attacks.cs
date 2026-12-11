@@ -13,10 +13,18 @@ public static class Attacks
     /// <returns>The attacked squares, regardless of occupancy. Empty on the pawn's promotion rank.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Bitboard GetPawnAttacks(Square square, bool isWhite)
+    public static Bitboard GetPawnAttacks(Square square, bool isWhite) => GetPawnAttacks(square, PlayerColor.FromIsWhite(isWhite));
+
+    /// <summary>Gets the diagonal attack squares of a pawn.</summary>
+    /// <param name="square">The pawn's square.</param>
+    /// <param name="color">The pawn's color.</param>
+    /// <returns>The attacked squares, regardless of occupancy. Empty on the pawn's promotion rank.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="square"/> is not a valid board square.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Bitboard GetPawnAttacks(Square square, PlayerColor color)
     {
         ValidateSquare(square);
-        return AttackTables.GetPawnAttacks(square, PlayerColor.FromIsWhite(isWhite));
+        return AttackTables.GetPawnAttacks(square, color);
     }
 
     /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
@@ -24,8 +32,14 @@ public static class Attacks
     /// <param name="isWhite"><see langword="true"/> for white pawns. Otherwise, the pawns are black.</param>
     /// <returns>The union of the attacked squares, regardless of occupancy. Pawns on their promotion rank contribute no attacks.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) =>
-        AttackGeneration.CalculatePawnAttacks(pawns, PlayerColor.FromIsWhite(isWhite));
+    public static Bitboard GetPawnAttacks(Bitboard pawns, bool isWhite) => GetPawnAttacks(pawns, PlayerColor.FromIsWhite(isWhite));
+
+    /// <summary>Gets the combined diagonal attack squares of pawns of the same color.</summary>
+    /// <param name="pawns">The squares occupied by the pawns.</param>
+    /// <param name="color">The color of the pawns.</param>
+    /// <returns>The union of the attacked squares, regardless of occupancy. Pawns on their promotion rank contribute no attacks.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Bitboard GetPawnAttacks(Bitboard pawns, PlayerColor color) => AttackGeneration.CalculatePawnAttacks(pawns, color);
 
     /// <summary>Gets the attack squares of a knight.</summary>
     /// <param name="square">The knight's square.</param>

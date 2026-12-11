@@ -249,8 +249,18 @@ public readonly struct Move : IEquatable<Move>
     /// <param name="to">The target square (where the pawn lands).</param>
     /// <param name="isWhite">Whether the capturing pawn is white.</param>
     /// <returns>A new en passant move.</returns>
-    public static Move CreateEnPassant(Square from, Square to, bool isWhite)
+    public static Move CreateEnPassant(Square from, Square to, bool isWhite) => CreateEnPassant(from, to, PlayerColor.FromIsWhite(isWhite));
+
+    /// <summary>
+    /// Creates an en passant capture move.
+    /// </summary>
+    /// <param name="from">The source square of the capturing pawn.</param>
+    /// <param name="to">The target square (where the pawn lands).</param>
+    /// <param name="color">The color of the capturing pawn.</param>
+    /// <returns>A new en passant move.</returns>
+    public static Move CreateEnPassant(Square from, Square to, PlayerColor color)
     {
+        var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
         var capturedPieceType = isWhite ? PieceType.BlackPawn : PieceType.WhitePawn;
         return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, true, SpecialMoveType.EnPassant);
@@ -261,8 +271,16 @@ public readonly struct Move : IEquatable<Move>
     /// </summary>
     /// <param name="isWhite">Whether the castling side is white.</param>
     /// <returns>A new short castle move.</returns>
-    public static Move CreateShortCastle(bool isWhite)
+    public static Move CreateShortCastle(bool isWhite) => CreateShortCastle(PlayerColor.FromIsWhite(isWhite));
+
+    /// <summary>
+    /// Creates a kingside (short) castling move.
+    /// </summary>
+    /// <param name="color">The color of the castling side.</param>
+    /// <returns>A new short castle move.</returns>
+    public static Move CreateShortCastle(PlayerColor color)
     {
+        var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
         var from = isWhite ? Square.e1 : Square.e8;
         var to = isWhite ? Square.g1 : Square.g8;
@@ -274,8 +292,16 @@ public readonly struct Move : IEquatable<Move>
     /// </summary>
     /// <param name="isWhite">Whether the castling side is white.</param>
     /// <returns>A new long castle move.</returns>
-    public static Move CreateLongCastle(bool isWhite)
+    public static Move CreateLongCastle(bool isWhite) => CreateLongCastle(PlayerColor.FromIsWhite(isWhite));
+
+    /// <summary>
+    /// Creates a queenside (long) castling move.
+    /// </summary>
+    /// <param name="color">The color of the castling side.</param>
+    /// <returns>A new long castle move.</returns>
+    public static Move CreateLongCastle(PlayerColor color)
     {
+        var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
         var from = isWhite ? Square.e1 : Square.e8;
         var to = isWhite ? Square.c1 : Square.c8;
