@@ -27,15 +27,19 @@ var pgnRecord = Pgn.Parse("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0");
 var pgnGame = pgnRecord.CreateGame();
 var pgnFinalPosition = pgnRecord.FinalPosition;
 
-// Get all legal moves
+// Get all legal moves as an array
 foreach (var move in game.GetLegalMoves())
 {
     Console.WriteLine(move);
 }
 
 // Or with zero allocations (moves written to buffer)
-Span<Move> movesBuffer = stackalloc Move[218];
+Span<Move> movesBuffer = stackalloc Move[Move.MaxLegalMoves];
 var moveCount = game.WriteLegalMoves(movesBuffer);
+
+// Ask the position itself: whose turn it is, and whether that side is in check
+PlayerColor sideToMove = game.Position.SideToMove;
+bool inCheck = game.Position.IsInCheck();
 
 // Resolve a UCI move to a legal move without playing it
 if (game.TryParseUciMove("e2e4", out var parsedMove))
@@ -48,6 +52,9 @@ game.MakeUciMove("e2e4");
 
 // Or with short algebraic notation (SAN)
 game.MakeSanMove("Nf6");
+
+// Read the piece changes of the last move, for example to update an evaluation incrementally
+MoveDelta lastMoveDelta = MoveDelta.From(game.LastMove);
 
 // Undo the last move
 game.UndoMove();
