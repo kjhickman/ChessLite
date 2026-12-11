@@ -787,8 +787,14 @@ internal static class MoveGeneration
         Bitboard occupied,
         Bitboard kingDanger)
     {
-        count = AddCastle(position, moves, count, us, CastlingLayout.KingsideRight(us), occupied, kingDanger);
-        return AddCastle(position, moves, count, us, CastlingLayout.QueensideRight(us), occupied, kingDanger);
+        if (us == PlayerColor.White)
+        {
+            count = AddCastle(position, moves, count, PlayerColor.White, CastlingRights.WhiteKingside, occupied, kingDanger);
+            return AddCastle(position, moves, count, PlayerColor.White, CastlingRights.WhiteQueenside, occupied, kingDanger);
+        }
+
+        count = AddCastle(position, moves, count, PlayerColor.Black, CastlingRights.BlackKingside, occupied, kingDanger);
+        return AddCastle(position, moves, count, PlayerColor.Black, CastlingRights.BlackQueenside, occupied, kingDanger);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
