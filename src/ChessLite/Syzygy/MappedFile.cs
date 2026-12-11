@@ -18,9 +18,17 @@ internal sealed unsafe class MappedFile : IDisposable
 
         using var file = MemoryMappedFile.CreateFromFile(stream, mapName: null, capacity: 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
         _view = file.CreateViewAccessor(offset: 0, size: 0, MemoryMappedFileAccess.Read);
-
         byte* viewStart = null;
-        _view.SafeMemoryMappedViewHandle.AcquirePointer(ref viewStart);
+        try
+        {
+            _view.SafeMemoryMappedViewHandle.AcquirePointer(ref viewStart);
+        }
+        catch
+        {
+            _view.Dispose();
+            throw;
+        }
+
         Start = viewStart + _view.PointerOffset;
     }
 
