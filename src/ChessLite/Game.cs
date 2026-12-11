@@ -169,23 +169,7 @@ public class Game
     /// <param name="from">The source square to filter by.</param>
     /// <param name="moves">The span to write the matching legal moves to.</param>
     /// <returns>The number of matching legal moves written to the span.</returns>
-    public int WriteLegalMovesFrom(Square from, Span<Move> moves)
-    {
-        Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        var count = MoveGeneration.GenerateLegalMoves(Position, legalMoves);
-        var written = 0;
-
-        for (var i = 0; i < count; i++)
-        {
-            var move = legalMoves[i];
-            if (move.From == from)
-            {
-                moves[written++] = move;
-            }
-        }
-
-        return written;
-    }
+    public int WriteLegalMovesFrom(Square from, Span<Move> moves) => Position.WriteLegalMovesFrom(from, moves);
 
     /// <summary>
     /// Gets the legal move matching the specified source, destination, and promotion piece.
@@ -250,33 +234,8 @@ public class Game
     /// Does not change the game, does not allocate, and does not throw.
     /// Moves other than castles read the same in both forms. <see cref="Uci.Format(Move, bool)"/> writes each form.
     /// </remarks>
-    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, bool chess960, out Move move)
-    {
-        if (!UciParser.TryParse(uciMove, out var from, out var to, out var promotion))
-        {
-            move = Move.NullMove;
-            return false;
-        }
-
-        if (!chess960)
-        {
-            return TryGetLegalMove(from, to, promotion, out move);
-        }
-
-        if (promotion == PromotedPieceType.None && MoveGeneration.TryGetLegalCastleWithRook(Position, from, to, out move))
-        {
-            return true;
-        }
-
-        if (TryGetLegalMove(from, to, promotion, out move)
-            && move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
-        {
-            return true;
-        }
-
-        move = Move.NullMove;
-        return false;
-    }
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, bool chess960, out Move move) =>
+        Position.TryParseUciMove(uciMove, chess960, out move);
 
     /// <summary>
     /// Gets an enumerable collection of all legal moves for the current position.
@@ -489,7 +448,7 @@ public class Game
             throw new ArgumentOutOfRangeException(nameof(plyFromRoot));
         }
 
-        if (IsInsufficientMaterial() || _history.IsRepetition(Position, plyFromRoot))
+        if (Position.HasInsufficientMaterial() || _history.IsRepetition(Position, plyFromRoot))
         {
             return true;
         }
@@ -661,11 +620,7 @@ public class Game
     /// Determines whether the current side to move is in check.
     /// </summary>
     /// <returns><c>true</c> if the current side to move is in check; otherwise, <c>false</c>.</returns>
-    public bool IsInCheck()
-    {
-        var us = Position.SideToMove;
-        return AttackGeneration.IsSquareAttacked(Position, Position.KingSquare(us), us.Opponent());
-    }
+    public bool IsInCheck() => Position.IsInCheck();
 
     /// <summary>Determines whether the opposing king would be in check after a move without changing the game.</summary>
     /// <param name="move">A trusted legal move for the current side to move.</param>
@@ -681,11 +636,7 @@ public class Game
     /// Gets status information that depends only on the current position.
     /// </summary>
     /// <returns>The current position status.</returns>
-    public PositionStatus GetPositionStatus()
-    {
-        var hasLegalMoves = MoveGeneration.HasLegalMove(Position);
-        return new PositionStatus(IsInCheck(), hasLegalMoves, IsInsufficientMaterial());
-    }
+    public PositionStatus GetPositionStatus() => Position.GetStatus();
 
     /// <summary>
     /// Determines whether one side lacks the material to checkmate by any series of legal moves.
@@ -698,33 +649,7 @@ public class Game
     /// Any other material can checkmate. <see cref="PositionStatus.HasInsufficientMaterial"/>
     /// is the two-sided check, which is <see langword="true"/> when neither side can checkmate. Does not allocate.
     /// </remarks>
-    public bool HasInsufficientMaterial(PlayerColor side)
-    {
-        var attacker = PlayerColor.FromIsWhite(side == PlayerColor.White);
-        var defender = attacker.Opponent();
-        var army = Position.Occupancy(attacker) & ~Position.Pieces(attacker, PieceKind.King);
-        var knights = Position.Pieces(attacker, PieceKind.Knight);
-        var bishops = Position.Pieces(attacker, PieceKind.Bishop);
-        var defenderArmy = Position.Occupancy(defender) & ~Position.Pieces(defender, PieceKind.King);
-        var defenderBishops = Position.Pieces(defender, PieceKind.Bishop);
-
-        if (army.IsEmpty())
-        {
-            return true;
-        }
-
-        if (army == knights)
-        {
-            return knights.Count() == 1 && defenderArmy.IsEmpty();
-        }
-
-        if (army == bishops)
-        {
-            return defenderArmy == defenderBishops && AreOnOneSquareColor(bishops | defenderBishops);
-        }
-
-        return false;
-    }
+    public bool HasInsufficientMaterial(PlayerColor side) => Position.HasInsufficientMaterial(side);
 
     /// <summary>
     /// Gets the number of occurrences of the current position in the available repetition history.
@@ -745,7 +670,7 @@ public class Game
     {
         if (_history.HasActiveNullMove
             || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
-            || IsInsufficientMaterial())
+            || Position.HasInsufficientMaterial())
         {
             return DrawClaim.None;
         }
@@ -791,7 +716,7 @@ public class Game
 
         if (_history.HasActiveNullMove
             || Position.HalfmoveClock >= SeventyFiveMoveRuleHalfmoves
-            || IsInsufficientMaterial()
+            || Position.HasInsufficientMaterial()
             || _history.CountRepetitions(Position, FivefoldRepetitionCount) >= FivefoldRepetitionCount)
         {
             return DrawClaim.None;
@@ -825,7 +750,7 @@ public class Game
     /// <returns>The game outcome, or <see langword="null"/> if the game is ongoing.</returns>
     public GameOutcome? GetOutcome()
     {
-        if (IsInsufficientMaterial())
+        if (Position.HasInsufficientMaterial())
         {
             return new GameOutcome(winner: null, GameTermination.InsufficientMaterial);
         }
@@ -867,29 +792,5 @@ public class Game
     public bool HasRepeatedPosition()
     {
         return _history.HasRepeatedPosition(Position);
-    }
-
-    private bool IsInsufficientMaterial()
-    {
-        if ((Position.WhitePawns | Position.BlackPawns
-            | Position.WhiteRooks | Position.BlackRooks
-            | Position.WhiteQueens | Position.BlackQueens).IsNotEmpty())
-        {
-            return false;
-        }
-
-        var bishops = Position.WhiteBishops | Position.BlackBishops;
-        var knights = Position.WhiteKnights | Position.BlackKnights;
-        if (knights.IsNotEmpty())
-        {
-            return bishops.IsEmpty() && knights.Count() == 1;
-        }
-
-        return AreOnOneSquareColor(bishops);
-    }
-
-    private static bool AreOnOneSquareColor(Bitboard bishops)
-    {
-        return (bishops & Constants.DarkSquares).IsEmpty() || (bishops & ~Constants.DarkSquares).IsEmpty();
     }
 }

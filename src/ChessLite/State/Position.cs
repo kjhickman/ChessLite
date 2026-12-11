@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
 using ChessLite.Movement;
+using ChessLite.Parsing;
 using ChessLite.Primitives;
 
 namespace ChessLite.State;
@@ -452,6 +453,210 @@ public sealed class Position
     /// covers every legal move exactly once.
     /// </remarks>
     public int WriteLegalQuietMoves(Span<Move> moves) => MoveGeneration.GenerateLegalQuietMoves(this, moves);
+
+    /// <summary>Writes all legal moves of the side to move to the specified span.</summary>
+    /// <param name="moves">The span to write the legal moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <returns>The number of legal moves written to the span.</returns>
+    public int WriteLegalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalMoves(this, moves);
+
+    /// <summary>Writes the legal captures of the side to move to the specified span.</summary>
+    /// <param name="moves">The span to write the legal captures to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <returns>The number of legal captures written to the span.</returns>
+    /// <remarks>
+    /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
+    /// Intended for quiescence search.
+    /// </remarks>
+    public int WriteLegalCaptures(Span<Move> moves) => MoveGeneration.GenerateLegalCaptures(this, moves);
+
+    /// <summary>Writes the legal moves that start on the specified square to the specified span.</summary>
+    /// <param name="from">The source square to filter by.</param>
+    /// <param name="moves">The span to write the matching legal moves to.</param>
+    /// <returns>The number of matching legal moves written to the span.</returns>
+    public int WriteLegalMovesFrom(Square from, Span<Move> moves)
+    {
+        Span<Move> legalMoves = stackalloc Move[Move.MaxLegalMoves];
+        var count = MoveGeneration.GenerateLegalMoves(this, legalMoves);
+        var written = 0;
+
+        for (var i = 0; i < count; i++)
+        {
+            var move = legalMoves[i];
+            if (move.From == from)
+            {
+                moves[written++] = move;
+            }
+        }
+
+        return written;
+    }
+
+    /// <summary>Gets the legal moves of the side to move as a new array.</summary>
+    /// <returns>An array that holds exactly the legal moves. It does not change when the position changes later.</returns>
+    /// <remarks>
+    /// Generates the moves before it returns and allocates the array.
+    /// Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.
+    /// </remarks>
+    public Move[] GetLegalMoves()
+    {
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
+        return moves[..MoveGeneration.GenerateLegalMoves(this, moves)].ToArray();
+    }
+
+    /// <summary>Gets the legal move matching the specified source, destination, and promotion piece.</summary>
+    /// <param name="from">The source square.</param>
+    /// <param name="to">The destination square.</param>
+    /// <param name="promotion">The promotion piece, or <see cref="PromotedPieceType.None"/> for non-promotion moves.</param>
+    /// <param name="move">The matching legal move, or <see cref="Move.NullMove"/> if no match was found.</param>
+    /// <returns><see langword="true"/> if a matching legal move was found. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Validates only the specified candidate and does not generate the other legal moves.
+    /// Returns <see langword="false"/> for squares that are not on the board instead of throwing.
+    /// A king move of two or more files to its castling square matches the castle, even when that square holds the castling rook.
+    /// A Chess960 castle that moves its king one file, or not at all, has no squares of its own:
+    /// a king step with the same squares matches the king step, and the castle never matches.
+    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> matches it by its rook's square.
+    /// </remarks>
+    public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
+        MoveGeneration.TryGetLegalMove(this, from, to, promotion, out move);
+
+    /// <summary>
+    /// Parses a move in strict lowercase UCI notation and gets the matching legal move for this position.
+    /// </summary>
+    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c> or <c>e7e8q</c>.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in this position.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not allocate and does not throw.
+    /// A castle is written as its king's square followed by the king's destination, for example <c>e1g1</c>, and matches
+    /// as <see cref="TryGetLegalMove(Square, Square, PromotedPieceType, out Move)"/> describes.
+    /// </remarks>
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, out Move move) => TryParseUciMove(uciMove, chess960: false, out move);
+
+    /// <summary>
+    /// Parses a move in strict lowercase UCI notation, in standard or Chess960 form, and gets the matching legal move
+    /// for this position.
+    /// </summary>
+    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c>, <c>e7e8q</c>, or the Chess960 castle <c>b1a1</c>.</param>
+    /// <param name="chess960">
+    /// <see langword="true"/> to read castles as engines do when the <c>UCI_Chess960</c> option is on.
+    /// A king move onto the square of a rook it holds a castling right with names that castle, for example <c>e1h1</c>
+    /// for an orthodox kingside castle or <c>b1a1</c> for a king on b1 castling with the rook on a1.
+    /// Every other king move names a king step, so a castle written as the king's square followed by its destination,
+    /// for example <c>e1g1</c> with the rook on h1, is not legal.
+    /// <see langword="false"/> to read moves as <see cref="TryParseUciMove(ReadOnlySpan{char}, out Move)"/> does.
+    /// </param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in this position.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Does not allocate and does not throw.
+    /// Moves other than castles read the same in both forms. <see cref="Uci.Format(Move, bool)"/> writes each form.
+    /// </remarks>
+    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, bool chess960, out Move move)
+    {
+        if (!UciParser.TryParse(uciMove, out var from, out var to, out var promotion))
+        {
+            move = Move.NullMove;
+            return false;
+        }
+
+        if (!chess960)
+        {
+            return TryGetLegalMove(from, to, promotion, out move);
+        }
+
+        if (promotion == PromotedPieceType.None && MoveGeneration.TryGetLegalCastleWithRook(this, from, to, out move))
+        {
+            return true;
+        }
+
+        if (TryGetLegalMove(from, to, promotion, out move)
+            && move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
+        {
+            return true;
+        }
+
+        move = Move.NullMove;
+        return false;
+    }
+
+    /// <summary>Determines whether the side to move is in check.</summary>
+    /// <returns><see langword="true"/> if the side to move is in check. Otherwise, <see langword="false"/>.</returns>
+    public bool IsInCheck()
+    {
+        var us = SideToMove;
+        return AttackGeneration.IsSquareAttacked(this, KingSquare(us), us.Opponent());
+    }
+
+    /// <summary>Determines whether neither side has the material to checkmate by any series of legal moves.</summary>
+    /// <returns><see langword="true"/> if neither side can checkmate. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// Equal to <see cref="HasInsufficientMaterial(PlayerColor)"/> holding for both sides. Does not allocate.
+    /// </remarks>
+    public bool HasInsufficientMaterial()
+    {
+        if ((WhitePawns | BlackPawns | WhiteRooks | BlackRooks | WhiteQueens | BlackQueens).IsNotEmpty())
+        {
+            return false;
+        }
+
+        var bishops = WhiteBishops | BlackBishops;
+        var knights = WhiteKnights | BlackKnights;
+        if (knights.IsNotEmpty())
+        {
+            return bishops.IsEmpty() && knights.Count() == 1;
+        }
+
+        return AreOnOneSquareColor(bishops);
+    }
+
+    /// <summary>Determines whether one side lacks the material to checkmate by any series of legal moves.</summary>
+    /// <param name="side">The side whose mating material is judged.</param>
+    /// <returns><see langword="true"/> if <paramref name="side"/> cannot checkmate. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// A lone king cannot checkmate. A king with one knight, or with bishops on one square color only, cannot checkmate a lone king.
+    /// Bishops on one square color also cannot checkmate a king whose only other pieces are bishops on that same color.
+    /// Any other material can checkmate. <see cref="HasInsufficientMaterial()"/> is the two-sided check. Does not allocate.
+    /// </remarks>
+    public bool HasInsufficientMaterial(PlayerColor side)
+    {
+        var attacker = PlayerColor.FromIsWhite(side == PlayerColor.White);
+        var defender = attacker.Opponent();
+        var army = Occupancy(attacker) & ~Pieces(attacker, PieceKind.King);
+        var knights = Pieces(attacker, PieceKind.Knight);
+        var bishops = Pieces(attacker, PieceKind.Bishop);
+        var defenderArmy = Occupancy(defender) & ~Pieces(defender, PieceKind.King);
+        var defenderBishops = Pieces(defender, PieceKind.Bishop);
+
+        if (army.IsEmpty())
+        {
+            return true;
+        }
+
+        if (army == knights)
+        {
+            return knights.Count() == 1 && defenderArmy.IsEmpty();
+        }
+
+        if (army == bishops)
+        {
+            return defenderArmy == defenderBishops && AreOnOneSquareColor(bishops | defenderBishops);
+        }
+
+        return false;
+    }
+
+    /// <summary>Gets whether the side to move is in check, has a legal move, and whether mating material remains.</summary>
+    /// <returns>The status of this position.</returns>
+    public PositionStatus GetStatus() => new(IsInCheck(), MoveGeneration.HasLegalMove(this), HasInsufficientMaterial());
+
+    private static bool AreOnOneSquareColor(Bitboard bishops) =>
+        (bishops & Constants.DarkSquares).IsEmpty() || (bishops & ~Constants.DarkSquares).IsEmpty();
 
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowNullMove(string paramName) => throw new ArgumentException("Move cannot be a null move.", paramName);
