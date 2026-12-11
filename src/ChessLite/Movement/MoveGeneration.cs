@@ -279,7 +279,7 @@ internal static class MoveGeneration
         {
             if (to != position.LegalEnPassantTarget
                 || promotion != PromotedPieceType.None
-                || !IsEnPassantLegal(position, us, kingSquare, from, to))
+                || !LegalityChecker.IsEnPassantLegal(position, us, kingSquare, from, to))
             {
                 return false;
             }
@@ -297,7 +297,7 @@ internal static class MoveGeneration
             move = CreateStandardMove(from, to, piece, captured, promotion);
         }
 
-        if (IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(to)))
+        if (LegalityChecker.IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(to)))
         {
             move = Move.NullMove;
             return false;
@@ -327,7 +327,7 @@ internal static class MoveGeneration
         }
 
         if (captured == PieceType.Of(us.Opponent(), PieceKind.King)
-            || IsKingAttackedAfterMove(position, us, to, from, to, Bitboard.Mask(to)))
+            || LegalityChecker.IsKingAttackedAfterMove(position, us, to, from, to, Bitboard.Mask(to)))
         {
             return false;
         }
@@ -349,7 +349,7 @@ internal static class MoveGeneration
         var piece = position.PieceOn(from);
         if (promotion != PromotedPieceType.None
             || !GetPieceAttacks(piece, from, position.AllPieces).Intersects(to)
-            || IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(to)))
+            || LegalityChecker.IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(to)))
         {
             return false;
         }
@@ -421,12 +421,6 @@ internal static class MoveGeneration
 
         return GenerateCastling(position, castles, 0, us, position.AllPieces,
             AttackGeneration.CalculateAttacksWithoutOpposingKing(position, us.Opponent()));
-    }
-
-    private static bool IsKingAttackedAfterMove(Position position, PlayerColor us, Square kingSquare, Square from, Square to, Bitboard captured)
-    {
-        var occupied = (position.AllPieces & ~Bitboard.Mask(from) & ~captured) | Bitboard.Mask(to);
-        return AttackGeneration.IsSquareAttacked(position, kingSquare, us.Opponent(), occupied, captured);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -543,7 +537,7 @@ internal static class MoveGeneration
         while (candidates.IsNotEmpty())
         {
             var from = candidates.GetFirstSquare();
-            if (IsEnPassantLegal(position, us, kingSquare, from, enPassantTarget))
+            if (IsEnPassantLegalOutOfLine(position, us, kingSquare, from, enPassantTarget))
             {
                 count = MoveBatch.Write(moves, count, Move.CreateEnPassant(from, enPassantTarget, us == PlayerColor.White));
             }
@@ -553,6 +547,10 @@ internal static class MoveGeneration
 
         return count;
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsEnPassantLegalOutOfLine(Position position, PlayerColor us, Square kingSquare, Square from, Square to) =>
+        LegalityChecker.IsEnPassantLegal(position, us, kingSquare, from, to);
 
     private static bool HasPawnMove(Position position, PlayerColor us, Square kingSquare, Bitboard targets, Bitboard pinned)
     {
@@ -603,7 +601,7 @@ internal static class MoveGeneration
         var candidates = AttackTables.GetPawnAttacks(enPassantTarget, us.Opponent()) & position.Pieces(us, PieceKind.Pawn);
         while (candidates.IsNotEmpty())
         {
-            if (IsEnPassantLegal(position, us, kingSquare, candidates.GetFirstSquare(), enPassantTarget))
+            if (LegalityChecker.IsEnPassantLegal(position, us, kingSquare, candidates.GetFirstSquare(), enPassantTarget))
             {
                 return true;
             }
@@ -749,18 +747,6 @@ internal static class MoveGeneration
         batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Rook));
         batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Bishop));
         batch.Add(Move.CreatePromotion(from, to, pieceType, capturedPieceType, PromotedPieceType.Knight));
-    }
-
-    /// <summary>
-    /// Plays the en passant capture on the occupancy and tests whether the king is attacked afterwards.
-    /// This covers pins along any line (including the rank both pawns leave) and whether the capture
-    /// resolves a check. No other move may use the en passant square as a check evasion.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool IsEnPassantLegal(Position position, PlayerColor us, Square kingSquare, Square from, Square to)
-    {
-        var capturedSquare = us == PlayerColor.White ? to - 8 : to + 8;
-        return !IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(capturedSquare));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

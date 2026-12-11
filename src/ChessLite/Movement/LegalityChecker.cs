@@ -35,6 +35,13 @@ internal static class LegalityChecker
             return false;
         }
 
+        return HasLegalEnPassantAfterDoublePawnPush(position, candidatePawns);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool HasLegalEnPassantAfterDoublePawnPush(Position position, Bitboard candidatePawns)
+    {
+        var us = position.SideToMove;
         var king = position.Pieces(us, PieceKind.King);
         if (king.IsEmpty())
         {
@@ -42,72 +49,10 @@ internal static class LegalityChecker
         }
 
         var kingSquare = king.GetFirstSquare();
-
-        if (IsKingAttackedByNonSliderAfterEnPassant(position, kingSquare))
-        {
-            return false;
-        }
-
-        return HasEnPassantAvoidingSliderCheck(position, candidatePawns, kingSquare);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool HasLegalEnPassantAfterDoublePawnPush(Position position, Bitboard candidatePawns)
-    {
-        var king = position.Pieces(position.SideToMove, PieceKind.King);
-        if (king.IsEmpty())
-        {
-            return false;
-        }
-
-        var kingSquare = king.GetFirstSquare();
-        return !IsKingAttackedByNonSliderAfterEnPassant(position, kingSquare)
-            && HasEnPassantAvoidingSliderCheck(position, candidatePawns, kingSquare);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsKingAttackedByNonSliderAfterEnPassant(Position position, Square kingSquare)
-    {
-        var us = position.SideToMove;
-        var opponent = us.Opponent();
-        var capturedPawnSquare = us == PlayerColor.White ? position.EnPassantTarget - 8 : position.EnPassantTarget + 8;
-        var enemyPawnsRemaining = position.Pieces(opponent, PieceKind.Pawn).ClearSquare(capturedPawnSquare);
-
-        return (AttackTables.GetPawnAttacks(kingSquare, us) & enemyPawnsRemaining).IsNotEmpty()
-            || (AttackTables.KnightAttacks[(int)kingSquare] & position.Pieces(opponent, PieceKind.Knight)).IsNotEmpty()
-            || (AttackTables.KingAttacks[(int)kingSquare] & position.Pieces(opponent, PieceKind.King)).IsNotEmpty();
-    }
-
-    private static bool HasEnPassantAvoidingSliderCheck(
-        Position position,
-        Bitboard candidatePawns,
-        Square kingSquare)
-    {
-        var us = position.SideToMove;
-        var opponent = us.Opponent();
-        var enemyBishopsQueens = position.DiagonalSliders(opponent);
-        var enemyRooksQueens = position.OrthogonalSliders(opponent);
-
-        if (enemyBishopsQueens.IsEmpty() && enemyRooksQueens.IsEmpty())
-        {
-            return true;
-        }
-
         var epTarget = position.EnPassantTarget;
-        var capturedPawnSquare = us == PlayerColor.White ? epTarget - 8 : epTarget + 8;
-        var baseOcc = (position.AllPieces ^ Bitboard.Mask(capturedPawnSquare)) | Bitboard.Mask(epTarget);
-
         while (candidatePawns.IsNotEmpty())
         {
-            var from = candidatePawns.GetFirstSquare();
-            var occ = baseOcc ^ Bitboard.Mask(from);
-
-            var exposesCheck = (enemyBishopsQueens.IsNotEmpty()
-                    && (MagicBitboards.GetBishopAttacks(kingSquare, occ) & enemyBishopsQueens).IsNotEmpty())
-                || (enemyRooksQueens.IsNotEmpty()
-                    && (MagicBitboards.GetRookAttacks(kingSquare, occ) & enemyRooksQueens).IsNotEmpty());
-
-            if (!exposesCheck)
+            if (IsEnPassantLegal(position, us, kingSquare, candidatePawns.GetFirstSquare(), epTarget))
             {
                 return true;
             }
@@ -116,5 +61,23 @@ internal static class LegalityChecker
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Plays the en passant capture on the occupancy and tests whether the king is attacked afterwards.
+    /// This covers pins along any line (including the rank both pawns leave) and whether the capture
+    /// resolves a check. No other move may use the en passant square as a check evasion.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsEnPassantLegal(Position position, PlayerColor us, Square kingSquare, Square from, Square to)
+    {
+        var capturedSquare = us == PlayerColor.White ? to - 8 : to + 8;
+        return !IsKingAttackedAfterMove(position, us, kingSquare, from, to, Bitboard.Mask(capturedSquare));
+    }
+
+    internal static bool IsKingAttackedAfterMove(Position position, PlayerColor us, Square kingSquare, Square from, Square to, Bitboard captured)
+    {
+        var occupied = (position.AllPieces & ~Bitboard.Mask(from) & ~captured) | Bitboard.Mask(to);
+        return AttackGeneration.IsSquareAttacked(position, kingSquare, us.Opponent(), occupied, captured);
     }
 }
