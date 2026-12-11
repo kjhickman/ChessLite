@@ -25,6 +25,7 @@ public sealed class SyzygyTablebases : IDisposable
     private const string NoPath = "<empty>";
     private const string WdlSuffix = ".rtbw";
     private const string DtzSuffix = ".rtbz";
+    private const int FileSizeAlignment = 64;
     private const int CompleteFileSizeRemainder = 16;
 
     [ThreadStatic]
@@ -34,8 +35,9 @@ public sealed class SyzygyTablebases : IDisposable
     private readonly SyzygySearch _search;
     private bool _disposed;
 
-    private SyzygyTablebases(string[] directories, TimeProvider clock)
+    private SyzygyTablebases(string[] directoryPaths, TimeProvider clock)
     {
+        var directories = Array.ConvertAll(directoryPaths, path => new SyzygyDirectory(path));
         var tablesByKey = new Dictionary<ulong, SyzygyTableSet>();
         foreach (var material in SyzygyMaterial.AllTables())
         {
@@ -228,14 +230,13 @@ public sealed class SyzygyTablebases : IDisposable
         return game;
     }
 
-    private static string? FindCompleteFile(string[] directories, string fileName)
+    private static string? FindCompleteFile(SyzygyDirectory[] directories, string fileName)
     {
         foreach (var directory in directories)
         {
-            var file = new FileInfo(Path.Combine(directory, fileName));
-            if (file.Exists)
+            if (directory.Find(fileName) is { } file)
             {
-                return (file.Length & 63) == CompleteFileSizeRemainder ? file.FullName : null;
+                return file.Length % FileSizeAlignment == CompleteFileSizeRemainder ? file.FullName : null;
             }
         }
 

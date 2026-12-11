@@ -430,6 +430,20 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task Load_IncompleteFileInAnEarlierDirectory_SkipsTheTableInLaterDirectories()
+    {
+        using var earlierDirectory = new TempDirectory();
+        using var laterDirectory = new TempDirectory();
+        var complete = File.ReadAllBytes(Path.Combine(ThreePieceTables, QueenTable));
+        earlierDirectory.Write(QueenTable, complete[..^1]);
+        laterDirectory.Write(QueenTable, complete);
+
+        using var tables = SyzygyTablebases.Load(string.Join(Path.PathSeparator, earlierDirectory.Path, laterDirectory.Path));
+
+        await Assert.That(tables.WdlTableCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Probe_CorruptedTable_Fails()
     {
         using var directory = new TempDirectory();

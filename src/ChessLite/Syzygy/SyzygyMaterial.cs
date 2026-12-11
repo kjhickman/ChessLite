@@ -32,7 +32,7 @@ internal sealed class SyzygyMaterial
             blackCounts[piece]++;
         }
 
-        Name = $"K{PieceLetters(white)}vK{PieceLetters(black)}";
+        Name = NameOf(white, black);
         Key = KeyOf(whiteCounts, blackCounts);
         MirroredKey = KeyOf(blackCounts, whiteCounts);
         PieceCount = 2 + white.Length + black.Length;
@@ -106,14 +106,15 @@ internal sealed class SyzygyMaterial
 
     public static IEnumerable<SyzygyMaterial> AllTables()
     {
+        var pieceListsByCount = SortedPieceListsByCount();
         for (var whiteCount = 1; whiteCount <= MaxNonKingPieces; whiteCount++)
         {
             var maxBlackCount = Math.Min(whiteCount, MaxNonKingPieces - whiteCount);
             for (var blackCount = 0; blackCount <= maxBlackCount; blackCount++)
             {
-                foreach (var white in SortedPieceLists(whiteCount))
+                foreach (var white in pieceListsByCount[whiteCount])
                 {
-                    foreach (var black in SortedPieceLists(blackCount))
+                    foreach (var black in pieceListsByCount[blackCount])
                     {
                         if (whiteCount > blackCount || white.AsSpan().SequenceCompareTo(black) <= 0)
                         {
@@ -125,27 +126,46 @@ internal sealed class SyzygyMaterial
         }
     }
 
-    private static List<int[]> SortedPieceLists(int count)
+    private static List<int[]>[] SortedPieceListsByCount()
     {
-        List<int[]> lists = [[]];
-        for (var length = 0; length < count; length++)
+        var listsByCount = new List<int[]>[MaxNonKingPieces + 1];
+        listsByCount[0] = [[]];
+        for (var count = 1; count <= MaxNonKingPieces; count++)
         {
-            List<int[]> longer = [];
-            foreach (var list in lists)
+            List<int[]> lists = [];
+            foreach (var shorter in listsByCount[count - 1])
             {
-                for (var piece = length == 0 ? Queen : list[^1]; piece <= Pawn; piece++)
+                for (var piece = count == 1 ? Queen : shorter[^1]; piece <= Pawn; piece++)
                 {
-                    longer.Add([.. list, piece]);
+                    lists.Add([.. shorter, piece]);
                 }
             }
 
-            lists = longer;
+            listsByCount[count] = lists;
         }
 
-        return lists;
+        return listsByCount;
     }
 
-    private static string PieceLetters(int[] pieces) => string.Concat(pieces.Select(piece => PiecesByStrength[piece]));
+    private static string NameOf(int[] white, int[] black)
+    {
+        Span<char> name = stackalloc char[white.Length + black.Length + 3];
+        var length = 0;
+        name[length++] = 'K';
+        foreach (var piece in white)
+        {
+            name[length++] = PiecesByStrength[piece];
+        }
+
+        name[length++] = 'v';
+        name[length++] = 'K';
+        foreach (var piece in black)
+        {
+            name[length++] = PiecesByStrength[piece];
+        }
+
+        return new string(name);
+    }
 
     private static ulong KeyOf(ReadOnlySpan<int> whiteCounts, ReadOnlySpan<int> blackCounts)
     {
