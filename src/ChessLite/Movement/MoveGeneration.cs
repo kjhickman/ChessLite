@@ -59,7 +59,6 @@ internal static class MoveGeneration
         var empty = ~occupied;
         var kingSquare = position.KingSquare(us);
         var checkers = ComputeCheckersAndPins(position, kingSquare, us, out var pinned);
-        var kingDanger = AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent);
         var promotionRank = us == PlayerColor.White ? Constants.Rank8 : Constants.Rank1;
 
         var capturableEnemyPieces = them & ~enemyKing;
@@ -68,6 +67,16 @@ internal static class MoveGeneration
         Bitboard quietPromotionSquares = (selection & MoveSelection.QuietPromotions) != 0 ? empty & promotionRank : 0;
         var pieceSquares = captureSquares | quietSquares;
         var pawnSquares = captureSquares | (quietSquares & ~promotionRank) | quietPromotionSquares;
+        var kingHasDestination = (AttackTables.KingAttacks[(int)kingSquare] & pieceSquares).IsNotEmpty();
+        var castles = checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, us);
+        if (castles && !kingHasDestination)
+        {
+            castles = HasOpenCastlePath(position, us, occupied);
+        }
+
+        Bitboard kingDanger = kingHasDestination || castles
+            ? AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent)
+            : ulong.MaxValue;
 
         if ((checkers & (checkers - 1)) != 0)
         {
@@ -126,7 +135,7 @@ internal static class MoveGeneration
         count = AddMoves(position, moves, count, kingSquare, AttackTables.KingAttacks[(int)kingSquare] & pieceSquares & ~kingDanger, them,
             PieceType.Of(us, PieceKind.King));
 
-        if (checkers.IsEmpty() && (selection & MoveSelection.Quiets) != 0 && HoldsCastlingRight(position, us))
+        if (castles)
         {
             count = GenerateCastling(position, moves, count, us, occupied, kingDanger);
         }
@@ -777,20 +786,33 @@ internal static class MoveGeneration
         Bitboard occupied,
         Bitboard kingDanger)
     {
-        if (!position.CastlingRights.Contains(right))
+        if (!IsCastlePathOpen(position, right, occupied))
         {
             return count;
         }
 
         ref readonly var path = ref position.CastlingLayout.GetCastlePath(right);
-        if (occupied.DoesNotIntersect(path.MustBeEmpty)
-            && kingDanger.DoesNotIntersect(path.MustBeSafe)
-            && !IsCastlingRookAShield(position, us, path.ShieldedFrom))
+        if (kingDanger.DoesNotIntersect(path.MustBeSafe) && !IsCastlingRookAShield(position, us, path.ShieldedFrom))
         {
             return MoveBatch.Write(moves, count, path.Castle);
         }
 
         return count;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool HasOpenCastlePath(Position position, PlayerColor us, Bitboard occupied)
+    {
+        return us == PlayerColor.White
+            ? IsCastlePathOpen(position, CastlingRights.WhiteKingside, occupied) || IsCastlePathOpen(position, CastlingRights.WhiteQueenside, occupied)
+            : IsCastlePathOpen(position, CastlingRights.BlackKingside, occupied) || IsCastlePathOpen(position, CastlingRights.BlackQueenside, occupied);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsCastlePathOpen(Position position, CastlingRights right, Bitboard occupied)
+    {
+        return position.CastlingRights.Contains(right)
+            && occupied.DoesNotIntersect(position.CastlingLayout.GetCastlePath(right).MustBeEmpty);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
