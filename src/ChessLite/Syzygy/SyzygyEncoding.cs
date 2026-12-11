@@ -3,9 +3,24 @@ namespace ChessLite.Syzygy;
 internal sealed class SyzygyEncoding
 {
     public const int MaxPieces = 7;
+    public const int RankMirror = 0x38;
 
+    private const int FileMirror = 0x07;
+    private const int FilesEToH = 0x04;
+    private const int Ranks5To8 = 0x20;
     private const int KingPairPlacements = 462;
-    private const int ThreeUniquePiecePlacements = 31332;
+    private const int FirstPieceSquaresOffDiagonal = 6;
+    private const int FirstPieceSquaresOnDiagonal = 4;
+    private const int SecondPieceSquares = 63;
+    private const int ThirdPieceSquares = 62;
+    private const int SquaresBelowDiagonal = 28;
+    private const int SecondDiagonalSquares = 7;
+    private const int ThirdDiagonalSquares = 6;
+    private const int FirstPieceOffDiagonalPlacements = FirstPieceSquaresOffDiagonal * SecondPieceSquares * ThirdPieceSquares;
+    private const int SecondPieceOffDiagonalPlacements = FirstPieceSquaresOnDiagonal * SquaresBelowDiagonal * ThirdPieceSquares;
+    private const int ThirdPieceOffDiagonalPlacements = FirstPieceSquaresOnDiagonal * SecondDiagonalSquares * SquaresBelowDiagonal;
+    private const int AllOnDiagonalPlacements = FirstPieceSquaresOnDiagonal * SecondDiagonalSquares * ThirdDiagonalSquares;
+    private const int ThreeUniquePiecePlacements = FirstPieceOffDiagonalPlacements + SecondPieceOffDiagonalPlacements + ThirdPieceOffDiagonalPlacements + AllOnDiagonalPlacements;
 
     private static readonly long[,] Binomial = CreateBinomial();
     private static readonly long[,] LeadingPawnIndex = new long[6, 24];
@@ -258,7 +273,7 @@ internal sealed class SyzygyEncoding
         }
     }
 
-    public static int LeadingPawnFile(Span<int> squares, int leadingPawns)
+    public static int MoveLeadingPawnToFront(Span<int> squares, int leadingPawns)
     {
         for (var i = 1; i < leadingPawns; i++)
         {
@@ -271,14 +286,14 @@ internal sealed class SyzygyEncoding
         return FileToFile[squares[0] & 7];
     }
 
-    public long Encode(Span<int> squares, SyzygyMaterial material)
+    public long NormalizeAndEncode(Span<int> squares, SyzygyMaterial material)
     {
         var pieceCount = material.PieceCount;
-        if ((squares[0] & 0x04) != 0)
+        if ((squares[0] & FilesEToH) != 0)
         {
             for (var i = 0; i < pieceCount; i++)
             {
-                squares[i] ^= 0x07;
+                squares[i] ^= FileMirror;
             }
         }
 
@@ -315,7 +330,7 @@ internal sealed class SyzygyEncoding
         }
         else
         {
-            index = EncodeLeadingPieces(squares, material) * _factors[0];
+            index = NormalizeAndEncodeLeadingPieces(squares, material) * _factors[0];
             placed = material.OnlyKingsAreUnique ? 2 : 3;
         }
 
@@ -364,14 +379,14 @@ internal sealed class SyzygyEncoding
         return true;
     }
 
-    private static long EncodeLeadingPieces(Span<int> squares, SyzygyMaterial material)
+    private static long NormalizeAndEncodeLeadingPieces(Span<int> squares, SyzygyMaterial material)
     {
         var pieceCount = material.PieceCount;
-        if ((squares[0] & 0x20) != 0)
+        if ((squares[0] & Ranks5To8) != 0)
         {
             for (var i = 0; i < pieceCount; i++)
             {
-                squares[i] ^= 0x38;
+                squares[i] ^= RankMirror;
             }
         }
 
@@ -405,20 +420,34 @@ internal sealed class SyzygyEncoding
 
         if (OffDiagonalSide(squares[0]) != 0)
         {
-            return Triangle[squares[0]] * 63 * 62 + (squares[1] - after1) * 62 + (squares[2] - after2);
+            return Triangle[squares[0]] * SecondPieceSquares * ThirdPieceSquares
+                + (squares[1] - after1) * ThirdPieceSquares
+                + (squares[2] - after2);
         }
 
         if (OffDiagonalSide(squares[1]) != 0)
         {
-            return 6 * 63 * 62 + Diag[squares[0]] * 28 * 62 + Lower[squares[1]] * 62 + squares[2] - after2;
+            return FirstPieceOffDiagonalPlacements
+                + Diag[squares[0]] * SquaresBelowDiagonal * ThirdPieceSquares
+                + Lower[squares[1]] * ThirdPieceSquares
+                + (squares[2] - after2);
         }
 
         if (OffDiagonalSide(squares[2]) != 0)
         {
-            return 6 * 63 * 62 + 4 * 28 * 62 + Diag[squares[0]] * 7 * 28 + (Diag[squares[1]] - after1) * 28 + Lower[squares[2]];
+            return FirstPieceOffDiagonalPlacements
+                + SecondPieceOffDiagonalPlacements
+                + Diag[squares[0]] * SecondDiagonalSquares * SquaresBelowDiagonal
+                + (Diag[squares[1]] - after1) * SquaresBelowDiagonal
+                + Lower[squares[2]];
         }
 
-        return 6 * 63 * 62 + 4 * 28 * 62 + 4 * 7 * 28 + Diag[squares[0]] * 7 * 6 + (Diag[squares[1]] - after1) * 6 + (Diag[squares[2]] - after2);
+        return FirstPieceOffDiagonalPlacements
+            + SecondPieceOffDiagonalPlacements
+            + ThirdPieceOffDiagonalPlacements
+            + Diag[squares[0]] * SecondDiagonalSquares * ThirdDiagonalSquares
+            + (Diag[squares[1]] - after1) * ThirdDiagonalSquares
+            + (Diag[squares[2]] - after2);
     }
 
     private static long GroupIndex(Span<int> squares, int start, int end, int squareOffset)
