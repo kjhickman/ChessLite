@@ -20,7 +20,7 @@ public sealed class SyzygyTablebases : IDisposable
     /// <summary>
     /// The number of root moves <see cref="TryProbeRoot"/> can write, equal to the maximum number of legal moves in any position.
     /// </summary>
-    public const int MaxRootMoves = MoveGeneration.MaxLegalMoves;
+    public const int MaxRootMoves = Move.MaxLegalMoves;
 
     private const string NoPath = "<empty>";
     private const string WdlSuffix = ".rtbw";
@@ -191,7 +191,7 @@ public sealed class SyzygyTablebases : IDisposable
         }
 
         var probeGame = game.Clone();
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = probeGame.WriteLegalMoves(moves);
         if (moveCount == 0)
         {

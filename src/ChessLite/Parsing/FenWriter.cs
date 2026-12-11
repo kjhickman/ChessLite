@@ -14,7 +14,7 @@ internal static class FenWriter
         var length = 0;
         AppendPiecePlacement(fen, ref length, position);
         fen[length++] = ' ';
-        fen[length++] = position.WhiteToMove ? 'w' : 'b';
+        fen[length++] = position.SideToMove == PlayerColor.White ? 'w' : 'b';
         fen[length++] = ' ';
         AppendCastlingRights(fen, ref length, position);
         fen[length++] = ' ';

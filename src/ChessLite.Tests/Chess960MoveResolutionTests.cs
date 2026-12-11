@@ -62,7 +62,7 @@ public class Chess960MoveResolutionTests
     {
         var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1));
 
-        game.MakeMove(Move.CreateShortCastle(isWhite: true));
+        game.MakeMove(Move.CreateShortCastle(PlayerColor.White));
 
         await Assert.That(Fen.Format(game.Position)).IsEqualTo("4k3/8/8/8/8/8/8/5RK1 b - - 1 1");
         await Assert.That(game.GetMoveHistory()).IsEquivalentTo([Move.CreateCastle(Square.e1, Square.g1)]);

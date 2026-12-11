@@ -157,13 +157,13 @@ internal abstract unsafe class SyzygyTable : IDisposable
     {
         if (Material.IsSymmetric)
         {
-            flip = !position.WhiteToMove;
+            flip = position.SideToMove == PlayerColor.Black;
             blackSide = false;
         }
         else
         {
             flip = key != Material.Key;
-            blackSide = position.WhiteToMove == flip;
+            blackSide = (position.SideToMove == PlayerColor.White) == flip;
         }
     }
 

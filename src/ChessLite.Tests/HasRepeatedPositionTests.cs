@@ -153,8 +153,8 @@ public class HasRepeatedPositionTests
     private static Game PlayRandomGame(Random random)
     {
         var game = new Game();
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
-        Span<Move> reversible = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
+        Span<Move> reversible = stackalloc Move[Move.MaxLegalMoves];
 
         for (var ply = 0; ply < RandomGameMaxPlies; ply++)
         {

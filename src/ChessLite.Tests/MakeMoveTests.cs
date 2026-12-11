@@ -19,7 +19,7 @@ public class MakeMoveTests
         var position = game.Position;
         var originalHash = position.ZobristHash;
 
-        var moves = new Move[MoveGeneration.MaxLegalMoves];
+        var moves = new Move[Move.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
 
         for (var i = 0; i < moveCount; i++)
@@ -68,7 +68,7 @@ public class MakeMoveTests
 
         game.MakeNullMove();
 
-        await Assert.That(position.WhiteToMove).IsTrue();
+        await Assert.That(position.SideToMove).IsEqualTo(PlayerColor.White);
         await Assert.That(position.EnPassantTarget).IsEqualTo(Square.None);
         await Assert.That(position.HalfmoveClock).IsEqualTo(0);
         await Assert.That(position.FullmoveNumber).IsEqualTo(2);

@@ -164,8 +164,8 @@ internal static class FenParser
 
         switch (activeColor[0])
         {
-            case 'w': setup.WhiteToMove = true; return true;
-            case 'b': setup.WhiteToMove = false; return true;
+            case 'w': setup.SideToMove = PlayerColor.White; return true;
+            case 'b': setup.SideToMove = PlayerColor.Black; return true;
             default: return false;
         }
     }

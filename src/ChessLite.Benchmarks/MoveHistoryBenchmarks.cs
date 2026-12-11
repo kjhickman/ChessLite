@@ -22,7 +22,7 @@ public class MoveHistoryBenchmarks
     public void Setup()
     {
         _game = new Game();
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
 
         for (var i = 0; i < HistoryScenario.MoveCount; i++)
         {

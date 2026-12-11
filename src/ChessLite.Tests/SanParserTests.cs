@@ -77,7 +77,7 @@ public class SanParserTests
 
     private static Move[] LegalMoves(Position position)
     {
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return moves[..MoveGeneration.GenerateLegalMoves(position, moves)].ToArray();
     }
 
@@ -213,12 +213,12 @@ file static class LegalMoveFilter
         var startIndex = 0;
         if (IsPieceLetter(cleaned[0], out var pieceLetter))
         {
-            pieceType = GetPieceType(pieceLetter, position.WhiteToMove);
+            pieceType = GetPieceType(pieceLetter, position.SideToMove == PlayerColor.White);
             startIndex = 1;
         }
         else
         {
-            pieceType = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
+            pieceType = position.SideToMove == PlayerColor.White ? PieceType.WhitePawn : PieceType.BlackPawn;
         }
 
         var destinationSpan = cleaned[^2..];
@@ -259,22 +259,22 @@ file static class LegalMoveFilter
             throw new ArgumentException("Invalid SAN disambiguation.", nameof(san));
         }
 
-        if (promotion != PromotedPieceType.None && pieceType != (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn))
+        if (promotion != PromotedPieceType.None && pieceType != (position.SideToMove == PlayerColor.White ? PieceType.WhitePawn : PieceType.BlackPawn))
         {
             throw new ArgumentException("Invalid SAN promotion.", nameof(san));
         }
 
-        if (pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn) && !isCapture && disambiguation.Length > 0)
+        if (pieceType == (position.SideToMove == PlayerColor.White ? PieceType.WhitePawn : PieceType.BlackPawn) && !isCapture && disambiguation.Length > 0)
         {
             throw new ArgumentException("Invalid SAN pawn move.", nameof(san));
         }
 
-        if (pieceType == (position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn) && isCapture && disambiguation.Length == 0)
+        if (pieceType == (position.SideToMove == PlayerColor.White ? PieceType.WhitePawn : PieceType.BlackPawn) && isCapture && disambiguation.Length == 0)
         {
             throw new ArgumentException("Invalid SAN pawn capture.", nameof(san));
         }
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         var matches = 0;
         var matchedMove = Move.NullMove;
@@ -374,7 +374,7 @@ file static class LegalMoveFilter
 
     private static Move MatchCastleMove(Position position, SpecialMoveType castleType)
     {
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = MoveGeneration.GenerateLegalMoves(position, moves);
         for (var i = 0; i < moveCount; i++)
         {

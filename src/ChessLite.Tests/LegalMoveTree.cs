@@ -7,7 +7,7 @@ internal static class LegalMoveTree
 {
     internal static int VisitPositions(Game game, int depth, Action<ReadOnlySpan<Move>> visit)
     {
-        Span<Move> buffer = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> buffer = stackalloc Move[Move.MaxLegalMoves];
         var legalMoves = buffer[..game.WriteLegalMoves(buffer)];
         visit(legalMoves);
         if (depth == 0)
@@ -34,7 +34,7 @@ internal static class LegalMoveTree
         string generator,
         List<string> mismatches)
     {
-        Span<Move> buffer = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> buffer = stackalloc Move[Move.MaxLegalMoves];
         var generated = buffer[..generate(buffer)];
         var expectedCount = 0;
         var allGenerated = true;

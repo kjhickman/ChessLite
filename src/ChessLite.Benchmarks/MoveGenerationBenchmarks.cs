@@ -51,21 +51,21 @@ public class MoveGenerationBenchmarks
     [Benchmark]
     public int WriteLegalMoves()
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return _game.WriteLegalMoves(moves);
     }
 
     [Benchmark]
     public int WriteLegalTacticalMoves()
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return _game.WriteLegalTacticalMoves(moves);
     }
 
     [Benchmark]
     public int WriteLegalQuietMoves()
     {
-        Span<Move> moves = stackalloc Move[218];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         return _game.WriteLegalQuietMoves(moves);
     }
 

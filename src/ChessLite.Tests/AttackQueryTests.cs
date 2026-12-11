@@ -15,7 +15,7 @@ public class AttackQueryTests
     [Arguments(false, c3, e3)]
     public async Task GetPawnAttacks_FromCenter_ReturnsForwardDiagonals(bool isWhite, Square left, Square right)
     {
-        await Assert.That(Attacks.GetPawnAttacks(d4, isWhite)).IsEqualTo(Mask(left, right));
+        await Assert.That(Attacks.GetPawnAttacks(d4, isWhite ? PlayerColor.White : PlayerColor.Black)).IsEqualTo(Mask(left, right));
     }
 
     [Test]
@@ -27,7 +27,7 @@ public class AttackQueryTests
     [Arguments(h8, false, g7)]
     public async Task GetPawnAttacks_FromEdge_DoesNotWrap(Square square, bool isWhite, Square expected)
     {
-        await Assert.That(Attacks.GetPawnAttacks(square, isWhite)).IsEqualTo(expected.ToMask());
+        await Assert.That(Attacks.GetPawnAttacks(square, isWhite ? PlayerColor.White : PlayerColor.Black)).IsEqualTo(expected.ToMask());
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class AttackQueryTests
     [Arguments(d1, false)]
     public async Task GetPawnAttacks_FromPromotionRank_ReturnsEmpty(Square square, bool isWhite)
     {
-        await Assert.That(Attacks.GetPawnAttacks(square, isWhite).IsEmpty()).IsTrue();
+        await Assert.That(Attacks.GetPawnAttacks(square, isWhite ? PlayerColor.White : PlayerColor.Black).IsEmpty()).IsTrue();
     }
 
     [Test]
@@ -45,7 +45,7 @@ public class AttackQueryTests
     {
         Bitboard pawns = 0;
 
-        await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite).IsEmpty()).IsTrue();
+        await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite ? PlayerColor.White : PlayerColor.Black).IsEmpty()).IsTrue();
     }
 
     [Test]
@@ -53,15 +53,15 @@ public class AttackQueryTests
     [Arguments(false, 6, 5)]
     public async Task GetPawnAttacks_FromFullStartingRank_AttacksEntireNextRank(bool isWhite, int startingRank, int attackedRank)
     {
-        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(startingRank), isWhite))
+        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(startingRank), isWhite ? PlayerColor.White : PlayerColor.Black))
             .IsEqualTo(Bitboard.GetRankMask(attackedRank));
     }
 
     [Test]
     public async Task GetPawnAttacks_FromMultipleFiles_ReturnsCombinedAttacksWithoutWrapping()
     {
-        await Assert.That(Attacks.GetPawnAttacks(Mask(a2, c2, h4, a8), isWhite: true)).IsEqualTo(Mask(b3, d3, g5));
-        await Assert.That(Attacks.GetPawnAttacks(Mask(h7, f7, a4, h1), isWhite: false)).IsEqualTo(Mask(e6, g6, b3));
+        await Assert.That(Attacks.GetPawnAttacks(Mask(a2, c2, h4, a8), PlayerColor.White)).IsEqualTo(Mask(b3, d3, g5));
+        await Assert.That(Attacks.GetPawnAttacks(Mask(h7, f7, a4, h1), PlayerColor.Black)).IsEqualTo(Mask(e6, g6, b3));
     }
 
     [Test]
@@ -69,7 +69,7 @@ public class AttackQueryTests
     [Arguments(false, 0)]
     public async Task GetPawnAttacks_WithOnlyPromotionRankPawns_ReturnsEmpty(bool isWhite, int rank)
     {
-        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(rank), isWhite).IsEmpty()).IsTrue();
+        await Assert.That(Attacks.GetPawnAttacks(Bitboard.GetRankMask(rank), isWhite ? PlayerColor.White : PlayerColor.Black).IsEmpty()).IsTrue();
     }
 
     [Test]
@@ -94,11 +94,11 @@ public class AttackQueryTests
                 var square = (Square)i;
                 if (pawns.Intersects(square))
                 {
-                    expected |= Attacks.GetPawnAttacks(square, isWhite);
+                    expected |= Attacks.GetPawnAttacks(square, isWhite ? PlayerColor.White : PlayerColor.Black);
                 }
             }
 
-            await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite)).IsEqualTo(expected);
+            await Assert.That(Attacks.GetPawnAttacks(pawns, isWhite ? PlayerColor.White : PlayerColor.Black)).IsEqualTo(expected);
         }
     }
 
@@ -159,7 +159,7 @@ public class AttackQueryTests
     [Arguments((Square)64)]
     public async Task GetPieceAttacks_WithInvalidSquare_ThrowArgumentOutOfRangeException(Square square)
     {
-        await Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Attacks.GetPawnAttacks(square, true))?.ParamName).IsEqualTo(nameof(square));
+        await Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Attacks.GetPawnAttacks(square, PlayerColor.White))?.ParamName).IsEqualTo(nameof(square));
         await Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Attacks.GetKnightAttacks(square))?.ParamName).IsEqualTo(nameof(square));
         await Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Attacks.GetBishopAttacks(square, 0))?.ParamName).IsEqualTo(nameof(square));
         await Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Attacks.GetRookAttacks(square, 0))?.ParamName).IsEqualTo(nameof(square));
@@ -174,8 +174,8 @@ public class AttackQueryTests
         var white = Mask(b1, c1, d1, e1, f1, g1) | Bitboard.GetRankMask(1) | Bitboard.GetRankMask(2);
         var black = Mask(b8, c8, d8, e8, f8, g8) | Bitboard.GetRankMask(6) | Bitboard.GetRankMask(5);
 
-        await Assert.That(position.GetAttacks(forWhite: true)).IsEqualTo(white);
-        await Assert.That(position.GetAttacks(forWhite: false)).IsEqualTo(black);
+        await Assert.That(position.GetAttacks(PlayerColor.White)).IsEqualTo(white);
+        await Assert.That(position.GetAttacks(PlayerColor.Black)).IsEqualTo(black);
     }
 
     [Test]
@@ -185,8 +185,8 @@ public class AttackQueryTests
         var white = Mask(d1, f1, d2, e2, f2, d4, f4, c3, g3, c1, g1);
         var black = Mask(a7, b7, a8, b8, c8, d8, f8, g8, h8, e7, e6, e5, e4, e3, e2);
 
-        await Assert.That(position.GetAttacks(forWhite: true)).IsEqualTo(white);
-        await Assert.That(position.GetAttacks(forWhite: false)).IsEqualTo(black);
+        await Assert.That(position.GetAttacks(PlayerColor.White)).IsEqualTo(white);
+        await Assert.That(position.GetAttacks(PlayerColor.Black)).IsEqualTo(black);
     }
 
     [Test]
@@ -195,7 +195,7 @@ public class AttackQueryTests
         var position = Fen.Parse("R7/8/8/k7/8/8/8/7K b - - 0 1");
         var expected = Mask(b8, c8, d8, e8, f8, g8, h8, a7, a6, a5, g1, g2, h2);
 
-        await Assert.That(position.GetAttacks(forWhite: true)).IsEqualTo(expected);
+        await Assert.That(position.GetAttacks(PlayerColor.White)).IsEqualTo(expected);
     }
 
     [Test]
@@ -215,8 +215,8 @@ public class AttackQueryTests
     {
         var position = Fen.Parse(fen);
 
-        await Assert.That(position.IsSquareAttacked(d4, byWhite)).IsTrue();
-        await Assert.That(position.IsSquareAttacked(d4, !byWhite)).IsFalse();
+        await Assert.That(position.IsSquareAttacked(d4, byWhite ? PlayerColor.White : PlayerColor.Black)).IsTrue();
+        await Assert.That(position.IsSquareAttacked(d4, byWhite ? PlayerColor.Black : PlayerColor.White)).IsFalse();
     }
 
     [Test]
@@ -224,10 +224,10 @@ public class AttackQueryTests
     {
         var position = Fen.Parse("7k/3r4/8/3p4/8/2p5/1B6/K7 w - - 0 1");
 
-        await Assert.That(position.IsSquareAttacked(c3, byWhite: true)).IsTrue();
-        await Assert.That(position.IsSquareAttacked(d5, byWhite: false)).IsTrue();
-        await Assert.That(position.IsSquareAttacked(d4, byWhite: true)).IsFalse();
-        await Assert.That(position.IsSquareAttacked(d4, byWhite: false)).IsFalse();
+        await Assert.That(position.IsSquareAttacked(c3, PlayerColor.White)).IsTrue();
+        await Assert.That(position.IsSquareAttacked(d5, PlayerColor.Black)).IsTrue();
+        await Assert.That(position.IsSquareAttacked(d4, PlayerColor.White)).IsFalse();
+        await Assert.That(position.IsSquareAttacked(d4, PlayerColor.Black)).IsFalse();
     }
 
     [Test]
@@ -238,7 +238,7 @@ public class AttackQueryTests
     {
         var position = new Position();
 
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => position.IsSquareAttacked(square, byWhite: true));
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => position.IsSquareAttacked(square, PlayerColor.White));
 
         await Assert.That(exception?.ParamName).IsEqualTo(nameof(square));
     }
@@ -340,16 +340,16 @@ public class AttackQueryTests
         {
             var square = (Square)(i % 64);
             var isWhite = (i / 64) % 2 == 0;
-            attacks |= Attacks.GetPawnAttacks(square, isWhite)
-                | Attacks.GetPawnAttacks(position.WhitePawns, isWhite)
+            attacks |= Attacks.GetPawnAttacks(square, isWhite ? PlayerColor.White : PlayerColor.Black)
+                | Attacks.GetPawnAttacks(position.WhitePawns, isWhite ? PlayerColor.White : PlayerColor.Black)
                 | Attacks.GetKnightAttacks(square)
                 | Attacks.GetBishopAttacks(square, occupancy)
                 | Attacks.GetRookAttacks(square, occupancy)
                 | Attacks.GetQueenAttacks(square, occupancy)
                 | Attacks.GetKingAttacks(square)
-                | position.GetAttacks(isWhite)
+                | position.GetAttacks(isWhite ? PlayerColor.White : PlayerColor.Black)
                 | position.GetAttackersTo(square, occupancy);
-            if (position.IsSquareAttacked(square, isWhite))
+            if (position.IsSquareAttacked(square, isWhite ? PlayerColor.White : PlayerColor.Black))
             {
                 attacks |= square.ToMask();
             }

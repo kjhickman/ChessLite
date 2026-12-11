@@ -56,7 +56,7 @@ internal static class Zobrist
         hash ^= pos.CastlingLayout.GetCastlingKey(pos.CastlingRights);
         if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))
             hash ^= EnPassantKeys[(int)pos.EnPassantTarget];
-        if (!pos.WhiteToMove)
+        if (pos.SideToMove == PlayerColor.Black)
             hash ^= SideKey;
         return hash;
     }

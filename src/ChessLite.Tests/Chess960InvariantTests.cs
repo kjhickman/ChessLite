@@ -64,9 +64,9 @@ public class Chess960InvariantTests
 
             var before = game.Position.Clone();
             var fen = Fen.Format(before);
-            var legalMoves = new Move[MoveGeneration.MaxLegalMoves];
-            var tacticalMoves = new Move[MoveGeneration.MaxLegalMoves];
-            var quietMoves = new Move[MoveGeneration.MaxLegalMoves];
+            var legalMoves = new Move[Move.MaxLegalMoves];
+            var tacticalMoves = new Move[Move.MaxLegalMoves];
+            var quietMoves = new Move[Move.MaxLegalMoves];
             var legal = legalMoves.AsSpan(0, game.WriteLegalMoves(legalMoves)).ToArray();
             var tactical = tacticalMoves.AsSpan(0, game.WriteLegalTacticalMoves(tacticalMoves)).ToArray();
             var quiet = quietMoves.AsSpan(0, game.WriteLegalQuietMoves(quietMoves)).ToArray();
@@ -87,11 +87,14 @@ public class Chess960InvariantTests
                 }
 
                 var replay = new Game(before, historyCapacity: 1);
-                Expect(replay.TryMakeMove(move, out var replayDelta), label, "TryMakeMove rejects the generated move");
+                var made = replay.TryMakeMove(move);
+                var replayDelta = made ? MoveDelta.From(replay.LastMove) : MoveDelta.Empty;
+                Expect(made, label, "TryMakeMove rejects the generated move");
 
-                game.MakeMoveUnchecked(move, out var delta);
+                game.MakeMoveUnchecked(move);
+                var delta = MoveDelta.From(game.LastMove);
                 var after = game.Position;
-                var mover = after.WhiteToMove ? after.BlackKing : after.WhiteKing;
+                var mover = after.SideToMove == PlayerColor.White ? after.BlackKing : after.WhiteKing;
                 Expect(DescribeDifference(after, after.ToSetup().Build()), label, "differs from a position built from scratch");
                 Expect(DescribeDifference(replay.Position, after), label, "TryMakeMove lands in another position");
                 Expect(replayDelta == delta, label, "TryMakeMove reports another delta");
@@ -104,7 +107,8 @@ public class Chess960InvariantTests
 
                 Walk(depth - 1);
 
-                game.UndoMove(out var undoDelta);
+                var undoDelta = MoveDelta.From(game.LastMove).Reverse();
+                game.UndoMove();
                 Expect(undoDelta.Removed == delta.Added && undoDelta.Added == delta.Removed, label, "undo delta is not the reverse");
                 Expect(DescribeDifference(game.Position, before), label, "undo does not restore the position");
             }
@@ -204,7 +208,7 @@ public class Chess960InvariantTests
                 return "PawnKey";
             }
 
-            if (actual.WhiteToMove != expected.WhiteToMove
+            if (actual.SideToMove != expected.SideToMove
                 || actual.EnPassantTarget != expected.EnPassantTarget
                 || actual.HalfmoveClock != expected.HalfmoveClock
                 || actual.FullmoveNumber != expected.FullmoveNumber)

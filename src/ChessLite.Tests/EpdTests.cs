@@ -26,7 +26,7 @@ public class EpdTests
         await Assert.That(record.Operations["hmvc"]).IsEqualTo("0");
         await Assert.That(record.Operations["fmvn"]).IsEqualTo("1");
         await Assert.That(record.Operations["c0"]).IsEqualTo("open");
-        await Assert.That(record.Position.WhiteToMove).IsFalse();
+        await Assert.That(record.Position.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
     [Test]

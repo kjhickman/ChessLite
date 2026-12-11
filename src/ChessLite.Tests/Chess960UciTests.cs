@@ -41,7 +41,7 @@ public class Chess960UciTests
             Move.CreateDoublePawnPush(Square.e2, Square.e4, PieceType.WhitePawn),
             Move.CreatePromotion(Square.e7, Square.e8, PieceType.WhitePawn, PromotedPieceType.Queen),
             Move.CreatePromotion(Square.a7, Square.b8, PieceType.WhitePawn, PieceType.BlackKnight, PromotedPieceType.Knight),
-            Move.CreateEnPassant(Square.e5, Square.d6, isWhite: true),
+            Move.CreateEnPassant(Square.e5, Square.d6, PlayerColor.White),
             Move.CreateQuiet(Square.b1, Square.c1, PieceType.WhiteKing),
         ];
 
@@ -83,9 +83,11 @@ public class Chess960UciTests
     {
         var game = new Game(Fen.Parse(KingOnG1));
         var expected = new Game(Fen.Parse(KingOnG1));
-        expected.MakeMove(Move.CreateCastle(Square.g1, Square.h1), out var expectedDelta);
+        expected.MakeMove(Move.CreateCastle(Square.g1, Square.h1));
+        var expectedDelta = MoveDelta.From(expected.LastMove);
 
-        game.MakeUciMove("g1h1", chess960: true, out var delta);
+        game.MakeUciMove("g1h1", chess960: true);
+        var delta = MoveDelta.From(game.LastMove);
 
         await Assert.That(delta).IsEqualTo(expectedDelta);
         await Assert.That(game.Position.ZobristHash).IsEqualTo(expected.Position.ZobristHash);
@@ -99,7 +101,7 @@ public class Chess960UciTests
         var game = new Game(Fen.Parse(OrthodoxRooks));
 
         var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci, chess960));
-        var exceptionWithDelta = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci, chess960, out _));
+        var exceptionWithDelta = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci, chess960));
 
         await Assert.That(exception).IsNotNull();
         await Assert.That(exceptionWithDelta).IsNotNull();

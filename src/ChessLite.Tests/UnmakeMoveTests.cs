@@ -40,7 +40,7 @@ public class UnmakeMoveTests
         const string fen = "r1bn1b1r/ppq1kppp/4pn2/1B6/3P4/1QN2N2/PP3PPP/R1B2RK1 b - - 8 11";
         var game = new Game(Fen.Parse(fen));
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
         var containsIllegalKingMove = false;
 
@@ -61,7 +61,7 @@ public class UnmakeMoveTests
         game.MakeUciMove("c6d8");
         game.MakeNullMove();
 
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = game.WriteLegalMoves(moves);
         var containsIllegalKingMove = false;
 

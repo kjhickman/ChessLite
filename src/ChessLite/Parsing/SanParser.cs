@@ -74,9 +74,9 @@ internal static class SanParser
             token = token[..^1];
         }
 
-        var pawn = position.WhiteToMove ? PieceType.WhitePawn : PieceType.BlackPawn;
+        var pawn = position.SideToMove == PlayerColor.White ? PieceType.WhitePawn : PieceType.BlackPawn;
         var pieceType = pawn;
-        if (!token.IsEmpty && Notation.TryParseSanPiece(token[0], position.WhiteToMove, out var piece))
+        if (!token.IsEmpty && Notation.TryParseSanPiece(token[0], position.SideToMove == PlayerColor.White, out var piece))
         {
             pieceType = piece;
             token = token[1..];
@@ -257,8 +257,8 @@ internal static class SanParser
     private static bool TryMatchCastle(Position position, SpecialMoveType castleType, out Move move, out SanError error)
     {
         var right = castleType == SpecialMoveType.ShortCastle
-            ? (position.WhiteToMove ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside)
-            : (position.WhiteToMove ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside);
+            ? (position.SideToMove == PlayerColor.White ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside)
+            : (position.SideToMove == PlayerColor.White ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside);
         if (position.CastlingRights.Contains(right)
             && MoveGeneration.TryGetLegalCastle(position, position.CastlingLayout.GetCastlePath(right).Castle, out move))
         {

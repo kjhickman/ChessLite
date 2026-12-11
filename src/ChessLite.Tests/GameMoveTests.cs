@@ -16,7 +16,7 @@ public class GameMoveTests
         await Assert.That(game.Position.WhitePawns.Intersects(Square.e2)).IsFalse();
         await Assert.That(game.Position.WhitePawns.Intersects(Square.e4)).IsTrue();
         await Assert.That(game.Position.EnPassantTarget).IsEqualTo(Square.e3);
-        await Assert.That(game.Position.WhiteToMove).IsFalse();
+        await Assert.That(game.Position.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
     [Test]
@@ -31,7 +31,7 @@ public class GameMoveTests
 
         await Assert.That(game.Position.WhiteQueens.Intersects(Square.h5)).IsTrue();
         await Assert.That(game.IsInCheck()).IsTrue();
-        await Assert.That(game.Position.WhiteToMove).IsFalse();
+        await Assert.That(game.Position.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class GameMoveTests
 
         game.MakeSanMove("Kg1");
 
-        await Assert.That(game.GetMoveHistory()).IsEquivalentTo([Move.CreateShortCastle(isWhite: true)]);
+        await Assert.That(game.GetMoveHistory()).IsEquivalentTo([Move.CreateShortCastle(PlayerColor.White)]);
     }
 
     [Test]
@@ -74,7 +74,7 @@ public class GameMoveTests
         await Assert.That(game.Position.WhitePawns.Intersects(Square.e2)).IsFalse();
         await Assert.That(game.Position.WhitePawns.Intersects(Square.e4)).IsTrue();
         await Assert.That(game.Position.EnPassantTarget).IsEqualTo(Square.e3);
-        await Assert.That(game.Position.WhiteToMove).IsFalse();
+        await Assert.That(game.Position.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
     [Test]
@@ -117,7 +117,7 @@ public class GameMoveTests
         var game = new Game();
         Span<Move> moves = stackalloc Move[4];
 
-        var count = game.WriteLegalMovesFrom(Square.e2, moves);
+        var count = game.Position.WriteLegalMovesFrom(Square.e2, moves);
         var writtenMoves = moves[..count].ToArray();
 
         await Assert.That(count).IsEqualTo(2);
@@ -208,7 +208,7 @@ public class GameMoveTests
     public async Task WriteLegalMoves_WhenKingsAreAdjacent_DoesNotGenerateKingCapture()
     {
         var game = new Game(Fen.Parse("8/8/8/8/8/8/4k3/4K3 w - - 0 1"));
-        Span<Move> moves = stackalloc Move[MoveGeneration.MaxLegalMoves];
+        Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
 
         var moveCount = game.WriteLegalMoves(moves);
 

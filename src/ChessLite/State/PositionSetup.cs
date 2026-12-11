@@ -305,7 +305,7 @@ public sealed class PositionSetup
 
         position = BuildUnchecked();
         Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxPseudoLegalMoves];
-        if (MoveGeneration.GenerateLegalMoves(position, legalMoves) > MoveGeneration.MaxLegalMoves)
+        if (MoveGeneration.GenerateLegalMoves(position, legalMoves) > Move.MaxLegalMoves)
         {
             errors = PositionValidationError.TooManyLegalMoves;
             position = null;
@@ -382,16 +382,16 @@ public sealed class PositionSetup
             return false;
         }
 
-        var expectedRank = WhiteToMove ? 5 : 2;
+        var expectedRank = SideToMove == PlayerColor.White ? 5 : 2;
         if (EnPassantTarget.GetRank() != expectedRank)
         {
             return false;
         }
 
         var occupied = _pieces.Occupied;
-        var pushedTo = WhiteToMove ? EnPassantTarget - 8 : EnPassantTarget + 8;
-        var pushedFrom = WhiteToMove ? EnPassantTarget + 8 : EnPassantTarget - 8;
-        var movedPawns = _pieces[PlayerColor.FromIsWhite(!WhiteToMove), PieceKind.Pawn];
+        var pushedTo = SideToMove == PlayerColor.White ? EnPassantTarget - 8 : EnPassantTarget + 8;
+        var pushedFrom = SideToMove == PlayerColor.White ? EnPassantTarget + 8 : EnPassantTarget - 8;
+        var movedPawns = _pieces[SideToMove.Opponent(), PieceKind.Pawn];
         return !occupied.Intersects(EnPassantTarget)
             && movedPawns.Intersects(pushedTo)
             && !occupied.Intersects(pushedFrom);

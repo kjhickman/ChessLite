@@ -192,7 +192,7 @@ public class GivesCheckTests
         await Assert.That(position.AllPieces).IsEqualTo(before.AllPieces);
         await Assert.That(position.WhitePieces).IsEqualTo(before.WhitePieces);
         await Assert.That(position.BlackPieces).IsEqualTo(before.BlackPieces);
-        await Assert.That(position.WhiteToMove).IsEqualTo(before.WhiteToMove);
+        await Assert.That(position.SideToMove).IsEqualTo(before.SideToMove);
         await Assert.That(position.HalfmoveClock).IsEqualTo(before.HalfmoveClock);
         await Assert.That(position.FullmoveNumber).IsEqualTo(before.FullmoveNumber);
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(before.LegalEnPassantTarget);
