@@ -1,33 +1,39 @@
-using ChessLite.Movement;
+using System.Diagnostics.CodeAnalysis;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
 internal static class PgnParser
 {
-    internal static PgnRecord Parse(ReadOnlySpan<char> pgn)
+    internal static bool TryParse(ReadOnlySpan<char> pgn, [NotNullWhen(true)] out PgnRecord? record, out PgnError error)
     {
         var headers = new Dictionary<string, string>(StringComparer.Ordinal);
         var index = 0;
-        PgnTagError error = default;
+        error = default;
         var status = PgnLexer.ReadTagSection(pgn, ref index, headers, ref error);
         if (status == PgnTagSectionStatus.UnclosedTag && error.IsNone)
         {
-            error = PgnLexer.InvalidTag;
+            error = PgnLexer.InvalidTag(pgn, index);
         }
 
         if (!error.IsNone)
         {
-            throw error.ToException();
+            record = null;
+            return false;
         }
 
-        return Build(headers, pgn, index);
+        return TryBuild(headers, pgn, index, out record, out error);
     }
 
-    internal static PgnRecord Build(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart)
+    internal static bool TryBuild(
+        Dictionary<string, string> headers,
+        ReadOnlySpan<char> pgn,
+        int movetextStart,
+        [NotNullWhen(true)] out PgnRecord? record,
+        out PgnError error)
     {
         var builder = new RecordBuilder(headers, pgn, movetextStart);
-        return builder.Build();
+        return builder.TryBuild(out record, out error);
     }
 
     private ref struct RecordBuilder
@@ -36,6 +42,7 @@ internal static class PgnParser
         private readonly Dictionary<string, string> _headers;
         private readonly Game _game;
         private PgnCommentBuilder _comments;
+        private PgnError _error;
         private int _index;
         private int _plies;
 
@@ -45,81 +52,117 @@ internal static class PgnParser
             _headers = headers;
             _game = new Game();
             _comments = default;
+            _error = default;
             _index = movetextStart;
             _plies = 0;
         }
 
-        internal PgnRecord Build()
+        internal bool TryBuild([NotNullWhen(true)] out PgnRecord? record, out PgnError error)
         {
-            var initialPosition = SetUpInitialPosition();
-            var movetextResult = ParseMoveText();
-            var result = NormalizeResult(movetextResult);
+            if (!TrySetUpInitialPosition(out var initialPosition)
+                || !TryParseMoveText(out var movetextResult)
+                || !TryNormalizeResult(movetextResult, out var result))
+            {
+                record = null;
+                error = _error;
+                return false;
+            }
+
             var mainline = _game.GetMoveHistory().ToArray();
-            return new PgnRecord(
+            record = new PgnRecord(
                 initialPosition,
                 _game.Position,
                 mainline,
                 _headers,
                 result,
                 _comments.ToArray(mainline.Length));
+            error = default;
+            return true;
         }
 
-        private Position SetUpInitialPosition()
+        private bool TrySetUpInitialPosition([NotNullWhen(true)] out Position? initialPosition)
         {
+            initialPosition = null;
             if (!_headers.TryGetValue("FEN", out var fen))
             {
                 _headers.Remove("SetUp");
-                return _game.Position.Clone();
+                initialPosition = _game.Position.Clone();
+                return true;
             }
 
-            _game.ResetPositionOwned(Fen.Parse(fen));
-            var initialPosition = _game.Position.Clone();
+            if (!FenParser.TryParse(fen, out var setup))
+            {
+                return Fail(PgnError.Syntax($"Invalid PGN FEN tag '{fen}'."));
+            }
+
+            if (!setup.TryBuild(out var position, out var positionErrors))
+            {
+                return Fail(PgnError.InvalidPosition(positionErrors));
+            }
+
+            _game.ResetPositionOwned(position);
+            initialPosition = position.Clone();
             PgnHeader.NormalizeSetUp(_headers, initialPosition);
-            return initialPosition;
+            return true;
         }
 
-        private PgnResult? ParseMoveText()
+        private bool TryParseMoveText(out PgnResult? result)
         {
+            result = null;
             while (true)
             {
                 var token = PgnLexer.Next(_pgn, ref _index);
                 switch (token.Kind)
                 {
                     case PgnTokenKind.End:
-                        return null;
+                        return true;
                     case PgnTokenKind.UnclosedComment:
-                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                        return FailAt("Unterminated PGN comment", token);
                     case PgnTokenKind.BraceComment or PgnTokenKind.LineComment:
                         AddComment(token.Body(_pgn));
                         break;
                     case PgnTokenKind.VariationStart:
-                        SkipVariation();
+                        if (!TrySkipVariation(token))
+                        {
+                            return false;
+                        }
+
                         break;
                     case PgnTokenKind.VariationEnd:
-                        throw new ArgumentException("Unexpected variation end.", nameof(_pgn));
+                        return FailAt("Unexpected PGN variation end", token);
                     case PgnTokenKind.OpenBracket:
-                        throw new ArgumentException("Unexpected tag in movetext.", nameof(_pgn));
+                        return FailAt("Unexpected PGN tag", token);
                     case PgnTokenKind.Result:
-                        ValidateEndOfRecord();
-                        return token.Result;
+                        result = token.Result;
+                        return TryValidateEndOfRecord(token);
                     case PgnTokenKind.Symbol:
-                        PlayMove(token.Body(_pgn));
+                        if (!TryPlayMove(token.Body(_pgn)))
+                        {
+                            return false;
+                        }
+
                         break;
                 }
             }
         }
 
-        private void PlayMove(ReadOnlySpan<char> symbol)
+        private bool TryPlayMove(ReadOnlySpan<char> symbol)
         {
-            var san = SanParser.TrimAnnotations(StripMoveNumber(symbol));
+            var written = StripMoveNumber(symbol);
+            var san = SanParser.TrimAnnotations(written);
             if (san.IsEmpty)
             {
-                return;
+                return true;
             }
 
-            var move = SanParser.MatchMove(_game.Position, san);
+            if (!SanParser.TryMatch(_game.Position, san, out var move, out var sanError))
+            {
+                return Fail(PgnError.Syntax($"SAN '{written}' at ply {_plies + 1} {SanParser.Describe(sanError)}."));
+            }
+
             _game.MakeMoveUnchecked(move);
             _plies++;
+            return true;
         }
 
         private void AddComment(ReadOnlySpan<char> text)
@@ -130,7 +173,7 @@ internal static class PgnParser
             }
         }
 
-        private void ValidateEndOfRecord()
+        private bool TryValidateEndOfRecord(PgnToken resultToken)
         {
             while (true)
             {
@@ -138,18 +181,19 @@ internal static class PgnParser
                 switch (token.Kind)
                 {
                     case PgnTokenKind.End:
-                        return;
+                        return true;
                     case PgnTokenKind.BraceComment or PgnTokenKind.LineComment:
                         break;
                     case PgnTokenKind.UnclosedComment:
-                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                        return FailAt("Unterminated PGN comment", token);
                     default:
-                        throw new ArgumentException("Unexpected content after PGN result.", nameof(_pgn));
+                        return Fail(PgnError.Syntax(
+                            $"Unexpected PGN text '{Text(token)}' after the result '{Text(resultToken)}'."));
                 }
             }
         }
 
-        private void SkipVariation()
+        private bool TrySkipVariation(PgnToken variationStart)
         {
             var depth = 1;
             while (true)
@@ -164,39 +208,55 @@ internal static class PgnParser
                         depth--;
                         if (depth == 0)
                         {
-                            return;
+                            return true;
                         }
 
                         break;
                     case PgnTokenKind.UnclosedComment:
-                        throw new ArgumentException("Unterminated PGN comment.", nameof(_pgn));
+                        return FailAt("Unterminated PGN comment", token);
                     case PgnTokenKind.End:
-                        throw new ArgumentException("Unterminated PGN variation.", nameof(_pgn));
+                        return FailAt("Unterminated PGN variation", variationStart);
                 }
             }
         }
 
-        private PgnResult NormalizeResult(PgnResult? movetextResult)
+        private bool TryNormalizeResult(PgnResult? movetextResult, out PgnResult result)
         {
             if (_headers.TryGetValue("Result", out var headerValue))
             {
-                if (!PgnResultCodec.TryParse(headerValue, out var headerResult))
+                if (!PgnResultCodec.TryParse(headerValue, out result))
                 {
-                    throw new ArgumentException("Invalid PGN result.", nameof(_pgn));
+                    return Fail(PgnError.Syntax($"Invalid PGN Result tag '{headerValue}'."));
                 }
 
-                if (movetextResult is not null && headerResult != movetextResult)
+                if (movetextResult is not null && result != movetextResult)
                 {
-                    throw new ArgumentException("PGN Result tag does not match the movetext result.", nameof(_pgn));
+                    return Fail(PgnError.Syntax(
+                        $"PGN Result tag '{headerValue}' does not match the movetext result '{PgnResultCodec.Format(movetextResult.Value)}'."));
                 }
 
-                return headerResult;
+                return true;
             }
 
-            var result = movetextResult ?? PgnResult.Unknown;
+            result = movetextResult ?? PgnResult.Unknown;
             _headers.Add("Result", PgnResultCodec.Format(result));
-            return result;
+            return true;
         }
+
+        private bool FailAt(string description, PgnToken token)
+        {
+            var where = _plies == 0 ? "before the first move" : $"after ply {_plies}";
+            return Fail(PgnError.Syntax($"{description} '{Text(token)}' {where}."));
+        }
+
+        private bool Fail(PgnError error)
+        {
+            _error = error;
+            return false;
+        }
+
+        private readonly ReadOnlySpan<char> Text(PgnToken token) =>
+            token.Kind == PgnTokenKind.UnclosedComment ? _pgn.Slice(token.Start, 1) : _pgn[token.Start..token.End];
 
         private static ReadOnlySpan<char> StripMoveNumber(ReadOnlySpan<char> token)
         {

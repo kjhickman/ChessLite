@@ -13,7 +13,7 @@ internal sealed class PgnGameReader
     private bool _openTag;
     private bool _previousLineBlank = true;
     private Dictionary<string, string> _headers = new(StringComparer.Ordinal);
-    private PgnTagError _tagError;
+    private PgnError _tagError;
 
     private enum GameState : byte
     {
@@ -180,7 +180,7 @@ internal sealed class PgnGameReader
         {
             if (_openTag && _tagError.IsNone)
             {
-                _tagError = PgnLexer.InvalidTag;
+                _tagError = PgnLexer.InvalidTag(_buffer.AsSpan(0, _length), _scan);
             }
 
             var text = new string(_buffer, _gameStart, end - _gameStart);

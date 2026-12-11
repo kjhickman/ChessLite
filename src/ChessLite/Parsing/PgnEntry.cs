@@ -17,9 +17,9 @@ public sealed class PgnEntry
     private readonly int _movetextStart;
     private readonly Dictionary<string, string> _rawHeaders;
     private readonly ReadOnlyDictionary<string, string> _headers;
-    private readonly PgnTagError _tagError;
+    private readonly PgnError _tagError;
 
-    internal PgnEntry(string text, int movetextStart, Dictionary<string, string> headers, PgnTagError tagError)
+    internal PgnEntry(string text, int movetextStart, Dictionary<string, string> headers, PgnError tagError)
     {
         _text = text;
         _movetextStart = movetextStart;
@@ -43,18 +43,20 @@ public sealed class PgnEntry
     /// Matches the game's moves and creates its record, with the same rules as <see cref="Pgn.Parse"/>.
     /// </summary>
     /// <returns>The game's record, whose <see cref="PgnRecord.Headers"/> are normalized.</returns>
-    /// <exception cref="ArgumentException">Thrown when the game's tags, movetext, or SAN moves are invalid.</exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the game's tags, movetext, or SAN moves are invalid, with a message as <see cref="Pgn.Parse"/> gives
+    /// and no <see cref="ArgumentException.ParamName"/>.
+    /// </exception>
     /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     public PgnRecord Parse()
     {
-        if (!_tagError.IsNone)
+        if (!TryBuild(out var record, out var error))
         {
-            throw _tagError.ToException();
+            throw error.ToException(paramName: null);
         }
 
-        var headers = new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
-        return PgnParser.Build(headers, _text, _movetextStart);
+        return record;
     }
 
     /// <summary>
@@ -62,22 +64,22 @@ public sealed class PgnEntry
     /// </summary>
     /// <param name="record">The game's record if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if the game parsed; otherwise, <c>false</c>.</returns>
+    /// <remarks>Does not throw.</remarks>
     public bool TryParse([NotNullWhen(true)] out PgnRecord? record)
     {
-        record = null;
+        return TryBuild(out record, out _);
+    }
+
+    private bool TryBuild([NotNullWhen(true)] out PgnRecord? record, out PgnError error)
+    {
         if (!_tagError.IsNone)
         {
+            record = null;
+            error = _tagError;
             return false;
         }
 
-        try
-        {
-            record = Parse();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        var headers = new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
+        return PgnParser.TryBuild(headers, _text, _movetextStart, out record, out error);
     }
 }
