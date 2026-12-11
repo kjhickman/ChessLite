@@ -201,7 +201,7 @@ internal static class SanParser
             return true;
         }
 
-        if (token.IsEmpty)
+        if (token.Length < 3 || !Notation.TryParseSquare(token[^3..^1], out _))
         {
             return true;
         }

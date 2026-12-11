@@ -119,6 +119,8 @@ public class TryParseSanMoveTests
     [Test]
     [Arguments(StartPosition, "", "SAN '' is not a SAN move.")]
     [Arguments(StartPosition, "Nf9", "SAN 'Nf9' has no valid destination square.")]
+    [Arguments(StartPosition, "Nb", "SAN 'Nb' has no valid destination square.")]
+    [Arguments(StartPosition, "NB", "SAN 'NB' has no valid destination square.")]
     [Arguments(StartPosition, "Nzf3", "SAN 'Nzf3' has an invalid origin file, rank, or square.")]
     [Arguments(StartPosition, "Nf3=Q", "SAN 'Nf3=Q' has an invalid promotion.")]
     [Arguments(StartPosition, "e4q", "SAN 'e4q' has an invalid promotion.")]
