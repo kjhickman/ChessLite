@@ -232,25 +232,24 @@ public class Game
     /// <summary>
     /// Gets the legal moves for the current position as a new array.
     /// </summary>
-    /// <returns>An array that holds exactly the legal moves. It does not change when the game changes later.</returns>
-    /// <remarks>
-    /// Generates the moves before it returns and allocates the array.
-    /// Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.
-    /// </remarks>
+    /// <returns>An array that holds exactly the legal moves.</returns>
+    /// <remarks>Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.</remarks>
     public Move[] GetLegalMoves() => Position.GetLegalMoves();
 
     /// <summary>
-    /// Gets the last move made and not yet undone, as it was matched to a legal move of the position it was played in.
+    /// Gets the last move made and not yet undone.
     /// </summary>
     /// <value>
-    /// The legal move that was played, or <see cref="Move.NullMove"/> when the last move was a null move
+    /// The move as the game played it, or <see cref="Move.NullMove"/> when the last move was a null move
     /// or the game has no move to undo.
     /// </value>
     /// <remarks>
-    /// A move passed to <see cref="MakeMove(Move)"/>, or written as UCI or SAN text, is matched to a legal move before it is played.
-    /// This is that legal move, so <see cref="MoveDelta.From(Move)"/> gives the piece changes of the move from it,
-    /// and <see cref="MoveDelta.Reverse"/> of that delta gives the piece changes of <see cref="UndoMove()"/>.
-    /// Read it before the undo.
+    /// <see cref="MakeMove(Move)"/>, <see cref="TryMakeMove(Move)"/> and the UCI and SAN methods match their input
+    /// to a legal move before they play it, and this property returns that legal move.
+    /// <see cref="MoveDelta.From(Move)"/> gives its piece changes, and <see cref="MoveDelta.Reverse"/> of that delta
+    /// gives the piece changes of <see cref="UndoMove()"/>.
+    /// Search code that calls <see cref="MakeMoveUnchecked(Move)"/> already holds the move, and passing that move
+    /// to <see cref="MoveDelta.From(Move)"/> is faster than reading it back here.
     /// </remarks>
     public Move LastMove => _history.LastMove;
 
