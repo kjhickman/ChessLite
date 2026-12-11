@@ -163,9 +163,9 @@ public class PositionQueryTests
     [Arguments(WhiteInCheckFen, true, false, false)]
     [Arguments(CheckmateFen, true, true, false)]
     [Arguments(StalemateFen, false, false, true)]
-    public async Task GetStatus_KnownPosition_ReportsCheckMateAndStalemate(string fen, bool inCheck, bool checkmate, bool stalemate)
+    public async Task GetPositionStatus_KnownPosition_ReportsCheckMateAndStalemate(string fen, bool inCheck, bool checkmate, bool stalemate)
     {
-        var status = Fen.Parse(fen).GetStatus();
+        var status = Fen.Parse(fen).GetPositionStatus();
 
         await Assert.That(status.IsInCheck).IsEqualTo(inCheck);
         await Assert.That(status.IsCheckmate).IsEqualTo(checkmate);

@@ -533,7 +533,7 @@ public class Game
     /// Gets status information that depends only on the current position.
     /// </summary>
     /// <returns>The current position status.</returns>
-    public PositionStatus GetPositionStatus() => Position.GetStatus();
+    public PositionStatus GetPositionStatus() => Position.GetPositionStatus();
 
     /// <summary>
     /// Gets the number of occurrences of the current position in the available repetition history.
