@@ -22,7 +22,7 @@ src/
 **Key architectural patterns**:
 
 - Bitboards for piece representation (little-endian: A1=0, H8=63)
-- Moves packed into 32-bit integers (see `src/ChessLite/Movement/Move.cs:15-26`)
+- Moves packed into 32-bit integers (see the offset constants in `src/ChessLite/Movement/Move.cs:23-29`)
 - `Span<T>` and `stackalloc` for zero-allocation move generation
 
 ## How to Work on ChessLite (HOW)
