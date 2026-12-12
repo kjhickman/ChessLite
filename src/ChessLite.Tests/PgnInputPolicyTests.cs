@@ -1,5 +1,6 @@
 using ChessLite.Parsing;
 using ChessLite.Primitives;
+using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
 
@@ -78,5 +79,66 @@ public class PgnInputPolicyTests
         var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'pgn')");
+    }
+
+    [Test]
+    [Arguments("\n")]
+    [Arguments("\r\n")]
+    [Arguments("\r")]
+    public async Task Parse_FirstColumnPercentOutsideBraceComments_SkipsEscapeLines(string newline)
+    {
+        const string source = """
+            % ignored before tags
+            [Event "50% bonus"]
+            % [Event "ignored between tags"]
+            [Site
+            % ignored inside a multiline tag
+            "London"]
+
+            1. e4 {book}
+            % {ignored in movetext
+            e5 1-0
+            % ignored after result
+            """;
+        var pgn = source.ReplaceLineEndings(newline);
+        var streamed = Pgn.ReadGames(new StringReader(pgn)).Single().Parse();
+
+        await Assert.That(streamed.Mainline.Select(move => move.ToString())).IsEquivalentTo(["e2e4", "e7e5"], CollectionOrdering.Matching);
+        await Assert.That(streamed.Headers["Event"]).IsEqualTo("50% bonus");
+        await Assert.That(streamed.Headers["Site"]).IsEqualTo("London");
+        await Assert.That(streamed.Result).IsEqualTo(PgnResult.WhiteWins);
+        await Assert.That(streamed.Comments).IsEquivalentTo(["book", null], CollectionOrdering.Matching);
+
+        var parsed = Pgn.TryParse(pgn, out var tried);
+        await Assert.That(parsed).IsTrue();
+        foreach (var record in new[] { tried!, Pgn.Parse(pgn) })
+        {
+            await Assert.That(record.Mainline).IsEquivalentTo(streamed.Mainline, CollectionOrdering.Matching);
+            await Assert.That(record.Headers.AsEnumerable()).IsEquivalentTo(streamed.Headers.AsEnumerable());
+            await Assert.That(record.Result).IsEqualTo(streamed.Result);
+            await Assert.That(record.Comments).IsEquivalentTo(streamed.Comments, CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Parse_FirstColumnPercentInsideBraceComment_KeepsTheComment()
+    {
+        const string pgn = "1. e4 {book\n% still a comment} e5 *";
+        var direct = Pgn.Parse(pgn);
+        var streamed = Pgn.ReadGames(new StringReader(pgn)).Single().Parse();
+
+        await Assert.That(direct.Comments[0]).IsEqualTo("book\n% still a comment");
+        await Assert.That(streamed.Comments[0]).IsEqualTo(direct.Comments[0]);
+        await Assert.That(streamed.Mainline).IsEquivalentTo(direct.Mainline, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(" % not an escape\n1. e4 *")]
+    [Arguments("1. e4 % not an escape\ne5 *")]
+    [Arguments("{before the game\n}% not an escape\n1. e4 *")]
+    public async Task TryParse_PercentBeyondFirstColumn_DoesNotSkipTheLine(string pgn)
+    {
+        await Assert.That(Pgn.TryParse(pgn, out _)).IsFalse();
+        await Assert.That(Pgn.ReadGames(new StringReader(pgn)).Single().TryParse(out _)).IsFalse();
     }
 }
