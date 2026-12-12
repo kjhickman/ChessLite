@@ -13,29 +13,46 @@ public readonly struct Bitboard : IEquatable<Bitboard>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Bitboard(ulong value) => _value = value;
 
+    /// <summary>Gets the 64 bits of the bitboard, with bit 0 for a1 and bit 63 for h8.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator ulong(Bitboard b) => b._value;
 
+    /// <summary>Creates a bitboard from 64 bits, with bit 0 for a1 and bit 63 for h8.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Bitboard(ulong value) => new(value);
 
+    /// <summary>Returns the squares set in either bitboard.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator |(Bitboard a, Bitboard b) => new(a._value | b._value);
 
+    /// <summary>Returns the squares set in both bitboards.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator &(Bitboard a, Bitboard b) => new(a._value & b._value);
 
+    /// <summary>Returns the squares set in exactly one of the bitboards.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator ^(Bitboard a, Bitboard b) => new(a._value ^ b._value);
 
+    /// <summary>Returns the squares not set in the bitboard.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Bitboard operator ~(Bitboard a) => new(~a._value);
 
+    /// <summary>Determines whether two bitboards have the same squares set.</summary>
     public static bool operator ==(Bitboard left, Bitboard right) => left.Equals(right);
+
+    /// <summary>Determines whether two bitboards differ in any square.</summary>
     public static bool operator !=(Bitboard left, Bitboard right) => !(left == right);
+
+    /// <inheritdoc />
     public bool Equals(Bitboard other) => _value == other._value;
+
+    /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Bitboard other && Equals(other);
+
+    /// <inheritdoc />
     public override int GetHashCode() => _value.GetHashCode();
+
+    /// <summary>Returns the 64 bits as binary digits, from h8 (bit 63) down to a1 (bit 0).</summary>
     public override string ToString() => Convert.ToString((long)_value, 2).PadLeft(64, '0');
 
     #region Helper methods
