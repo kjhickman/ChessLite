@@ -9,9 +9,10 @@ internal sealed class PgnGameReader
     private int _gameStart;
     private int _movetextOffset;
     private int _depth;
-    private bool _openComment;
+    private CommentState _comment;
     private bool _openTag;
     private bool _previousLineBlank = true;
+    private Queue<string?>? _heldLines;
     private Dictionary<string, string> _headers = new(StringComparer.Ordinal);
     private PgnError _tagError;
 
@@ -22,10 +23,17 @@ internal sealed class PgnGameReader
         Movetext,
     }
 
+    private enum CommentState : byte
+    {
+        Closed,
+        Open,
+        Held,
+    }
+
     internal static IEnumerable<PgnEntry> Read(TextReader reader)
     {
         var games = new PgnGameReader();
-        while (reader.ReadLine() is { } line)
+        while (games.NextLine(reader) is { } line)
         {
             if (games.IsEscapeLine(line))
             {
@@ -50,28 +58,91 @@ internal sealed class PgnGameReader
         }
     }
 
-    private bool IsEscapeLine(string line) => !_openComment && line.StartsWith('%');
+    private string? NextLine(TextReader reader)
+    {
+        while (true)
+        {
+            if (_heldLines is { Count: > 0 } heldLines && _comment != CommentState.Held)
+            {
+                return heldLines.Dequeue();
+            }
+
+            var line = reader.ReadLine();
+            if (_comment == CommentState.Closed || !HoldsBack(line))
+            {
+                return line;
+            }
+        }
+    }
+
+    private bool HoldsBack(string? line)
+    {
+        if (_comment == CommentState.Open)
+        {
+            if (!MayStartGame(line))
+            {
+                return false;
+            }
+
+            _comment = CommentState.Held;
+        }
+
+        var heldLines = _heldLines ??= new Queue<string?>();
+        var text = line.AsSpan();
+        var brace = text.IndexOfAny('{', '}');
+        if (brace >= 0 && text[brace] == '}')
+        {
+            _comment = CommentState.Open;
+            while (heldLines.TryDequeue(out var held))
+            {
+                Append(held);
+            }
+
+            return false;
+        }
+
+        var abandonsComment = line is null || brace >= 0 || (heldLines.Count > 0 && MayStartGame(line));
+        heldLines.Enqueue(line);
+        if (abandonsComment)
+        {
+            _comment = CommentState.Closed;
+            _previousLineBlank = true;
+        }
+        else
+        {
+            _previousLineBlank = text.TrimStart().IsEmpty;
+        }
+
+        return true;
+    }
+
+    private bool MayStartGame(string? line)
+    {
+        var content = line.AsSpan().TrimStart();
+        return _previousLineBlank && content.StartsWith('[') && !content.StartsWith("[%");
+    }
+
+    private bool IsEscapeLine(string line) => _comment == CommentState.Closed && line.StartsWith('%');
 
     private PgnEntry? EndGameBeforeTagLine(string line)
     {
         var content = line.AsSpan().TrimStart();
-        var startsTagSection = content.StartsWith('[') && !(_openComment && content.StartsWith("[%"));
-        var atTopLevel = _state == GameState.Movetext && _depth == 0 && !_openComment;
+        var startsTagSection = _comment == CommentState.Closed && content.StartsWith('[');
+        var atTopLevel = _state == GameState.Movetext && _depth == 0;
         var endsGame = startsTagSection && (_previousLineBlank || atTopLevel);
         _previousLineBlank = content.IsEmpty;
         return endsGame ? TakeGame(_length) : null;
     }
 
-    private void Append(string line)
+    private void Append(ReadOnlySpan<char> text)
     {
-        var text = line.AsSpan();
-        if (_openComment)
+        if (_comment == CommentState.Open)
         {
             var close = text.IndexOf('}');
-            _openComment = close < 0;
+            _comment = close < 0 ? CommentState.Open : CommentState.Closed;
             if (_state == GameState.Seeking)
             {
-                if (_openComment)
+                if (close < 0)
                 {
                     return;
                 }
@@ -107,7 +178,7 @@ internal sealed class PgnGameReader
 
     private PgnEntry? ScanToGameEnd()
     {
-        if (_openComment)
+        if (_comment != CommentState.Closed)
         {
             return null;
         }
@@ -134,7 +205,7 @@ internal sealed class PgnGameReader
                 case PgnTokenKind.End:
                     return null;
                 case PgnTokenKind.UnclosedComment:
-                    _openComment = true;
+                    _comment = CommentState.Open;
                     if (_state == GameState.Seeking)
                     {
                         _scan = _length;
@@ -193,7 +264,7 @@ internal sealed class PgnGameReader
         _state = GameState.Seeking;
         _scan = end;
         _depth = 0;
-        _openComment = false;
+        _comment = CommentState.Closed;
         _openTag = false;
         return entry;
     }

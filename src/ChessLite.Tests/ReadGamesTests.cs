@@ -159,6 +159,7 @@ public class ReadGamesTests
     [Arguments("a\n\n[b\nc")]
     [Arguments("a\n\n[Event \"x\"]\n% d\n\ne")]
     [Arguments("a\n\n[b\n\n[%clk 0:01:00]")]
+    [Arguments("a\n\n[b\n\n[c")]
     public async Task ReadGames_FormattedCommentWithTagLineAfterBlankLine_ReadsOneGame(string comment)
     {
         var game = new Game();
@@ -172,6 +173,130 @@ public class ReadGamesTests
         await Assert.That(entries.Count).IsEqualTo(1);
         await Assert.That(parsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
         await Assert.That(parsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ReadGames_CommentWithTagLineAndEscapeLineThatCloses_KeepsThemInTheComment()
+    {
+        const string pgn = """
+            [Event "First"]
+
+            1. e4 {note
+
+            [Event "inside"]
+            % not an escape line
+
+            end} e5 *
+
+            [Event "Second"]
+
+            1. d4 *
+            """;
+
+        var entries = Read(pgn);
+        var first = entries[0].Parse();
+
+        await Assert.That(entries.Select(entry => entry.Headers["Event"]))
+            .IsEquivalentTo(new[] { "First", "Second" }, CollectionOrdering.Matching);
+        await Assert.That(first.Mainline.Count).IsEqualTo(2);
+        await Assert.That(first.Comments[0]).IsEqualTo("note\n\n[Event \"inside\"]\n% not an escape line\n\nend");
+        await Assert.That(entries[1].Parse().Mainline.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReadGames_CommentBetweenGamesWithTagLineAfterBlankLine_IsSkipped()
+    {
+        const string pgn = """
+            [Event "First"]
+
+            1. e4 * {a comment between games
+
+            [a bracket line inside it]
+            that closes}
+            [Event "Second"]
+
+            1. d4 *
+            """;
+
+        var entries = Read(pgn);
+
+        await Assert.That(entries.Select(entry => entry.Headers["Event"]))
+            .IsEquivalentTo(new[] { "First", "Second" }, CollectionOrdering.Matching);
+        await Assert.That(entries.Select(entry => entry.Parse().Mainline.Count))
+            .IsEquivalentTo(new[] { 1, 1 }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ReadGames_UnclosedCommentThenTagSectionToEndOfSource_ReadsHeldLinesAsNextGame()
+    {
+        const string pgn = """
+            [Event "Unclosed"]
+
+            1. e4 {this comment never closes
+
+            [Event "Next"]
+            % an escape line
+            [Site "Here"]
+
+            1. d4 *
+            """;
+
+        var entries = Read(pgn);
+
+        await Assert.That(entries.Count).IsEqualTo(2);
+        await Assert.That(entries[0].TryParse(out _)).IsFalse();
+        await Assert.That(entries[1].Headers["Event"]).IsEqualTo("Next");
+        await Assert.That(entries[1].Headers["Site"]).IsEqualTo("Here");
+        await Assert.That(entries[1].Parse().Mainline.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReadGames_UnclosedCommentsInConsecutiveGames_EndsEachGameAtNextTagSection()
+    {
+        const string pgn = """
+            [Event "A"]
+
+            1. e4 {this comment never closes
+
+            [Event "B"]
+
+            1. d4 {nor does this one
+
+            [Event "C"]
+
+            1. c4 *
+            """;
+
+        var entries = Read(pgn);
+
+        await Assert.That(entries.Select(entry => entry.Headers["Event"]))
+            .IsEquivalentTo(new[] { "A", "B", "C" }, CollectionOrdering.Matching);
+        await Assert.That(entries.Select(entry => entry.TryParse(out _)))
+            .IsEquivalentTo(new[] { false, false, true }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ReadGames_UnclosedCommentBeforeGamesWithoutBraces_YieldsItAndTheNextGameAtTheSecondTagLine()
+    {
+        const int gameCount = 1_000;
+        const string unclosed = "[Event \"Unclosed\"]\n\n1. e4 {this comment never closes\n\n";
+        const string game = "[Event \"Generated\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n\n";
+        var source = new LineCountingReader(unclosed + string.Concat(Enumerable.Repeat(game, gameCount)));
+        var linesThroughSecondTagLine = unclosed.AsSpan().Count('\n') + game.AsSpan().Count('\n') + 1;
+        var linesReadAtEntry = new List<int>();
+        var entries = new List<PgnEntry>();
+
+        foreach (var entry in Pgn.ReadGames(source))
+        {
+            linesReadAtEntry.Add(source.LinesRead);
+            entries.Add(entry);
+        }
+
+        await Assert.That(linesReadAtEntry[0]).IsEqualTo(linesThroughSecondTagLine);
+        await Assert.That(linesReadAtEntry[1]).IsEqualTo(linesThroughSecondTagLine);
+        await Assert.That(entries.Count).IsEqualTo(gameCount + 1);
+        await Assert.That(entries[0].TryParse(out _)).IsFalse();
+        await Assert.That(entries.Skip(1).All(entry => entry.TryParse(out _))).IsTrue();
     }
 
     [Test]
@@ -559,5 +684,21 @@ public class ReadGamesTests
         public override int Read(char[] buffer, int index, int count) => throw new NotSupportedException();
 
         public override string ReadToEnd() => throw new NotSupportedException();
+    }
+
+    private sealed class LineCountingReader(string text) : StringReader(text)
+    {
+        internal int LinesRead { get; private set; }
+
+        public override string? ReadLine()
+        {
+            var line = base.ReadLine();
+            if (line is not null)
+            {
+                LinesRead++;
+            }
+
+            return line;
+        }
     }
 }
