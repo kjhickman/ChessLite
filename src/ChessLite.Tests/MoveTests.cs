@@ -13,6 +13,20 @@ public class MoveTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Format_NullMove_ReturnsFourZeros(bool chess960)
+    {
+        await Assert.That(Uci.Format(Move.NullMove, chess960)).IsEqualTo("0000");
+    }
+
+    [Test]
+    public async Task ToString_NullMove_ReturnsFourZeros()
+    {
+        await Assert.That(Move.NullMove.ToString()).IsEqualTo("0000");
+    }
+
+    [Test]
     public async Task ToString_KnightPromotion_UsesUciKnightLetter()
     {
         var move = Move.CreatePromotion(Square.e7, Square.e8, PieceType.WhitePawn, PromotedPieceType.Knight);
