@@ -155,6 +155,26 @@ public class ReadGamesTests
     }
 
     [Test]
+    [Arguments("a\n\n[b")]
+    [Arguments("a\n\n[b\nc")]
+    [Arguments("a\n\n[Event \"x\"]\n% d\n\ne")]
+    [Arguments("a\n\n[b\n\n[%clk 0:01:00]")]
+    public async Task ReadGames_FormattedCommentWithTagLineAfterBlankLine_ReadsOneGame(string comment)
+    {
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+        var record = Pgn.FromGame(game, comments: [comment, null]);
+
+        var entries = Read(Pgn.Format(record));
+        var parsed = entries[0].Parse();
+
+        await Assert.That(entries.Count).IsEqualTo(1);
+        await Assert.That(parsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
+        await Assert.That(parsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task ReadGames_GameWithoutResult_EndsAtNextTagLine()
     {
         const string pgn = """
