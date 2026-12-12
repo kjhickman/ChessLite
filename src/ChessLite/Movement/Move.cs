@@ -163,7 +163,7 @@ public readonly struct Move : IEquatable<Move>
     /// <summary>
     /// Returns the move in UCI (Universal Chess Interface) notation.
     /// </summary>
-    /// <returns>A string in the format "e2e4" or "e7e8q" for promotions.</returns>
+    /// <returns>UCI text such as <c>e2e4</c>, <c>e7e8q</c> for a promotion, or <c>0000</c> for a null move.</returns>
     public override string ToString() => Parsing.Uci.Format(this, chess960: false);
 
     /// <summary>

@@ -23,10 +23,15 @@ public static class Uci
     /// </param>
     /// <returns>
     /// The UCI text for <paramref name="move"/>. Every move other than a castle is written the same in both forms,
-    /// for example <c>e2e4</c> or <c>e7e8q</c>.
+    /// for example <c>e2e4</c> or <c>e7e8q</c>. A null move is written as <c>0000</c>.
     /// </returns>
     public static string Format(Move move, bool chess960)
     {
+        if (move == Move.NullMove)
+        {
+            return "0000";
+        }
+
         var to = chess960 && move.SpecialMoveType is (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
             ? move.GetCastlingRookSquares().From
             : move.To;
