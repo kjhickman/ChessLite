@@ -26,7 +26,8 @@ public static class Pgn
     /// only ASCII digits. A mainline numeric annotation glyph starts with <c>$</c> followed by one or more ASCII digits.
     /// The decimal value must be from <c>0</c> to <c>255</c>. In a tag value,
     /// <c>\\</c> reads as a backslash and <c>\"</c> as a quote, and any other backslash is kept as written, so
-    /// <c>[Site "C:\games"]</c> reads as <c>C:\games</c>.
+    /// <c>[Site "C:\games"]</c> reads as <c>C:\games</c>. The parser skips lines that start with <c>%</c> outside a
+    /// brace comment.
     /// </remarks>
     public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {

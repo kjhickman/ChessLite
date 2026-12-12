@@ -35,7 +35,7 @@ internal sealed class PgnGameReader
         var games = new PgnGameReader();
         while (games.NextLine(reader) is { } line)
         {
-            if (games.IsEscapeLine(line))
+            if (games._comment == CommentState.Closed && PgnLexer.IsEscapeLine(line, 0))
             {
                 continue;
             }
@@ -122,8 +122,6 @@ internal sealed class PgnGameReader
         return _previousLineBlank && content.StartsWith('[') && !content.StartsWith("[%");
     }
 
-    private bool IsEscapeLine(string line) => _comment == CommentState.Closed && line.StartsWith('%');
-
     private PgnEntry? EndGameBeforeTagLine(string line)
     {
         var content = line.AsSpan().TrimStart();
@@ -188,7 +186,7 @@ internal sealed class PgnGameReader
         {
             if (_state == GameState.Tags)
             {
-                var status = PgnLexer.ReadTagSection(text, ref _scan, _headers, ref _tagError);
+                var status = PgnLexer.ReadTagSection(text, ref _scan, _headers, ref _tagError, skipEscapeLines: false);
                 _openTag = status == PgnTagSectionStatus.UnclosedTag;
                 if (status != PgnTagSectionStatus.Complete)
                 {
@@ -199,7 +197,7 @@ internal sealed class PgnGameReader
                 _state = GameState.Movetext;
             }
 
-            var token = PgnLexer.Next(text, ref _scan);
+            var token = PgnLexer.Next(text, ref _scan, skipEscapeLines: false);
             switch (token.Kind)
             {
                 case PgnTokenKind.End:

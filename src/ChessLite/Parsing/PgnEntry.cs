@@ -80,6 +80,6 @@ public sealed class PgnEntry
         }
 
         var headers = new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
-        return PgnParser.TryBuild(headers, _text, _movetextStart, out record, out error);
+        return PgnParser.TryBuild(headers, _text, _movetextStart, skipEscapeLines: false, out record, out error);
     }
 }
