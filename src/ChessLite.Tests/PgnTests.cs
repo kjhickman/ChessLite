@@ -242,9 +242,9 @@ public class PgnTests
             [White "?"]
             [Black "?"]
             [Result "*"]
-            [Variant "Chess960"]
-            [SetUp "1"]
             [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
+            [SetUp "1"]
+            [Variant "Chess960"]
 
             1. O-O-O O-O *
 
@@ -293,9 +293,9 @@ public class PgnTests
             [White "?"]
             [Black "?"]
             [Result "*"]
-            [Variant "Chess960"]
-            [SetUp "1"]
             [FEN "rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w KQkq - 0 1"]
+            [SetUp "1"]
+            [Variant "Chess960"]
 
             1. O-O-O O-O 2. Kb1 Kh8 *
 
@@ -468,8 +468,8 @@ public class PgnTests
             [White "?"]
             [Black "?"]
             [Result "*"]
-            [SetUp "1"]
             [FEN "8/8/8/8/8/8/4K3/7k b - - 0 17"]
+            [SetUp "1"]
 
             17... Kg1 *
 
@@ -585,8 +585,8 @@ public class PgnTests
             [White "?"]
             [Black "?"]
             [Result "*"]
-            [SetUp "1"]
             [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 100 51"]
+            [SetUp "1"]
 
             *
 
@@ -608,8 +608,8 @@ public class PgnTests
             [White "?"]
             [Black "?"]
             [Result "1/2-1/2"]
-            [SetUp "1"]
             [FEN "4k2r/8/8/8/8/8/8/R3K3 w - - 150 76"]
+            [SetUp "1"]
 
             1/2-1/2
 
@@ -696,7 +696,7 @@ public class PgnTests
         var pgn = Pgn.Format(Pgn.FromGame(game));
 
         await Assert.That(san).IsEqualTo(expectedSan);
-        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + $"[Result \"*\"]\n[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n1. {expectedSan} *\n");
+        await Assert.That(pgn).IsEqualTo(UnknownRosterTags + $"[Result \"*\"]\n[FEN \"{fen}\"]\n[SetUp \"1\"]\n\n1. {expectedSan} *\n");
     }
 
     [Test]

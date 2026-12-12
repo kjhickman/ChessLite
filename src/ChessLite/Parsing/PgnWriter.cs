@@ -33,11 +33,13 @@ internal static class PgnWriter
 
     private static void AppendHeaders(StringBuilder builder, PgnRecord record)
     {
+        var supplementalCount = record.Headers.Count - 1;
         foreach (var (name, unknownTag) in SevenTagRoster)
         {
             if (record.Headers.TryGetValue(name, out var value))
             {
                 AppendHeader(builder, name, value);
+                supplementalCount--;
             }
             else
             {
@@ -47,23 +49,20 @@ internal static class PgnWriter
 
         AppendHeader(builder, "Result", record.Headers["Result"]);
 
-        foreach (var header in record.Headers)
+        IEnumerable<KeyValuePair<string, string>> headers = record.Headers;
+        if (supplementalCount > 1)
         {
-            if (IsCanonicalHeader(header.Key))
+            headers = headers.OrderBy(static header => header.Key, StringComparer.Ordinal);
+        }
+
+        foreach (var header in headers)
+        {
+            if (IsRosterTag(header.Key))
             {
                 continue;
             }
 
             AppendHeader(builder, header.Key, header.Value);
-        }
-
-        if (record.Headers.TryGetValue("SetUp", out var setUp))
-        {
-            AppendHeader(builder, "SetUp", setUp);
-        }
-        if (record.Headers.TryGetValue("FEN", out var fen))
-        {
-            AppendHeader(builder, "FEN", fen);
         }
 
         builder.Append('\n');
@@ -86,10 +85,9 @@ internal static class PgnWriter
         builder.Append("\"]\n");
     }
 
-    private static bool IsCanonicalHeader(string name)
+    private static bool IsRosterTag(string name)
     {
-        return name is "Event" or "Site" or "Date" or "Round" or "White" or "Black"
-            or "Result" or "SetUp" or "FEN";
+        return name is "Event" or "Site" or "Date" or "Round" or "White" or "Black" or "Result";
     }
 
     private static void AppendMovetext(StringBuilder builder, PgnRecord record, string result)
