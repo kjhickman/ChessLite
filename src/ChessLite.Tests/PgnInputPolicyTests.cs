@@ -51,12 +51,22 @@ public class PgnInputPolicyTests
 
     [Test]
     [Arguments("1. e4 $1 e5 $14 *", 2)]
+    [Arguments("1. e4 $0 e5 $255 *", 2)]
+    [Arguments("1. e4 $007 e5 $00000000000000000000255 *", 2)]
     [Arguments("1.e4 e5 2.Nf3 2...Nc6 10.Bb5 *", 5)]
     public async Task Parse_AsciiMoveNumbersAndNags_AreAccepted(string pgn, int plies)
     {
         var record = Pgn.Parse(pgn);
 
         await Assert.That(record.Mainline.Count).IsEqualTo(plies);
+    }
+
+    [Test]
+    public async Task Parse_VariationWithInvalidSanAndNags_SkipsVariation()
+    {
+        var record = Pgn.Parse("1. e4 (1. Kh9 $ $256) e5 *");
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(2);
     }
 
     [Test]

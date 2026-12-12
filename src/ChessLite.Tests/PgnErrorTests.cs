@@ -15,6 +15,9 @@ public class PgnErrorTests
         "1. e4 {unterminated",
         "1. e4 (1. d4 d5 *",
         "1. e4 ) e5 *",
+        "1. e4 $ e5 *",
+        "1. e4 $256 e5 *",
+        "1. e4 $99999999999999999999 e5 *",
         "[Result \"1-0\"]\n\n1. e4 e5 0-1",
         "[FEN \"not a fen\"]\n\n*",
         "[FEN \"8/8/8/8/8/8/8/8 w - - 0 1\"]\n\n*",
@@ -52,6 +55,24 @@ public class PgnErrorTests
 
         await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'pgn')");
         await Assert.That(exception.ParamName).IsEqualTo("pgn");
+    }
+
+    [Test]
+    [Arguments("$")]
+    [Arguments("$256")]
+    [Arguments("$99999999999999999999")]
+    public async Task Parse_MalformedNag_ThrowsWithTheTokenAndPly(string nag)
+    {
+        var pgn = $"1. e4 {nag} e5 *";
+        var message = $"Invalid PGN NAG '{nag}' after ply 1.";
+        var entry = Pgn.ReadGames(new StringReader(pgn)).Single();
+
+        var directException = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var entryException = Assert.Throws<ArgumentException>(() => entry.Parse());
+
+        await Assert.That(directException.Message).IsEqualTo($"{message} (Parameter 'pgn')");
+        await Assert.That(entryException.Message).IsEqualTo(message);
+        await Assert.That(entry.TryParse(out _)).IsFalse();
     }
 
     [Test]
