@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
@@ -130,8 +131,15 @@ internal static class PgnParser
                         break;
                     case PgnTokenKind.VariationEnd:
                         return FailAt("Unexpected PGN variation end", token);
-                    case PgnTokenKind.Nag when _pgn[(token.Start + 1)..token.End].ContainsAnyExceptInRange('0', '9'):
-                        return FailAt("Invalid PGN NAG", token);
+                    case PgnTokenKind.Nag:
+                        var digits = _pgn[(token.Start + 1)..token.End];
+                        if (digits.ContainsAnyExceptInRange('0', '9')
+                            || !byte.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                        {
+                            return FailAt("Invalid PGN NAG", token);
+                        }
+
+                        break;
                     case PgnTokenKind.OpenBracket:
                         return FailAt("Unexpected PGN tag", token);
                     case PgnTokenKind.Result:
