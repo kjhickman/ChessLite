@@ -64,13 +64,20 @@ public static class Pgn
     /// Each game's tag section is read as the game is reached, with tag values read as <see cref="Parse"/> describes.
     /// Its moves are matched only when
     /// <see cref="PgnEntry.Parse"/> or <see cref="PgnEntry.TryParse"/> is called, so listing the headers of every
-    /// game builds no position. Memory use is bounded by the longest game, not by the source.
+    /// game builds no position. Memory use is bounded by the longest game, plus the lines the reader holds while it
+    /// decides whether a comment closes, not by the source.
     /// </para>
     /// <para>
-    /// A game ends at its result token, or at a line whose first non-blank character is <c>[</c> when that line
-    /// follows a blank line or the game's movetext is outside any comment or variation. A line that starts with
-    /// <c>[%</c> inside a comment does not end the game. Comments between games, and lines that start with
-    /// <c>%</c> outside a comment, are skipped.
+    /// A game ends at its result token. Outside a brace comment, it also ends at a line whose first non-blank
+    /// character is <c>[</c> when that line follows a blank line or the game's movetext is outside any variation.
+    /// Comments between games, and lines that start with <c>%</c> outside a comment, are skipped.
+    /// </para>
+    /// <para>
+    /// Inside a brace comment, a line that follows a blank line and whose first non-blank characters are <c>[</c>
+    /// but not <c>[%</c> may start the next game after a comment that never closes. The reader holds that line and
+    /// the lines after it, and looks at the first brace on each. At a <c>}</c>, the comment closes and the held
+    /// lines stay in it. At a <c>{</c>, at a later held line of that kind with no brace, or at the end of the
+    /// source, the game ends before the first held line, and the reader reads every held line again as new input.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="reader"/> is <see langword="null"/>.</exception>
@@ -192,10 +199,11 @@ public static class Pgn
     /// line.
     /// </para>
     /// <para>
-    /// The output ends with a line break, so formatted games joined with a line break read back as separate games
-    /// through <see cref="ReadGames"/>. The exception is a comment whose own text has a blank line followed by a
-    /// line whose first non-blank characters are <c>[</c> but not <c>[%</c>. There <see cref="ReadGames"/> ends
-    /// the game.
+    /// <see cref="ReadGames"/> reads the output back as one game, and the output ends with a line break, so
+    /// formatted games joined with a line break read back as separate games. The exception is a brace comment with a
+    /// blank line followed by a line whose first non-blank characters are <c>[</c> but not <c>[%</c>. If the
+    /// comment, from that line on, holds a <c>{</c>, or holds another line of that kind before the line where it
+    /// closes, <see cref="ReadGames"/> ends the game before the first such line.
     /// </para>
     /// </remarks>
     public static string Format(PgnRecord record)
