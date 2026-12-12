@@ -187,7 +187,7 @@ public static class Pgn
     /// The output always starts with the Seven Tag Roster in this order: <c>Event</c>, <c>Site</c>, <c>Date</c>,
     /// <c>Round</c>, <c>White</c>, <c>Black</c>, and <c>Result</c>. Every record has <c>Result</c>. For each of the
     /// other six that the record does not have, this method writes the PGN unknown value, <c>????.??.??</c> for
-    /// <c>Date</c> and <c>?</c> for the rest.
+    /// <c>Date</c> and <c>?</c> for the rest. All remaining tags follow in ASCII order by tag name.
     /// </para>
     /// <para>
     /// The movetext wraps at 79 characters and breaks only between tokens. A comment too long for a line, or one that
