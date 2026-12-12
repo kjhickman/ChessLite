@@ -362,6 +362,66 @@ public class PgnTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Format_ShuffledTags_WritesRosterThenSupplementalTagsInAsciiOrder(bool parseInput)
+    {
+        const string fen = "8/8/8/8/8/8/4K3/7k b - - 0 17";
+        var headers = new Dictionary<string, string>
+        {
+            ["WhiteElo"] = "2000",
+            ["Black"] = "Bea",
+            ["Variant"] = "Standard",
+            ["Event"] = "Example",
+            ["event"] = "Separate tag",
+            ["Site"] = "?",
+            ["ECO"] = "C20",
+            ["Round"] = "2",
+            ["Annotator"] = "Reader",
+            ["White"] = "Ann",
+            ["Date"] = "2026.12.11",
+            ["Result"] = "1-0",
+        };
+
+        PgnRecord record;
+        if (parseInput)
+        {
+            var tagPairs = string.Join('\n', headers.Select(tag => $"[{tag.Key} \"{tag.Value}\"]"));
+            record = Pgn.Parse($"{tagPairs}\n[FEN \"{fen}\"]\n\n17... Kg1 {{book}} 1-0");
+        }
+        else
+        {
+            var game = new Game(Fen.Parse(fen));
+            game.MakeSanMove("Kg1");
+            record = Pgn.FromGame(game, PgnResult.WhiteWins, headers, ["book"]);
+        }
+
+        var formatted = Pgn.Format(record);
+        var reparsed = Pgn.Parse(formatted);
+
+        await Assert.That(formatted.Split("\n\n", 2)[0]).IsEqualTo($"""
+            [Event "Example"]
+            [Site "?"]
+            [Date "2026.12.11"]
+            [Round "2"]
+            [White "Ann"]
+            [Black "Bea"]
+            [Result "1-0"]
+            [Annotator "Reader"]
+            [ECO "C20"]
+            [FEN "{fen}"]
+            [SetUp "1"]
+            [Variant "Standard"]
+            [WhiteElo "2000"]
+            [event "Separate tag"]
+            """);
+        await Assert.That(reparsed.Mainline).IsEquivalentTo(record.Mainline, CollectionOrdering.Matching);
+        await Assert.That(reparsed.Headers.ToArray()).IsEquivalentTo(record.Headers);
+        await Assert.That(reparsed.Result).IsEqualTo(record.Result);
+        await Assert.That(reparsed.Comments).IsEquivalentTo(record.Comments, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Format_ParsedRecordMissingRosterTags_LeavesHeadersAsParsed()
     {
         var record = Pgn.Parse("[White \"Ann\"]\n\n1. e4 *");
