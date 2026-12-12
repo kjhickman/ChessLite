@@ -10,7 +10,7 @@ internal static class PgnParser
         var headers = new Dictionary<string, string>(StringComparer.Ordinal);
         var index = 0;
         error = default;
-        var status = PgnLexer.ReadTagSection(pgn, ref index, headers, ref error);
+        var status = PgnLexer.ReadTagSection(pgn, ref index, headers, ref error, skipEscapeLines: true);
         if (status == PgnTagSectionStatus.UnclosedTag && error.IsNone)
         {
             error = PgnLexer.InvalidTag(pgn, index);
@@ -22,17 +22,18 @@ internal static class PgnParser
             return false;
         }
 
-        return TryBuild(headers, pgn, index, out record, out error);
+        return TryBuild(headers, pgn, index, skipEscapeLines: true, out record, out error);
     }
 
     internal static bool TryBuild(
         Dictionary<string, string> headers,
         ReadOnlySpan<char> pgn,
         int movetextStart,
+        bool skipEscapeLines,
         [NotNullWhen(true)] out PgnRecord? record,
         out PgnError error)
     {
-        var builder = new RecordBuilder(headers, pgn, movetextStart);
+        var builder = new RecordBuilder(headers, pgn, movetextStart, skipEscapeLines);
         return builder.TryBuild(out record, out error);
     }
 
@@ -41,16 +42,18 @@ internal static class PgnParser
         private readonly ReadOnlySpan<char> _pgn;
         private readonly Dictionary<string, string> _headers;
         private readonly Game _game;
+        private readonly bool _skipEscapeLines;
         private PgnCommentBuilder _comments;
         private PgnError _error;
         private int _index;
         private int _plies;
 
-        internal RecordBuilder(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart)
+        internal RecordBuilder(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart, bool skipEscapeLines)
         {
             _pgn = pgn;
             _headers = headers;
             _game = new Game();
+            _skipEscapeLines = skipEscapeLines;
             _comments = default;
             _error = default;
             _index = movetextStart;
@@ -111,7 +114,7 @@ internal static class PgnParser
             result = null;
             while (true)
             {
-                var token = PgnLexer.Next(_pgn, ref _index);
+                var token = PgnLexer.Next(_pgn, ref _index, _skipEscapeLines);
                 switch (token.Kind)
                 {
                     case PgnTokenKind.End:
@@ -179,7 +182,7 @@ internal static class PgnParser
         {
             while (true)
             {
-                var token = PgnLexer.Next(_pgn, ref _index);
+                var token = PgnLexer.Next(_pgn, ref _index, _skipEscapeLines);
                 switch (token.Kind)
                 {
                     case PgnTokenKind.End:
@@ -200,7 +203,7 @@ internal static class PgnParser
             var depth = 1;
             while (true)
             {
-                var token = PgnLexer.Next(_pgn, ref _index);
+                var token = PgnLexer.Next(_pgn, ref _index, _skipEscapeLines);
                 switch (token.Kind)
                 {
                     case PgnTokenKind.VariationStart:

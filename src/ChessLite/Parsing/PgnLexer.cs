@@ -57,9 +57,9 @@ internal static class PgnLexer
         return PgnError.Syntax($"Invalid PGN tag '{(lineEnd < 0 ? line : line[..lineEnd])}'.");
     }
 
-    internal static PgnToken Next(ReadOnlySpan<char> text, ref int index)
+    internal static PgnToken Next(ReadOnlySpan<char> text, ref int index, bool skipEscapeLines)
     {
-        SkipWhitespace(text, ref index);
+        SkipWhitespaceAndEscapeLines(text, ref index, skipEscapeLines);
         var start = index;
         if (start == text.Length)
         {
@@ -98,11 +98,12 @@ internal static class PgnLexer
         ReadOnlySpan<char> text,
         ref int index,
         Dictionary<string, string> headers,
-        ref PgnError firstError)
+        ref PgnError firstError,
+        bool skipEscapeLines)
     {
         while (true)
         {
-            SkipWhitespace(text, ref index);
+            SkipWhitespaceAndEscapeLines(text, ref index, skipEscapeLines);
             if (index == text.Length)
             {
                 return PgnTagSectionStatus.EndOfText;
@@ -114,7 +115,7 @@ internal static class PgnLexer
             }
 
             var pairStart = index;
-            var status = ReadTagPair(text, ref index, headers, out var error);
+            var status = ReadTagPair(text, ref index, headers, skipEscapeLines, out var error);
             if (status == TagPairStatus.Unclosed)
             {
                 index = pairStart;
@@ -136,10 +137,14 @@ internal static class PgnLexer
 
     internal static bool IsLineBreak(char character) => character is '\n' or '\r';
 
+    internal static bool IsEscapeLine(ReadOnlySpan<char> text, int index) =>
+        index < text.Length && text[index] == '%' && (index == 0 || IsLineBreak(text[index - 1]));
+
     private static TagPairStatus ReadTagPair(
         ReadOnlySpan<char> text,
         ref int index,
         Dictionary<string, string> headers,
+        bool skipEscapeLines,
         out PgnError error)
     {
         error = default;
@@ -156,7 +161,7 @@ internal static class PgnLexer
             return TagPairStatus.Malformed;
         }
 
-        SkipWhitespace(text, ref index);
+        SkipWhitespaceAndEscapeLines(text, ref index, skipEscapeLines);
         if (index == text.Length)
         {
             return TagPairStatus.Unclosed;
@@ -172,7 +177,7 @@ internal static class PgnLexer
             return TagPairStatus.Malformed;
         }
 
-        SkipWhitespace(text, ref index);
+        SkipWhitespaceAndEscapeLines(text, ref index, skipEscapeLines);
         if (index == text.Length)
         {
             return TagPairStatus.Unclosed;
@@ -194,11 +199,22 @@ internal static class PgnLexer
         return TagPairStatus.Read;
     }
 
-    private static void SkipWhitespace(ReadOnlySpan<char> text, ref int index)
+    private static void SkipWhitespaceAndEscapeLines(ReadOnlySpan<char> text, ref int index, bool skipEscapeLines)
     {
-        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        while (index < text.Length)
         {
-            index++;
+            if (char.IsWhiteSpace(text[index]))
+            {
+                index++;
+            }
+            else if (skipEscapeLines && IsEscapeLine(text, index))
+            {
+                SkipToLineBreak(text, ref index);
+            }
+            else
+            {
+                break;
+            }
         }
     }
 
