@@ -61,6 +61,9 @@ public class GameOutcomeBenchmarks
     }
 
     [Benchmark]
+    public PositionStatus GetPositionStatus() => _game.GetPositionStatus();
+
+    [Benchmark]
     public bool IsSearchDraw()
     {
         return _game.IsSearchDraw(plyFromRoot: 0);
