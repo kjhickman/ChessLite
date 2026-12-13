@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="ProjectPath" Value="$(MSBuildProjectFullPath)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\ChessLite.Tests\TestData\Syzygy\*.rtb?" Link="TestData\Syzygy\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
