@@ -7,6 +7,7 @@ namespace ChessLite.Movement;
 internal sealed class GameHistory
 {
     internal const int DefaultCapacity = 256;
+    private const int ShortestRepetitionDistance = 4;
 
     private MoveRecord[] _records;
     private ulong[] _hashesBeforeMove;
@@ -89,7 +90,7 @@ internal sealed class GameHistory
         var maxDistance = RepetitionWindow(position);
         var previousMatches = 0;
 
-        for (var distance = 2; distance <= maxDistance; distance += 2)
+        for (var distance = ShortestRepetitionDistance; distance <= maxDistance; distance += 2)
         {
             if (hashes[newest - distance] != hash)
             {
@@ -113,7 +114,7 @@ internal sealed class GameHistory
         var maxDistance = RepetitionWindow(position);
         var occurrences = 1;
 
-        for (var distance = 2; distance <= maxDistance; distance += 2)
+        for (var distance = ShortestRepetitionDistance; distance <= maxDistance; distance += 2)
         {
             if (hashes[newest - distance] != hash)
             {
@@ -136,10 +137,10 @@ internal sealed class GameHistory
         var newest = _count;
         var oldest = newest - RepetitionWindow(position);
 
-        for (var later = newest; later >= oldest + 2; later--)
+        for (var later = newest; later >= oldest + ShortestRepetitionDistance; later--)
         {
             var hash = later == newest ? position.ZobristHash : hashes[later];
-            for (var earlier = later - 2; earlier >= oldest; earlier -= 2)
+            for (var earlier = later - ShortestRepetitionDistance; earlier >= oldest; earlier -= 2)
             {
                 if (hashes[earlier] == hash)
                 {
