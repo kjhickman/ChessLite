@@ -80,9 +80,9 @@ internal static class MagicBitboards
 
     private static readonly MagicEntry[] BishopEntries = new MagicEntry[64];
     private static readonly MagicEntry[] RookEntries = new MagicEntry[64];
-    private static readonly Bitboard[] AttackTable;
+    private static readonly Bitboard[] AttackTable = BuildAttackTable(BishopEntries, RookEntries);
 
-    static MagicBitboards()
+    private static Bitboard[] BuildAttackTable(MagicEntry[] bishopEntries, MagicEntry[] rookEntries)
     {
         var size = 0;
         for (var square = 0; square < 64; square++)
@@ -90,23 +90,25 @@ internal static class MagicBitboards
             size += (1 << BishopIndexBits[square]) + (1 << RookIndexBits[square]);
         }
 
-        AttackTable = new Bitboard[size];
+        var table = new Bitboard[size];
 
         var offset = 0;
         for (var square = 0; square < 64; square++)
         {
-            offset = InitializeEntry(ref BishopEntries[square], square, GenerateBishopMask((Square)square), BishopMagics[square], BishopIndexBits[square], offset, true);
-            offset = InitializeEntry(ref RookEntries[square], square, GenerateRookMask((Square)square), RookMagics[square], RookIndexBits[square], offset, false);
+            offset = InitializeEntry(table, ref bishopEntries[square], square, GenerateBishopMask((Square)square), BishopMagics[square], BishopIndexBits[square], offset, true);
+            offset = InitializeEntry(table, ref rookEntries[square], square, GenerateRookMask((Square)square), RookMagics[square], RookIndexBits[square], offset, false);
         }
+
+        return table;
     }
 
-    private static int InitializeEntry(ref MagicEntry entry, int square, Bitboard mask, ulong magic, int indexBits, int offset, bool isBishop)
+    private static int InitializeEntry(Bitboard[] table, ref MagicEntry entry, int square, Bitboard mask, ulong magic, int indexBits, int offset, bool isBishop)
     {
         entry.Mask = mask;
         entry.Magic = magic;
         entry.Offset = offset;
         entry.Shift = 64 - indexBits;
-        FillAttackTable(square, mask, magic, (byte)entry.Shift, AttackTable.AsSpan(offset, 1 << indexBits), isBishop);
+        FillAttackTable(square, mask, magic, (byte)entry.Shift, table.AsSpan(offset, 1 << indexBits), isBishop);
         return offset + (1 << indexBits);
     }
 
@@ -130,6 +132,7 @@ internal static class MagicBitboards
         return GetBishopAttacks(square, blockers) | GetRookAttacks(square, blockers);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void FillAttackTable(int square, Bitboard mask, ulong magic, byte shift, Span<Bitboard> table, bool isBishop)
     {
         var bitCount = mask.Count();
@@ -149,6 +152,7 @@ internal static class MagicBitboards
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Bitboard GenerateBlockers(int index, Bitboard mask)
     {
         Bitboard blockers = 0;
@@ -229,6 +233,7 @@ internal static class MagicBitboards
         return ray;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Bitboard GenerateBishopAttacksOnTheFly(Square square, Bitboard blockers)
     {
         var startRank = square.GetRank();
@@ -244,6 +249,7 @@ internal static class MagicBitboards
         return attacks;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Bitboard GenerateRookAttacksOnTheFly(Square square, Bitboard blockers)
     {
         var startRank = square.GetRank();
@@ -259,6 +265,7 @@ internal static class MagicBitboards
         return attacks;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Bitboard GenerateAttackRay(int startRank, int startFile, int rankDir, int fileDir, Bitboard blockers)
     {
         Bitboard attacks = 0;
