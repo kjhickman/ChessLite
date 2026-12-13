@@ -142,7 +142,9 @@ internal static class MoveGeneration
         return count;
     }
 
-    internal static bool HasLegalMove(Position position)
+    internal static bool HasLegalMove(Position position) => HasLegalMove(position, out _);
+
+    internal static bool HasLegalMove(Position position, out bool inCheck)
     {
         var us = position.SideToMove;
         var opponent = us.Opponent();
@@ -150,11 +152,12 @@ internal static class MoveGeneration
         var occupied = position.AllPieces;
         var kingSquare = position.KingSquare(us);
         var checkers = ComputeCheckersAndPins(position, kingSquare, us, out var pinned);
+        inCheck = checkers.IsNotEmpty();
         var notOurs = ~(position.Occupancy(us) | enemyKing);
         var kingDestinations = AttackTables.GetKingAttacks(kingSquare) & notOurs;
         var targets = notOurs;
 
-        if (checkers.IsNotEmpty())
+        if (inCheck)
         {
             if ((kingDestinations & ~AttackGeneration.CalculateAttacksWithoutOpposingKing(position, opponent)).IsNotEmpty())
             {
@@ -175,7 +178,7 @@ internal static class MoveGeneration
             return true;
         }
 
-        if (checkers.IsNotEmpty())
+        if (inCheck)
         {
             return false;
         }

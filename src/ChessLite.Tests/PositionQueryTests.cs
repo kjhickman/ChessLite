@@ -172,4 +172,32 @@ public class PositionQueryTests
         await Assert.That(status.IsStalemate).IsEqualTo(stalemate);
         await Assert.That(status.HasInsufficientMaterial).IsFalse();
     }
+
+    [Test]
+    [Arguments(KnownFens.Initial, 3)]
+    [Arguments(KnownFens.Kiwipete, 3)]
+    [Arguments(KnownFens.CpwPosition3, 5)]
+    [Arguments(KnownFens.CpwPosition4, 3)]
+    [Arguments(KnownFens.CpwPosition5, 3)]
+    [Arguments("8/8/8/2k5/2pP4/8/B7/4K3 b - d3 0 3", 4)]
+    [Arguments("1R6/2N5/8/k7/pP6/K7/8/8 b - b3 0 1", 2)]
+    public async Task GetPositionStatus_EveryPositionInPerftTree_MatchesCheckAndLegalMoves(string fen, int depth)
+    {
+        var game = new Game(Fen.Parse(fen));
+        var mismatches = new List<string>();
+
+        var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves =>
+        {
+            var position = game.Position;
+            var status = position.GetPositionStatus();
+            var inCheck = position.IsInCheck();
+            if (status.IsInCheck != inCheck || status.HasLegalMoves != (legalMoves.Length > 0))
+            {
+                mismatches.Add($"{Fen.Format(position)}: status reported IsInCheck={status.IsInCheck} and HasLegalMoves={status.HasLegalMoves}, but IsInCheck() returned {inCheck} and WriteLegalMoves() returned {legalMoves.Length}");
+            }
+        });
+
+        await Assert.That(positions).IsGreaterThan(0);
+        await Assert.That(mismatches).IsEmpty();
+    }
 }
