@@ -639,9 +639,9 @@ public class Game
             return new GameOutcome(winner: null, GameTermination.InsufficientMaterial);
         }
 
-        if (!MoveGeneration.HasLegalMove(Position))
+        if (!MoveGeneration.HasLegalMove(Position, out var inCheck))
         {
-            if (IsInCheck())
+            if (inCheck)
             {
                 return new GameOutcome(Position.SideToMove.Opponent(), GameTermination.Checkmate);
             }

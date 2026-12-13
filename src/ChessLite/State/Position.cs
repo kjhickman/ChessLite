@@ -644,7 +644,11 @@ public sealed class Position
 
     /// <summary>Gets whether the side to move is in check, has a legal move, and whether mating material remains.</summary>
     /// <returns>The status of this position.</returns>
-    public PositionStatus GetPositionStatus() => new(IsInCheck(), MoveGeneration.HasLegalMove(this), HasInsufficientMaterial());
+    public PositionStatus GetPositionStatus()
+    {
+        var hasLegalMoves = MoveGeneration.HasLegalMove(this, out var inCheck);
+        return new PositionStatus(inCheck, hasLegalMoves, HasInsufficientMaterial());
+    }
 
     private static bool AreOnOneSquareColor(Bitboard bishops) =>
         (bishops & Constants.DarkSquares).IsEmpty() || (bishops & ~Constants.DarkSquares).IsEmpty();
