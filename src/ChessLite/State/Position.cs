@@ -12,7 +12,7 @@ namespace ChessLite.State;
 /// </summary>
 /// <remarks>
 /// Position state is externally read-only so its derived occupancy, mailbox, and hash data remain consistent.
-/// Use <see cref="PositionSetup"/> to edit position source data and build a new playable position.
+/// Use <see cref="PositionBuilder"/> to edit position source data and build a new playable position.
 /// </remarks>
 public sealed class Position
 {
@@ -149,7 +149,7 @@ public sealed class Position
     private Square GetCastlingRook(CastlingRights right) =>
         CastlingRights.Contains(right) ? CastlingLayout.GetRookSquare(right) : Square.None;
 
-    private Square GetSetupCastlingRook(CastlingRights right) =>
+    private Square GetBuilderCastlingRook(CastlingRights right) =>
         (CastlingRights.Contains(right) ? CastlingLayout : CastlingLayout.Standard).GetRookSquare(right);
 
     private const int LegalEnPassantFlag = 64;
@@ -290,7 +290,7 @@ public sealed class Position
             return;
         }
 
-        Initialize(PositionSetup.CreateInitial());
+        Initialize(PositionBuilder.CreateInitial());
     }
 
     /// <summary>
@@ -689,37 +689,37 @@ public sealed class Position
         }
     }
 
-    internal void Initialize(PositionSetup setup)
+    internal void Initialize(PositionBuilder builder)
     {
-        _pieces = setup.Pieces;
-        _sideToMove = setup.SideToMove;
-        CastlingRights = setup.CastlingRights;
-        CastlingLayout = CastlingLayout.Create(setup);
-        SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
-        HalfmoveClock = setup.HalfmoveClock;
-        FullmoveNumber = setup.FullmoveNumber;
+        _pieces = builder.Pieces;
+        _sideToMove = builder.SideToMove;
+        CastlingRights = builder.CastlingRights;
+        CastlingLayout = CastlingLayout.Create(builder);
+        SetEnPassantState(builder.EnPassantTarget, hasLegalEnPassant: false);
+        HalfmoveClock = builder.HalfmoveClock;
+        FullmoveNumber = builder.FullmoveNumber;
         RebuildDerivedBoards();
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);
         PawnKey = Zobrist.ComputePawnKey(this);
     }
 
-    /// <summary>Creates an editable setup containing this position's source state.</summary>
-    /// <returns>A new position setup.</returns>
-    public PositionSetup ToSetup()
+    /// <summary>Creates a builder containing this position's source state.</summary>
+    /// <returns>A new position builder. Editing it does not change this position.</returns>
+    public PositionBuilder ToBuilder()
     {
-        var setup = PositionSetup.CreateEmpty();
-        setup.Pieces = _pieces;
-        setup.SideToMove = SideToMove;
-        setup.CastlingRights = CastlingRights;
-        setup.WhiteKingsideRook = GetSetupCastlingRook(CastlingRights.WhiteKingside);
-        setup.WhiteQueensideRook = GetSetupCastlingRook(CastlingRights.WhiteQueenside);
-        setup.BlackKingsideRook = GetSetupCastlingRook(CastlingRights.BlackKingside);
-        setup.BlackQueensideRook = GetSetupCastlingRook(CastlingRights.BlackQueenside);
-        setup.EnPassantTarget = EnPassantTarget;
-        setup.HalfmoveClock = HalfmoveClock;
-        setup.FullmoveNumber = FullmoveNumber;
-        return setup;
+        var builder = PositionBuilder.CreateEmpty()
+            .SetSideToMove(SideToMove)
+            .SetCastlingRights(CastlingRights)
+            .SetCastlingRook(CastlingRights.WhiteKingside, GetBuilderCastlingRook(CastlingRights.WhiteKingside))
+            .SetCastlingRook(CastlingRights.WhiteQueenside, GetBuilderCastlingRook(CastlingRights.WhiteQueenside))
+            .SetCastlingRook(CastlingRights.BlackKingside, GetBuilderCastlingRook(CastlingRights.BlackKingside))
+            .SetCastlingRook(CastlingRights.BlackQueenside, GetBuilderCastlingRook(CastlingRights.BlackQueenside))
+            .SetEnPassantTarget(EnPassantTarget)
+            .SetHalfmoveClock(HalfmoveClock)
+            .SetFullmoveNumber(FullmoveNumber);
+        builder.Pieces = _pieces;
+        return builder;
     }
 
     /// <summary>

@@ -891,14 +891,13 @@ public class SyzygyTablebasesTests
                         continue;
                     }
 
-                    var setup = PositionSetup.CreateEmpty();
-                    setup.SetPiece(whiteKing, PieceType.WhiteKing);
-                    setup.SetPiece(blackKing, PieceType.BlackKing);
-                    setup.SetPiece(third, thirdPiece);
+                    var builder = PositionBuilder.CreateEmpty()
+                        .SetPiece(whiteKing, PieceType.WhiteKing)
+                        .SetPiece(blackKing, PieceType.BlackKing)
+                        .SetPiece(third, thirdPiece);
                     foreach (var whiteToMove in (bool[])[true, false])
                     {
-                        setup.SideToMove = whiteToMove ? PlayerColor.White : PlayerColor.Black;
-                        var position = setup.Build();
+                        var position = builder.SetSideToMove(whiteToMove ? PlayerColor.White : PlayerColor.Black).Build();
                         if (position.IsSquareAttacked(whiteToMove ? blackKing : whiteKing, whiteToMove ? PlayerColor.White : PlayerColor.Black))
                         {
                             continue;

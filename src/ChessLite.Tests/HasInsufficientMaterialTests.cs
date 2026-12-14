@@ -80,16 +80,15 @@ public class HasInsufficientMaterialTests
         {
             foreach (var (blackKnights, blackBishops) in MinorPieceArmies(BlackKnightSquares, BlackLightBishopSquares, BlackDarkBishopSquares))
             {
-                var setup = PositionSetup.CreateEmpty();
-                setup.WhiteKing = Bitboard.Mask(Square.e1);
-                setup.BlackKing = Bitboard.Mask(Square.e8);
-                setup.WhiteKnights = whiteKnights;
-                setup.WhiteBishops = whiteBishops;
-                setup.BlackKnights = blackKnights;
-                setup.BlackBishops = blackBishops;
-                var game = new Game(setup.Build());
-                setup.SideToMove = PlayerColor.Black;
-                var blackToMove = new Game(setup.Build());
+                var builder = PositionBuilder.CreateEmpty()
+                    .SetPiece(Square.e1, PieceType.WhiteKing)
+                    .SetPiece(Square.e8, PieceType.BlackKing)
+                    .SetPieceBitboard(PieceType.WhiteKnight, whiteKnights)
+                    .SetPieceBitboard(PieceType.WhiteBishop, whiteBishops)
+                    .SetPieceBitboard(PieceType.BlackKnight, blackKnights)
+                    .SetPieceBitboard(PieceType.BlackBishop, blackBishops);
+                var game = new Game(builder.Build());
+                var blackToMove = new Game(builder.SetSideToMove(PlayerColor.Black).Build());
                 var fen = Fen.Format(game);
                 positions++;
 

@@ -290,10 +290,10 @@ public class MakeMoveTests
 
     private static async Task AssertPositionInternalsAreConsistent(Position position)
     {
-        var setup = position.ToSetup();
-        var rebuilt = setup.Build();
+        var builder = position.ToBuilder();
+        var rebuilt = builder.Build();
 
-        await Assert.That(setup.Validate()).IsEqualTo(PositionValidationError.None);
+        await Assert.That(builder.Validate()).IsEqualTo(PositionValidationError.None);
         await Assert.That(position.WhitePieces).IsEqualTo(rebuilt.WhitePieces);
         await Assert.That(position.BlackPieces).IsEqualTo(rebuilt.BlackPieces);
         await Assert.That(position.AllPieces).IsEqualTo(rebuilt.AllPieces);

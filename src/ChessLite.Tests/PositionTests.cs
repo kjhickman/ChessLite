@@ -81,17 +81,17 @@ public class PositionTests
     }
 
     [Test]
-    public async Task CastlingRooks_Chess960Position_SurviveCloneAndToSetup()
+    public async Task CastlingRooks_Chess960Position_SurviveCloneAndToBuilder()
     {
         var position = Chess960.BuildPosition("1r3kr1/8/8/8/8/8/8/R1K4R w - - 0 1", Square.a1, Square.h1, Square.b8, Square.g8);
 
         var clone = position.Clone();
-        var setup = position.ToSetup();
-        var rebuilt = setup.BuildUnchecked();
+        var builder = position.ToBuilder();
+        var rebuilt = builder.BuildUnchecked();
 
         await Assert.That((clone.WhiteKingsideRook, clone.WhiteQueensideRook, clone.BlackKingsideRook, clone.BlackQueensideRook))
             .IsEqualTo((Square.h1, Square.a1, Square.g8, Square.b8));
-        await Assert.That((setup.WhiteKingsideRook, setup.WhiteQueensideRook, setup.BlackKingsideRook, setup.BlackQueensideRook))
+        await Assert.That((builder.WhiteKingsideRook, builder.WhiteQueensideRook, builder.BlackKingsideRook, builder.BlackQueensideRook))
             .IsEqualTo((Square.h1, Square.a1, Square.g8, Square.b8));
         await Assert.That(clone.ZobristHash).IsEqualTo(position.ZobristHash);
         await Assert.That(rebuilt.ZobristHash).IsEqualTo(position.ZobristHash);

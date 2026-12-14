@@ -36,7 +36,7 @@ public class Chess960CastlingTests
         game.MakeMoveUnchecked(move);
 
         await Assert.That(game.Position.CastlingRights).IsEqualTo(expectedRights);
-        await AssertSameState(game.Position, game.Position.ToSetup().BuildUnchecked());
+        await AssertSameState(game.Position, game.Position.ToBuilder().BuildUnchecked());
 
         game.UndoMove();
 

@@ -56,14 +56,14 @@ internal sealed class CastlingLayout
         }
     }
 
-    internal static CastlingLayout Create(PositionSetup setup)
+    internal static CastlingLayout Create(PositionBuilder builder)
     {
-        var rights = setup.CastlingRights;
-        var whiteKing = rights.Contains(WhiteRights) ? setup.WhiteKing.GetFirstSquare() : StandardWhiteKing;
-        var blackKing = rights.Contains(BlackRights) ? setup.BlackKing.GetFirstSquare() : StandardBlackKing;
+        var rights = builder.CastlingRights;
+        var whiteKing = rights.Contains(WhiteRights) ? builder.WhiteKing.GetFirstSquare() : StandardWhiteKing;
+        var blackKing = rights.Contains(BlackRights) ? builder.BlackKing.GetFirstSquare() : StandardBlackKing;
         Span<Square> rookSquares =
         [
-            setup.WhiteKingsideRook, setup.WhiteQueensideRook, setup.BlackKingsideRook, setup.BlackQueensideRook,
+            builder.WhiteKingsideRook, builder.WhiteQueensideRook, builder.BlackKingsideRook, builder.BlackQueensideRook,
         ];
 
         var isStandard = whiteKing == StandardWhiteKing && blackKing == StandardBlackKing;

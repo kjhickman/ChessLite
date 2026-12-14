@@ -105,7 +105,7 @@ public class GivesCheckTests
     [Test]
     public async Task GivesCheck_WhenOpponentIsAlreadyInCheck_DetectsOnlySurvivingAttacks()
     {
-        var game = new Game(Fen.ParseSetup("k7/8/8/8/8/8/RN6/7K w - - 0 1").Build());
+        var game = new Game(Fen.ParseBuilder("k7/8/8/8/8/8/RN6/7K w - - 0 1").Build());
 
         await Assert.That(game.Position.GivesCheck(GetLegalMove(game, "b2a4"))).IsFalse();
         await Assert.That(game.Position.GivesCheck(GetLegalMove(game, "b2c4"))).IsTrue();
@@ -114,7 +114,7 @@ public class GivesCheckTests
     [Test]
     public async Task GivesCheck_WhenKingsStartAdjacent_DetectsOnlySurvivingKingAttacks()
     {
-        var position = Fen.ParseSetup("8/8/8/8/8/4k3/P3K3/8 w - - 0 1").Build();
+        var position = Fen.ParseBuilder("8/8/8/8/8/4k3/P3K3/8 w - - 0 1").Build();
         var movePawn = Move.CreateQuiet(Square.a2, Square.a3, PieceType.WhitePawn);
         var moveKing = Move.CreateQuiet(Square.e2, Square.e1, PieceType.WhiteKing);
 

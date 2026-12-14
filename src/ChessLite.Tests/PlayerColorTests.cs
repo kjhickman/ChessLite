@@ -38,30 +38,28 @@ public class PlayerColorTests
     }
 
     [Test]
-    public async Task PositionSetup_SideToMove_DefaultsToWhiteAndBuildsTheChosenSide()
+    public async Task PositionBuilder_SideToMove_DefaultsToWhiteAndBuildsTheChosenSide()
     {
-        var setup = PositionSetup.CreateInitial();
-        var defaultSide = setup.SideToMove;
+        var builder = PositionBuilder.CreateInitial();
+        var defaultSide = builder.SideToMove;
 
-        setup.SideToMove = PlayerColor.Black;
-        var position = setup.Build();
+        var position = builder.SetSideToMove(PlayerColor.Black).Build();
 
         await Assert.That(defaultSide).IsEqualTo(PlayerColor.White);
         await Assert.That(position.SideToMove).IsEqualTo(PlayerColor.Black);
-        await Assert.That(position.ToSetup().SideToMove).IsEqualTo(PlayerColor.Black);
+        await Assert.That(position.ToBuilder().SideToMove).IsEqualTo(PlayerColor.Black);
         await Assert.That(Fen.Format(position)).IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
     }
 
     [Test]
-    public async Task PositionSetup_SideToMoveOutsideTheEnum_ThrowsAndKeepsTheSide()
+    public async Task SetSideToMove_OutsideTheEnum_ThrowsAndKeepsTheSide()
     {
-        var setup = PositionSetup.CreateInitial();
-        setup.SideToMove = PlayerColor.Black;
+        var builder = PositionBuilder.CreateInitial().SetSideToMove(PlayerColor.Black);
 
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => setup.SideToMove = (PlayerColor)2);
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetSideToMove((PlayerColor)2));
 
         await Assert.That(exception).IsNotNull();
-        await Assert.That(setup.SideToMove).IsEqualTo(PlayerColor.Black);
+        await Assert.That(builder.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
     [Test]

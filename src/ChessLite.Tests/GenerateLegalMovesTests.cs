@@ -112,7 +112,7 @@ public class GenerateLegalMovesTests
     [Test]
     public async Task GenerateLegalMoves_WhenUncheckedPositionExceeds218Moves_ThrowsWithoutWritingPastEnd()
     {
-        var position = Fen.ParseSetup("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1").BuildUnchecked();
+        var position = Fen.ParseBuilder("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1").BuildUnchecked();
         var buffer = new Move[MoveGeneration.MaxPseudoLegalMoves + 16];
         Array.Fill(buffer, Sentinel);
 

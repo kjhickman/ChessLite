@@ -13,33 +13,22 @@ internal static class Chess960
 
     internal static Position BuildPosition(string fenWithoutCastlingRights, params Square[] castlingRooks)
     {
-        var setup = Fen.ParseSetup(fenWithoutCastlingRights);
+        var builder = Fen.ParseBuilder(fenWithoutCastlingRights);
         foreach (var rook in castlingRooks)
         {
             var isWhite = rook.GetRank() == 0;
-            var king = (isWhite ? setup.WhiteKing : setup.BlackKing).GetFirstSquare();
-            switch (isWhite, rook > king)
+            var king = (isWhite ? builder.WhiteKing : builder.BlackKing).GetFirstSquare();
+            var right = (isWhite, rook > king) switch
             {
-                case (true, true):
-                    setup.WhiteKingsideRook = rook;
-                    setup.CastlingRights |= CastlingRights.WhiteKingside;
-                    break;
-                case (true, false):
-                    setup.WhiteQueensideRook = rook;
-                    setup.CastlingRights |= CastlingRights.WhiteQueenside;
-                    break;
-                case (false, true):
-                    setup.BlackKingsideRook = rook;
-                    setup.CastlingRights |= CastlingRights.BlackKingside;
-                    break;
-                case (false, false):
-                    setup.BlackQueensideRook = rook;
-                    setup.CastlingRights |= CastlingRights.BlackQueenside;
-                    break;
-            }
+                (true, true) => CastlingRights.WhiteKingside,
+                (true, false) => CastlingRights.WhiteQueenside,
+                (false, true) => CastlingRights.BlackKingside,
+                (false, false) => CastlingRights.BlackQueenside,
+            };
+            builder.SetCastlingRights(builder.CastlingRights | right).SetCastlingRook(right, rook);
         }
 
-        return setup.Build();
+        return builder.Build();
     }
 
     internal static (ulong Hash, CastlingRights Rights, string Rooks, string Pieces) StateOf(Position position) =>

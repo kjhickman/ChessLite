@@ -8,11 +8,11 @@ internal static class EpdParser
 {
     internal static bool TryParse(
         ReadOnlySpan<char> epd,
-        [NotNullWhen(true)] out PositionSetup? setup,
+        [NotNullWhen(true)] out PositionBuilder? builder,
         out Dictionary<string, string>? operations)
     {
         operations = null;
-        if (!FenParser.TryParseBoard(epd.Trim(), out setup, out var rest))
+        if (!FenParser.TryParseBoard(epd.Trim(), out builder, out var rest))
         {
             return false;
         }
@@ -25,18 +25,18 @@ internal static class EpdParser
 
         if (!char.IsAsciiLetter(afterBoard[0]))
         {
-            if (!FenParser.TryParseClockFields(rest, setup))
+            if (!FenParser.TryParseClockFields(rest, builder))
             {
-                setup = null;
+                builder = null;
                 return false;
             }
             return true;
         }
 
         operations = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!TryParseOperations(afterBoard, operations) || !TryApplyClocks(operations, setup))
+        if (!TryParseOperations(afterBoard, operations) || !TryApplyClocks(operations, builder))
         {
-            setup = null;
+            builder = null;
             operations = null;
             return false;
         }
@@ -128,18 +128,17 @@ internal static class EpdParser
         return true;
     }
 
-    private static bool TryApplyClocks(Dictionary<string, string> operations, PositionSetup setup)
+    private static bool TryApplyClocks(Dictionary<string, string> operations, PositionBuilder builder)
     {
-        var halfmoveClock = setup.HalfmoveClock;
-        var fullmoveNumber = setup.FullmoveNumber;
+        var halfmoveClock = builder.HalfmoveClock;
+        var fullmoveNumber = builder.FullmoveNumber;
         if (!TryReadClock(operations, "hmvc", ref halfmoveClock)
             || !TryReadClock(operations, "fmvn", ref fullmoveNumber))
         {
             return false;
         }
 
-        setup.HalfmoveClock = halfmoveClock;
-        setup.FullmoveNumber = fullmoveNumber;
+        builder.SetHalfmoveClock(halfmoveClock).SetFullmoveNumber(fullmoveNumber);
         return true;
     }
 

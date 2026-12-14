@@ -59,25 +59,25 @@ public class FenTests
     [Arguments("4k3/8/8/8/8/8/8/4K2R w I - 0 1")]
     [Arguments("4k3/8/8/8/8/8/8/4K2R w K- - 0 1")]
     [Arguments("8/8/8/8/8/8/8/7X w - - 0 1")]
-    public async Task TryParseSetup_WhenFenSyntaxIsInvalid_ReturnsFalse(string fen)
+    public async Task TryParseBuilder_WhenFenSyntaxIsInvalid_ReturnsFalse(string fen)
     {
-        var parsed = Fen.TryParseSetup(fen, out var setup);
+        var parsed = Fen.TryParseBuilder(fen, out var builder);
 
         await Assert.That(parsed).IsFalse();
-        await Assert.That(setup).IsNull();
+        await Assert.That(builder).IsNull();
     }
 
     [Test]
-    public async Task ParseSetup_WhenPositionIsStructurallyInvalid_ReturnsDiagnosticSetup()
+    public async Task ParseBuilder_WhenPositionIsStructurallyInvalid_ReturnsDiagnosticBuilder()
     {
         const string fen = "8/8/8/8/8/8/8/8 w - - 0 1";
 
-        var parsedSetup = Fen.TryParseSetup(fen, out var setup);
+        var parsed = Fen.TryParseBuilder(fen, out var builder);
         var parsedPosition = Fen.TryParse(fen, out var position);
 
-        await Assert.That(parsedSetup).IsTrue();
-        await Assert.That(setup).IsNotNull();
-        await Assert.That(setup!.Validate()).IsEqualTo(
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(builder).IsNotNull();
+        await Assert.That(builder!.Validate()).IsEqualTo(
             PositionValidationError.MissingWhiteKing | PositionValidationError.MissingBlackKing);
         await Assert.That(parsedPosition).IsFalse();
         await Assert.That(position).IsNull();

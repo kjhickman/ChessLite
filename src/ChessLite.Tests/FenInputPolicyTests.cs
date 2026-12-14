@@ -12,13 +12,13 @@ public class FenInputPolicyTests
     [Arguments("007 012", 7, 12)]
     [Arguments("0", 0, 1)]
     [Arguments("", 0, 1)]
-    public async Task TryParseSetup_UnsignedAsciiClocks_AreAccepted(string clocks, int halfmoveClock, int fullmoveNumber)
+    public async Task TryParseBuilder_UnsignedAsciiClocks_AreAccepted(string clocks, int halfmoveClock, int fullmoveNumber)
     {
-        var parsed = Fen.TryParseSetup($"{Board} b KQkq - {clocks}", out var setup);
+        var parsed = Fen.TryParseBuilder($"{Board} b KQkq - {clocks}", out var builder);
 
         await Assert.That(parsed).IsTrue();
-        await Assert.That(setup!.HalfmoveClock).IsEqualTo(halfmoveClock);
-        await Assert.That(setup.FullmoveNumber).IsEqualTo(fullmoveNumber);
+        await Assert.That(builder!.HalfmoveClock).IsEqualTo(halfmoveClock);
+        await Assert.That(builder.FullmoveNumber).IsEqualTo(fullmoveNumber);
     }
 
     [Test]
@@ -28,15 +28,15 @@ public class FenInputPolicyTests
     [Arguments("3 -1")]
     [Arguments("\u0663 1")]
     [Arguments("3 1,000")]
-    public async Task TryParseSetup_SignedOrNonAsciiClocks_AreRejected(string clocks)
+    public async Task TryParseBuilder_SignedOrNonAsciiClocks_AreRejected(string clocks)
     {
         var fen = $"{Board} b KQkq - {clocks}";
 
-        var parsed = Fen.TryParseSetup(fen, out var setup);
-        var exception = Assert.Throws<ArgumentException>(() => Fen.ParseSetup(fen));
+        var parsed = Fen.TryParseBuilder(fen, out var builder);
+        var exception = Assert.Throws<ArgumentException>(() => Fen.ParseBuilder(fen));
 
         await Assert.That(parsed).IsFalse();
-        await Assert.That(setup).IsNull();
+        await Assert.That(builder).IsNull();
         await Assert.That(exception.ParamName).IsEqualTo("fen");
     }
 

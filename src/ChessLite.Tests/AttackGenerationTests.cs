@@ -109,6 +109,6 @@ public class AttackGenerationTests
 
     private static Position ParseUnchecked(string fen)
     {
-        return Fen.ParseSetup(fen).BuildUnchecked();
+        return Fen.ParseBuilder(fen).BuildUnchecked();
     }
 }

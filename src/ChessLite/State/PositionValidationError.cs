@@ -1,7 +1,7 @@
 namespace ChessLite.State;
 
 /// <summary>
-/// Specifies structural problems that prevent a <see cref="PositionSetup"/> from becoming a playable position.
+/// Specifies structural problems that prevent a <see cref="PositionBuilder"/> from building a playable position.
 /// </summary>
 [Flags]
 public enum PositionValidationError
@@ -9,16 +9,16 @@ public enum PositionValidationError
     /// <summary>No validation errors were found.</summary>
     None = 0,
 
-    /// <summary>The setup does not contain a white king.</summary>
+    /// <summary>The builder does not contain a white king.</summary>
     MissingWhiteKing = 1 << 0,
 
-    /// <summary>The setup does not contain a black king.</summary>
+    /// <summary>The builder does not contain a black king.</summary>
     MissingBlackKing = 1 << 1,
 
-    /// <summary>The setup contains more than one white king.</summary>
+    /// <summary>The builder contains more than one white king.</summary>
     MultipleWhiteKings = 1 << 2,
 
-    /// <summary>The setup contains more than one black king.</summary>
+    /// <summary>The builder contains more than one black king.</summary>
     MultipleBlackKings = 1 << 3,
 
     /// <summary>At least one square contains more than one piece.</summary>
@@ -42,6 +42,6 @@ public enum PositionValidationError
     /// <summary>The piece counts exceed the material limits of a playable chess position.</summary>
     InvalidPieceCounts = 1 << 10,
 
-    /// <summary>The setup produces more legal moves than the supported move-buffer limit.</summary>
+    /// <summary>The position produces more legal moves than the supported move-buffer limit.</summary>
     TooManyLegalMoves = 1 << 11,
 }

@@ -95,7 +95,7 @@ public class Chess960InvariantTests
                 var delta = MoveDelta.From(game.LastMove);
                 var after = game.Position;
                 var mover = after.SideToMove == PlayerColor.White ? after.BlackKing : after.WhiteKing;
-                Expect(DescribeDifference(after, after.ToSetup().Build()), label, "differs from a position built from scratch");
+                Expect(DescribeDifference(after, after.ToBuilder().Build()), label, "differs from a position built from scratch");
                 Expect(DescribeDifference(replay.Position, after), label, "TryMakeMove lands in another position");
                 Expect(replayDelta == delta, label, "TryMakeMove reports another delta");
                 Expect(DescribeDeltaDifference(before, delta, after), label, "delta does not turn the old board into the new one");

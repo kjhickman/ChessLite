@@ -14,11 +14,11 @@ public static class Fen
     /// <param name="fen">The FEN string representing the chess position.</param>
     /// <returns>A new <see cref="Position"/> instance with the specified position.</returns>
     /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
-    /// <exception cref="PositionValidationException">Thrown when the parsed setup is not structurally playable.</exception>
-    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
+    /// <exception cref="PositionValidationException">Thrown when the parsed position is not structurally playable.</exception>
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseBuilder"/> describes.</remarks>
     public static Position Parse(ReadOnlySpan<char> fen)
     {
-        return ParseSetup(fen).Build();
+        return ParseBuilder(fen).Build();
     }
 
     /// <summary>
@@ -27,53 +27,53 @@ public static class Fen
     /// <param name="fen">The FEN string representing the chess position.</param>
     /// <param name="position">The parsed position if successful, otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if parsing succeeded; otherwise, <c>false</c>.</returns>
-    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseBuilder"/> describes.</remarks>
     public static bool TryParse(
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out Position? position)
     {
-        if (!TryParseSetup(fen, out var setup))
+        if (!TryParseBuilder(fen, out var builder))
         {
             position = null;
             return false;
         }
 
-        return setup.TryBuild(out position, out _);
+        return builder.TryBuild(out position, out _);
     }
 
     /// <summary>
-    /// Parses syntactically valid FEN into editable setup data without requiring a playable position.
+    /// Parses syntactically valid FEN into a position builder without requiring a playable position.
     /// </summary>
     /// <param name="fen">The FEN string to parse.</param>
-    /// <returns>The parsed position setup.</returns>
+    /// <returns>A builder holding the parsed position.</returns>
     /// <exception cref="ArgumentException">Thrown when the FEN syntax is invalid.</exception>
-    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseSetup"/> describes.</remarks>
-    public static PositionSetup ParseSetup(ReadOnlySpan<char> fen)
+    /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseBuilder"/> describes.</remarks>
+    public static PositionBuilder ParseBuilder(ReadOnlySpan<char> fen)
     {
-        if (!TryParseSetup(fen, out var setup))
+        if (!TryParseBuilder(fen, out var builder))
         {
             throw new ArgumentException("Invalid FEN string.", nameof(fen));
         }
 
-        return setup;
+        return builder;
     }
 
     /// <summary>
-    /// Attempts to parse FEN into editable setup data without requiring a playable position.
+    /// Attempts to parse FEN into a position builder without requiring a playable position.
     /// </summary>
     /// <param name="fen">The FEN string to parse.</param>
-    /// <param name="setup">The parsed setup when successful; otherwise, <see langword="null"/>.</param>
+    /// <param name="builder">A builder holding the parsed position when successful; otherwise, <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the FEN syntax is valid; otherwise, <see langword="false"/>.</returns>
     /// <remarks>
     /// Fields may be separated by any whitespace, and whitespace around the FEN is ignored. The halfmove clock and
     /// fullmove number may be left out, and default to 0 and 1. When present, each is an <see cref="int"/> written only
     /// with the ASCII digits <c>0</c> to <c>9</c>, so a sign such as <c>+3</c> or <c>-5</c> is invalid.
     /// </remarks>
-    public static bool TryParseSetup(
+    public static bool TryParseBuilder(
         ReadOnlySpan<char> fen,
-        [NotNullWhen(true)] out PositionSetup? setup)
+        [NotNullWhen(true)] out PositionBuilder? builder)
     {
-        return FenParser.TryParse(fen, out setup);
+        return FenParser.TryParse(fen, out builder);
     }
 
     /// <summary>

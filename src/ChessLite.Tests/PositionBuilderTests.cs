@@ -5,24 +5,23 @@ using ChessLite.State;
 
 namespace ChessLite.Tests;
 
-public class PositionSetupTests
+public class PositionBuilderTests
 {
     [Test]
     public async Task CreateInitial_WhenBuilt_MatchesStartingPosition()
     {
-        var position = PositionSetup.CreateInitial().Build();
+        var position = PositionBuilder.CreateInitial().Build();
 
         await Assert.That(Fen.Format(position)).IsEqualTo(Constants.StartingPosition);
     }
 
     [Test]
-    public async Task ToSetup_WhenEdited_DoesNotMutateSourcePosition()
+    public async Task ToBuilder_WhenEdited_DoesNotMutateSourcePosition()
     {
         var position = new Position();
-        var setup = position.ToSetup();
-
-        setup.SetPiece(Square.e2, PieceType.None);
-        setup.SetPiece(Square.e4, PieceType.WhitePawn);
+        position.ToBuilder()
+            .SetPiece(Square.e2, PieceType.None)
+            .SetPiece(Square.e4, PieceType.WhitePawn);
 
         await Assert.That(position.PieceAt(Square.e2)).IsEqualTo(PieceType.WhitePawn);
         await Assert.That(position.PieceAt(Square.e4)).IsEqualTo(PieceType.None);
@@ -31,21 +30,21 @@ public class PositionSetupTests
     [Test]
     public async Task SetPiece_WhenSquareIsOccupied_ReplacesExistingPiece()
     {
-        var setup = PositionSetup.CreateInitial();
+        var builder = PositionBuilder.CreateInitial();
 
-        setup.SetPiece(Square.e2, PieceType.BlackQueen);
+        builder.SetPiece(Square.e2, PieceType.BlackQueen);
 
-        await Assert.That(setup.PieceAt(Square.e2)).IsEqualTo(PieceType.BlackQueen);
-        await Assert.That(setup.WhitePawns.Intersects(Square.e2)).IsFalse();
-        await Assert.That(setup.BlackQueens.Intersects(Square.e2)).IsTrue();
+        await Assert.That(builder.PieceAt(Square.e2)).IsEqualTo(PieceType.BlackQueen);
+        await Assert.That(builder.WhitePawns.Intersects(Square.e2)).IsFalse();
+        await Assert.That(builder.BlackQueens.Intersects(Square.e2)).IsTrue();
     }
 
     [Test]
     public async Task Validate_WhenKingsAreMissing_ReturnsBothErrors()
     {
-        var setup = PositionSetup.CreateEmpty();
+        var builder = PositionBuilder.CreateEmpty();
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(
             PositionValidationError.MissingWhiteKing | PositionValidationError.MissingBlackKing);
@@ -54,11 +53,11 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenThereAreMultipleKings_ReturnsBothErrors()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.WhiteKing |= Bitboard.Mask(Square.d1);
-        setup.BlackKing |= Bitboard.Mask(Square.d8);
+        var builder = CreateMinimalValidBuilder()
+            .SetPiece(Square.d1, PieceType.WhiteKing)
+            .SetPiece(Square.d8, PieceType.BlackKing);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(
             PositionValidationError.MultipleWhiteKings | PositionValidationError.MultipleBlackKings);
@@ -67,11 +66,11 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenPiecesOverlap_ReturnsOverlappingPieces()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.WhiteQueens = Bitboard.Mask(Square.a1);
-        setup.BlackQueens = Bitboard.Mask(Square.a1);
+        var builder = CreateMinimalValidBuilder()
+            .SetPieceBitboard(PieceType.WhiteQueen, Bitboard.Mask(Square.a1))
+            .SetPieceBitboard(PieceType.BlackQueen, Bitboard.Mask(Square.a1));
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.OverlappingPieces);
     }
@@ -79,11 +78,11 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenPawnIsOnBackRank_ReturnsPawnsOnBackRank()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.WhitePawns = Bitboard.Mask(Square.a8);
-        setup.BlackPawns = Bitboard.Mask(Square.h1);
+        var builder = CreateMinimalValidBuilder()
+            .SetPiece(Square.a8, PieceType.WhitePawn)
+            .SetPiece(Square.h1, PieceType.BlackPawn);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.PawnsOnBackRank);
     }
@@ -91,9 +90,9 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenMaterialNeedsTooManyPromotions_ReturnsInvalidPieceCounts()
     {
-        var setup = Fen.ParseSetup("3k4/1Q4QQ/4Q3/2Q4Q/Q4Q2/2Q4Q/4Q3/KQ4QQ w - - 0 1");
+        var builder = Fen.ParseBuilder("3k4/1Q4QQ/4Q3/2Q4Q/Q4Q2/2Q4Q/4Q3/KQ4QQ w - - 0 1");
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidPieceCounts);
     }
@@ -101,9 +100,9 @@ public class PositionSetupTests
     [Test]
     public async Task TryBuild_WhenPositionHasTooManyLegalMoves_ReturnsCapacityError()
     {
-        var setup = Fen.ParseSetup("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1");
+        var builder = Fen.ParseBuilder("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1");
 
-        var built = setup.TryBuild(out var position, out var errors);
+        var built = builder.TryBuild(out var position, out var errors);
 
         await Assert.That(built).IsFalse();
         await Assert.That(position).IsNull();
@@ -113,10 +112,9 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenCastlingFlagIsUnknown_ReturnsInvalidCastlingRights()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.CastlingRights = (CastlingRights)16;
+        var builder = CreateMinimalValidBuilder().SetCastlingRights((CastlingRights)16);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
     }
@@ -124,10 +122,9 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenCastlingRookIsMissing_ReturnsInvalidCastlingRights()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.CastlingRights = CastlingRights.WhiteKingside;
+        var builder = CreateMinimalValidBuilder().SetCastlingRights(CastlingRights.WhiteKingside);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
     }
@@ -135,12 +132,12 @@ public class PositionSetupTests
     [Test]
     public async Task CreateEmpty_CastlingRooks_DefaultToTheStandardSquares()
     {
-        var setup = PositionSetup.CreateEmpty();
+        var builder = PositionBuilder.CreateEmpty();
 
-        await Assert.That(setup.WhiteKingsideRook).IsEqualTo(Square.h1);
-        await Assert.That(setup.WhiteQueensideRook).IsEqualTo(Square.a1);
-        await Assert.That(setup.BlackKingsideRook).IsEqualTo(Square.h8);
-        await Assert.That(setup.BlackQueensideRook).IsEqualTo(Square.a8);
+        await Assert.That(builder.WhiteKingsideRook).IsEqualTo(Square.h1);
+        await Assert.That(builder.WhiteQueensideRook).IsEqualTo(Square.a1);
+        await Assert.That(builder.BlackKingsideRook).IsEqualTo(Square.h8);
+        await Assert.That(builder.BlackQueensideRook).IsEqualTo(Square.a8);
     }
 
     [Test]
@@ -157,10 +154,9 @@ public class PositionSetupTests
         CastlingRights right,
         Square rook)
     {
-        var setup = Fen.ParseSetup(fen);
-        SetCastlingRook(setup, right, rook);
+        var builder = Fen.ParseBuilder(fen).SetCastlingRights(right).SetCastlingRook(right, rook);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.None);
     }
@@ -187,23 +183,22 @@ public class PositionSetupTests
         CastlingRights right,
         Square rook)
     {
-        var setup = Fen.ParseSetup(fen);
-        SetCastlingRook(setup, right, rook);
+        var builder = Fen.ParseBuilder(fen).SetCastlingRights(right).SetCastlingRook(right, rook);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidCastlingRights);
     }
 
     [Test]
-    public async Task Build_WhenRookSquareOfAnAbsentRightIsNotStandard_BuildsTheSamePositionAsTheDefaultSetup()
+    public async Task Build_WhenRookSquareOfAnAbsentRightIsNotStandard_BuildsTheSamePositionAsTheDefaultRookSquares()
     {
         const string fen = "4k3/8/8/8/8/8/8/R3K1RR w Q - 0 1";
-        var setup = Fen.ParseSetup(fen);
-        setup.WhiteKingsideRook = Square.None;
-        setup.BlackKingsideRook = Square.g1;
+        var builder = Fen.ParseBuilder(fen)
+            .SetCastlingRook(CastlingRights.WhiteKingside, Square.None)
+            .SetCastlingRook(CastlingRights.BlackKingside, Square.g1);
 
-        var position = setup.Build();
+        var position = builder.Build();
 
         await Assert.That(position.ZobristHash).IsEqualTo(Fen.Parse(fen).ZobristHash);
         await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.None);
@@ -211,17 +206,16 @@ public class PositionSetupTests
     }
 
     [Test]
-    public async Task ToSetup_WhenRightIsRestoredAfterTheKingMoved_BuildsWithTheStandardCastlingRook()
+    public async Task ToBuilder_WhenRightIsRestoredAfterTheKingMoved_BuildsWithTheStandardCastlingRook()
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4K2R w K - 0 1"));
         game.MakeUciMove("e1e2");
         game.MakeUciMove("e8e7");
         game.MakeUciMove("e2e1");
         game.MakeUciMove("e7e8");
-        var setup = game.Position.ToSetup();
+        var builder = game.Position.ToBuilder();
 
-        setup.CastlingRights = CastlingRights.WhiteKingside;
-        var position = setup.Build();
+        var position = builder.SetCastlingRights(CastlingRights.WhiteKingside).Build();
 
         await Assert.That(position.WhiteKingsideRook).IsEqualTo(Square.h1);
     }
@@ -229,8 +223,8 @@ public class PositionSetupTests
     [Test]
     public async Task BuildUnchecked_OrthodoxSetupWithAKingOffItsStartSquare_AllocatesNoMoreThanTheStartingPosition()
     {
-        var initial = PositionSetup.CreateInitial();
-        var kingOffStart = Fen.ParseSetup("r3k2r/8/8/8/8/8/8/R2K3R w kq - 0 1");
+        var initial = PositionBuilder.CreateInitial();
+        var kingOffStart = Fen.ParseBuilder("r3k2r/8/8/8/8/8/8/R2K3R w kq - 0 1");
 
         var initialBytesPerCall = Allocations.FewestBytesPerRun(callsPerRun: 1, () => _ = initial.BuildUnchecked());
         var initialBytes = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = initial.BuildUnchecked());
@@ -248,9 +242,9 @@ public class PositionSetupTests
     [Arguments("4k3/8/8/3p4/8/8/8/4K3 w - d6 1 1")]
     public async Task Validate_WhenEnPassantStateIsInvalid_ReturnsInvalidEnPassantTarget(string fen)
     {
-        var setup = Fen.ParseSetup(fen);
+        var builder = Fen.ParseBuilder(fen);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(PositionValidationError.InvalidEnPassantTarget);
     }
@@ -258,9 +252,9 @@ public class PositionSetupTests
     [Test]
     public async Task Build_WhenRawEnPassantHasNoCandidate_PreservesRawTarget()
     {
-        var setup = Fen.ParseSetup("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1");
+        var builder = Fen.ParseBuilder("4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1");
 
-        var position = setup.Build();
+        var position = builder.Build();
 
         await Assert.That(position.EnPassantTarget).IsEqualTo(Square.e3);
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.None);
@@ -269,9 +263,9 @@ public class PositionSetupTests
     [Test]
     public async Task Build_WhenKingsAreAdjacent_DoesNotRequireLegalHistory()
     {
-        var setup = Fen.ParseSetup("8/8/8/8/8/8/4k3/4K3 w - - 0 1");
+        var builder = Fen.ParseBuilder("8/8/8/8/8/8/4k3/4K3 w - - 0 1");
 
-        var position = setup.Build();
+        var position = builder.Build();
 
         await Assert.That(position.WhiteKing.Intersects(Square.e1)).IsTrue();
         await Assert.That(position.BlackKing.Intersects(Square.e2)).IsTrue();
@@ -280,9 +274,9 @@ public class PositionSetupTests
     [Test]
     public async Task Build_WhenNonMovingSideIsInCheck_DoesNotRequireLegalHistory()
     {
-        var setup = Fen.ParseSetup("4k3/4R3/8/8/8/8/8/4K3 w - - 0 1");
+        var builder = Fen.ParseBuilder("4k3/4R3/8/8/8/8/8/4K3 w - - 0 1");
 
-        var position = setup.Build();
+        var position = builder.Build();
 
         await Assert.That(position.BlackKing.Intersects(Square.e8)).IsTrue();
     }
@@ -290,22 +284,20 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenCountersAreInvalid_ReturnsBothErrors()
     {
-        var setup = CreateMinimalValidSetup();
-        setup.HalfmoveClock = -1;
-        setup.FullmoveNumber = 0;
+        var builder = CreateMinimalValidBuilder().SetHalfmoveClock(-1).SetFullmoveNumber(0);
 
-        var errors = setup.Validate();
+        var errors = builder.Validate();
 
         await Assert.That(errors).IsEqualTo(
             PositionValidationError.InvalidHalfmoveClock | PositionValidationError.InvalidFullmoveNumber);
     }
 
     [Test]
-    public async Task TryBuild_WhenSetupIsInvalid_ReturnsErrorsWithoutPosition()
+    public async Task TryBuild_WhenBuilderIsInvalid_ReturnsErrorsWithoutPosition()
     {
-        var setup = PositionSetup.CreateEmpty();
+        var builder = PositionBuilder.CreateEmpty();
 
-        var built = setup.TryBuild(out var position, out var errors);
+        var built = builder.TryBuild(out var position, out var errors);
 
         await Assert.That(built).IsFalse();
         await Assert.That(position).IsNull();
@@ -314,11 +306,11 @@ public class PositionSetupTests
     }
 
     [Test]
-    public async Task Build_WhenSetupIsInvalid_ThrowsWithAllErrors()
+    public async Task Build_WhenBuilderIsInvalid_ThrowsWithAllErrors()
     {
-        var setup = PositionSetup.CreateEmpty();
+        var builder = PositionBuilder.CreateEmpty();
 
-        var exception = Assert.Throws<PositionValidationException>(() => setup.Build());
+        var exception = Assert.Throws<PositionValidationException>(() => builder.Build());
 
         await Assert.That(exception).IsNotNull();
         await Assert.That(exception!.Errors).IsEqualTo(
@@ -328,9 +320,9 @@ public class PositionSetupTests
     [Test]
     public async Task Validate_WhenWarmed_DoesNotAllocate()
     {
-        var setup = PositionSetup.CreateInitial();
+        var builder = PositionBuilder.CreateInitial();
 
-        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = setup.Validate());
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = builder.Validate());
 
         await Assert.That(allocated).IsEqualTo(0);
     }
@@ -351,23 +343,38 @@ public class PositionSetupTests
         await Assert.That(getPieceBitboard!.ReturnType.IsByRef).IsFalse();
     }
 
-    private static void SetCastlingRook(PositionSetup setup, CastlingRights right, Square rook)
+    [Test]
+    [Arguments(PieceType.None)]
+    [Arguments((PieceType)13)]
+    public async Task SetPieceBitboard_WhenPieceTypeIsNotAPiece_ThrowsAndKeepsTheBoard(PieceType pieceType)
     {
-        setup.CastlingRights = right;
-        switch (right)
-        {
-            case CastlingRights.WhiteKingside: setup.WhiteKingsideRook = rook; break;
-            case CastlingRights.WhiteQueenside: setup.WhiteQueensideRook = rook; break;
-            case CastlingRights.BlackKingside: setup.BlackKingsideRook = rook; break;
-            case CastlingRights.BlackQueenside: setup.BlackQueensideRook = rook; break;
-        }
+        var builder = PositionBuilder.CreateInitial();
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetPieceBitboard(pieceType, Bitboard.Mask(Square.e4)));
+
+        await Assert.That(exception.ParamName).IsEqualTo("pieceType");
+        await Assert.That(Fen.Format(builder.Build())).IsEqualTo(Constants.StartingPosition);
     }
 
-    private static PositionSetup CreateMinimalValidSetup()
+    [Test]
+    [Arguments(CastlingRights.None)]
+    [Arguments(CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside)]
+    [Arguments((CastlingRights)16)]
+    public async Task SetCastlingRook_WhenRightIsNotExactlyOneRight_ThrowsAndKeepsTheRookSquares(CastlingRights right)
     {
-        var setup = PositionSetup.CreateEmpty();
-        setup.SetPiece(Square.e1, PieceType.WhiteKing);
-        setup.SetPiece(Square.e8, PieceType.BlackKing);
-        return setup;
+        var builder = PositionBuilder.CreateEmpty();
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetCastlingRook(right, Square.b1));
+
+        await Assert.That(exception.ParamName).IsEqualTo("right");
+        await Assert.That((builder.WhiteKingsideRook, builder.WhiteQueensideRook, builder.BlackKingsideRook, builder.BlackQueensideRook))
+            .IsEqualTo((Square.h1, Square.a1, Square.h8, Square.a8));
+    }
+
+    private static PositionBuilder CreateMinimalValidBuilder()
+    {
+        return PositionBuilder.CreateEmpty()
+            .SetPiece(Square.e1, PieceType.WhiteKing)
+            .SetPiece(Square.e8, PieceType.BlackKing);
     }
 }

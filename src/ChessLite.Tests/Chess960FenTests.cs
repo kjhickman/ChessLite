@@ -67,12 +67,12 @@ public class Chess960FenTests
     [Arguments("FileLetterWithTheKingOffItsBackRank", "4k3/8/8/8/8/8/4K3/7R w H - 0 1")]
     [Arguments("XFenLetterWithTheKingOffItsBackRank", "4k3/8/8/8/8/8/4K3/7R w K - 0 1")]
     [Arguments("FileLetterOnTheKingsFile", "4k3/8/8/8/8/8/8/4K2R w E - 0 1")]
-    public async Task ParseSetup_WhenCastlingLetterNamesNoCastlingRook_ReportsInvalidCastlingRights(string _, string fen)
+    public async Task ParseBuilder_WhenCastlingLetterNamesNoCastlingRook_ReportsInvalidCastlingRights(string _, string fen)
     {
-        var parsed = Fen.TryParseSetup(fen, out var setup);
+        var parsed = Fen.TryParseBuilder(fen, out var builder);
 
         await Assert.That(parsed).IsTrue();
-        await Assert.That(setup!.Validate()).IsEqualTo(PositionValidationError.InvalidCastlingRights);
+        await Assert.That(builder!.Validate()).IsEqualTo(PositionValidationError.InvalidCastlingRights);
     }
 
     [Test]

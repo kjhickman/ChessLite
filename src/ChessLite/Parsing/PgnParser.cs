@@ -94,12 +94,12 @@ internal static class PgnParser
                 return true;
             }
 
-            if (!FenParser.TryParse(fen, out var setup))
+            if (!FenParser.TryParse(fen, out var positionBuilder))
             {
                 return Fail(PgnError.Syntax($"Invalid PGN FEN tag '{fen}'."));
             }
 
-            if (!setup.TryBuild(out var position, out var positionErrors))
+            if (!positionBuilder.TryBuild(out var position, out var positionErrors))
             {
                 return Fail(PgnError.InvalidPosition(positionErrors));
             }
