@@ -11,6 +11,7 @@ artifacts/
 *.sln.ide
 
 BenchmarkDotNet.Artifacts/
+.bdn/
 
 .idea
 .vscode
