@@ -54,7 +54,7 @@ public class GameOutcomeBenchmarks
         }
     }
 
-    [Benchmark(Baseline = true)]
+    [Benchmark]
     public GameOutcome? GetOutcome()
     {
         return _game.GetOutcome();
