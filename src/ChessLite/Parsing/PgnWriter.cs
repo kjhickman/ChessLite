@@ -1,15 +1,10 @@
-using System.Globalization;
 using System.Text;
-using ChessLite.Movement;
 
 namespace ChessLite.Parsing;
 
 internal static class PgnWriter
 {
     internal const int MaxLineLength = 79;
-    private const int MaxMoveNumberLength = 10;
-    private const string WhiteMoveNumberSuffix = ". ";
-    private const string BlackMoveNumberSuffix = "... ";
 
     private static readonly (string Name, string UnknownTag)[] SevenTagRoster =
     [
@@ -96,29 +91,11 @@ internal static class PgnWriter
         var moves = record.Mainline;
         var numberBlackMove = true;
         var lines = new MovetextLines(builder);
-        Span<char> token = stackalloc char[MaxMoveNumberLength + BlackMoveNumberSuffix.Length + SanWriter.MaxLength];
+        Span<char> token = stackalloc char[MovetextToken.MaxLength];
 
         for (var ply = 0; ply < moves.Count; ply++)
         {
-            var move = moves[ply];
-            var length = 0;
-            if (position.SideToMove == PlayerColor.White)
-            {
-                length = WriteMoveNumber(token, position.FullmoveNumber, WhiteMoveNumberSuffix);
-            }
-            else if (numberBlackMove)
-            {
-                length = WriteMoveNumber(token, position.FullmoveNumber, BlackMoveNumberSuffix);
-            }
-
-            length += SanWriter.WriteMove(position, move, token[length..]);
-            var givesCheck = AttackGeneration.GivesCheck(position, move);
-            MoveExecutor.MakeMove(position, move);
-            if (givesCheck)
-            {
-                token[length++] = SanWriter.GetCheckSuffix(position);
-            }
-
+            var length = MovetextToken.Write(position, moves[ply], numberBlackMove, token);
             lines.AppendToken(token[..length]);
 
             var comment = record.GetComment(ply);
@@ -131,13 +108,6 @@ internal static class PgnWriter
 
         lines.AppendToken(result);
         lines.BreakLine();
-    }
-
-    private static int WriteMoveNumber(Span<char> destination, int number, string suffix)
-    {
-        number.TryFormat(destination, out var length, provider: CultureInfo.InvariantCulture);
-        suffix.CopyTo(destination[length..]);
-        return length + suffix.Length;
     }
 
     private struct MovetextLines
