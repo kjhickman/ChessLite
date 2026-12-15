@@ -5,7 +5,6 @@ using ChessLite.Syzygy;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 5_000)]
 public class SyzygyRootProbeBenchmarks
 {
     private const int GameCount = 8;
