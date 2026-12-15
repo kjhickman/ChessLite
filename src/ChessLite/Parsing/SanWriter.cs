@@ -1,3 +1,4 @@
+using System.Buffers;
 using ChessLite.Movement;
 using ChessLite.Primitives;
 using ChessLite.State;
@@ -7,6 +8,7 @@ namespace ChessLite.Parsing;
 internal static class SanWriter
 {
     internal const int MaxLength = 7;
+    private const int MaxStackallocLineLength = 1024;
 
     internal static string Format(Position position, Move move)
     {
@@ -20,6 +22,39 @@ internal static class SanWriter
         }
 
         return new string(san[..length]);
+    }
+
+    internal static string FormatLine(Position from, ReadOnlySpan<Move> moves)
+    {
+        if (moves.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        var capacity = moves.Length * (MovetextToken.MaxLength + 1);
+        char[]? rented = null;
+        Span<char> line = capacity <= MaxStackallocLineLength
+            ? stackalloc char[capacity]
+            : rented = ArrayPool<char>.Shared.Rent(capacity);
+        try
+        {
+            var position = from.Clone();
+            var length = MovetextToken.Write(position, moves[0], numberBlackMove: true, line);
+            foreach (var move in moves[1..])
+            {
+                line[length++] = ' ';
+                length += MovetextToken.Write(position, move, numberBlackMove: false, line[length..]);
+            }
+
+            return new string(line[..length]);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<char>.Shared.Return(rented);
+            }
+        }
     }
 
     internal static int WriteMove(Position position, Move move, Span<char> destination)
