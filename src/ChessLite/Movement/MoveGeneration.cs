@@ -426,7 +426,29 @@ internal static class MoveGeneration
         return false;
     }
 
-    internal static bool TryGetLegalCastleWithRook(Position position, Square kingFrom, Square rookFrom, out Move legalCastle)
+    internal static bool TryGetLegalMoveWithRookCastle(
+        Position position,
+        Square from,
+        Square to,
+        PromotedPieceType promotion,
+        out Move move)
+    {
+        if (promotion == PromotedPieceType.None && TryGetLegalCastleWithRook(position, from, to, out move))
+        {
+            return true;
+        }
+
+        if (TryGetLegalMove(position, from, to, promotion, out move)
+            && move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
+        {
+            return true;
+        }
+
+        move = Move.NullMove;
+        return false;
+    }
+
+    private static bool TryGetLegalCastleWithRook(Position position, Square kingFrom, Square rookFrom, out Move legalCastle)
     {
         Span<Move> castles = stackalloc Move[2];
         var count = GenerateCastling(position, position.SideToMove, castles);

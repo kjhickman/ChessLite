@@ -610,24 +610,9 @@ public sealed class Position : IEquatable<Position>
             return false;
         }
 
-        if (!chess960)
-        {
-            return TryGetLegalMove(from, to, promotion, out move);
-        }
-
-        if (promotion == PromotedPieceType.None && MoveGeneration.TryGetLegalCastleWithRook(this, from, to, out move))
-        {
-            return true;
-        }
-
-        if (TryGetLegalMove(from, to, promotion, out move)
-            && move.SpecialMoveType is not (SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle))
-        {
-            return true;
-        }
-
-        move = Move.NullMove;
-        return false;
+        return chess960
+            ? MoveGeneration.TryGetLegalMoveWithRookCastle(this, from, to, promotion, out move)
+            : TryGetLegalMove(from, to, promotion, out move);
     }
 
     /// <summary>Determines whether the side to move is in check.</summary>
