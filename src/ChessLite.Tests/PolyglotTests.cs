@@ -1,9 +1,15 @@
+using ChessLite.Movement;
 using ChessLite.Parsing;
+using ChessLite.Primitives;
+using ChessLite.State;
 
 namespace ChessLite.Tests;
 
 public class PolyglotTests
 {
+    private const string OrthodoxRooks = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+    private const string Promotion = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
+
     [Test]
     [Arguments(KnownFens.Initial, "", 0x463B96181691FC9CUL)]
     [Arguments("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1", "e2e4", 0x823C9B50FD114196UL)]
@@ -53,5 +59,102 @@ public class PolyglotTests
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(key).IsEqualTo(0x22A48B5A8E47FF78UL);
+    }
+
+    [Test]
+    public async Task TryDecodeMove_KingOntoCastlingRook_ReturnsCastle()
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse(OrthodoxRooks), Encode("e1h1"), out var move);
+
+        await Assert.That(decoded).IsTrue();
+        await Assert.That(move).IsEqualTo(Move.CreateCastle(Square.e1, Square.h1));
+    }
+
+    [Test]
+    public async Task TryDecodeMove_KingOntoCastlingDestination_ReturnsFalseAndNullMove()
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse(OrthodoxRooks), Encode("e1g1"), out var move);
+
+        await Assert.That(decoded).IsFalse();
+        await Assert.That(move).IsEqualTo(Move.NullMove);
+    }
+
+    [Test]
+    [Arguments(1, PromotedPieceType.Knight)]
+    [Arguments(2, PromotedPieceType.Bishop)]
+    [Arguments(3, PromotedPieceType.Rook)]
+    [Arguments(4, PromotedPieceType.Queen)]
+    public async Task TryDecodeMove_PromotionCode_PromotesToMatchingPiece(int code, PromotedPieceType expected)
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse(Promotion), (ushort)(code << 12 | Encode("a7a8")), out var move);
+
+        await Assert.That(decoded).IsTrue();
+        await Assert.That(move.PromotedPieceType).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("PromotionCodeFive", 0x5000)]
+    [Arguments("BitFifteen", 0x8000)]
+    public async Task TryDecodeMove_MalformedField_ReturnsFalseAndNullMove(string _, int bits)
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse(Promotion), (ushort)(bits | Encode("a7a8")), out var move);
+
+        await Assert.That(decoded).IsFalse();
+        await Assert.That(move).IsEqualTo(Move.NullMove);
+    }
+
+    [Test]
+    [Arguments(KnownFens.Kiwipete)]
+    [Arguments(KnownFens.CpwPosition5)]
+    [Arguments("rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3")]
+    [Arguments("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1")]
+    [Arguments("1r4kr/pppppppp/8/8/8/8/PPPPPPPP/1R4KR w HBhb - 0 1")]
+    public async Task TryDecodeMove_EveryLegalMove_RoundTrips(string fen)
+    {
+        var position = Fen.Parse(fen);
+        var legalMoves = new Move[Move.MaxLegalMoves];
+        var count = position.WriteLegalMoves(legalMoves);
+
+        var mismatches = legalMoves[..count]
+            .Where(legal => !Polyglot.TryDecodeMove(position, Encode(Uci.Format(legal, chess960: true)), out var decoded)
+                || decoded != legal)
+            .Select(legal => Uci.Format(legal, chess960: true));
+
+        await Assert.That(mismatches).IsEmpty();
+    }
+
+    [Test]
+    public async Task TryDecodeMove_AfterWarmup_DoesNotAllocate()
+    {
+        var position = Fen.Parse(OrthodoxRooks);
+        ushort[] bookMoves = [Encode("e1h1"), Encode("e1g1"), Encode("a1a8"), Encode("a1b2"), 0x8000 | 0x0107];
+        var found = 0;
+
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => found = CountDecodedMoves(position, bookMoves));
+
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(found).IsEqualTo(2);
+    }
+
+    private static int CountDecodedMoves(Position position, ushort[] bookMoves)
+    {
+        var found = 0;
+        foreach (var bookMove in bookMoves)
+        {
+            if (Polyglot.TryDecodeMove(position, bookMove, out _))
+            {
+                found++;
+            }
+        }
+
+        return found;
+    }
+
+    private static ushort Encode(string uci)
+    {
+        var from = Enum.Parse<Square>(uci[..2]);
+        var to = Enum.Parse<Square>(uci[2..4]);
+        var promotion = uci.Length == 5 ? "nbrq".IndexOf(uci[4]) + 1 : 0;
+        return (ushort)(promotion << 12 | (int)from << 6 | (int)to);
     }
 }

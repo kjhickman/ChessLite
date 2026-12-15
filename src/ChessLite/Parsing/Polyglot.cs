@@ -5,7 +5,7 @@ using ChessLite.State;
 namespace ChessLite.Parsing;
 
 /// <summary>
-/// Provides methods to read positions in the form Polyglot opening books store them.
+/// Provides methods to read positions and moves in the form Polyglot opening books store them.
 /// </summary>
 /// <remarks>
 /// Follows the Polyglot book format specification at <see href="https://hgm.nubati.net/book_format.html"/>.
@@ -16,6 +16,10 @@ public static partial class Polyglot
     private const int CastlingOffset = 768;
     private const int EnPassantOffset = 772;
     private const int WhiteToMoveOffset = 780;
+    private const int SquareMask = 63;
+    private const int FromShift = 6;
+    private const int PromotionShift = 12;
+    private const int QueenPromotionCode = 4;
 
     private static ReadOnlySpan<CastlingRights> CastlingOrder =>
     [
@@ -83,6 +87,43 @@ public static partial class Polyglot
         }
 
         return key;
+    }
+
+    /// <summary>
+    /// Decodes a move stored in a Polyglot book entry into the legal move it names in a position.
+    /// </summary>
+    /// <param name="position">The position the book entry belongs to.</param>
+    /// <param name="bookMove">The 16-bit move field of the entry, already read as big-endian.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="Position.WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="bookMove"/> is malformed or names no legal move in
+    /// <paramref name="position"/>.
+    /// </param>
+    /// <returns><see langword="true"/> if a matching legal move was found. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// <para>
+    /// Does not allocate and does not throw.
+    /// </para>
+    /// <para>
+    /// A castle is stored as the king moving onto its castling rook's square, for example <c>e1h1</c> for an orthodox
+    /// kingside castle or <c>b1a1</c> for a Chess960 king on b1 castling with the rook on a1, as
+    /// <see cref="Uci.Format(Move, bool)"/> writes it in Chess960 form. A castle stored as the king's destination, such as
+    /// <c>e1g1</c> with the rook on h1, does not match. Neither does a move with bit 15 set or a promotion field above 4.
+    /// </para>
+    /// </remarks>
+    public static bool TryDecodeMove(Position position, ushort bookMove, out Move move)
+    {
+        var promotionCode = bookMove >> PromotionShift;
+        if (promotionCode > QueenPromotionCode)
+        {
+            move = Move.NullMove;
+            return false;
+        }
+
+        var to = (Square)(bookMove & SquareMask);
+        var from = (Square)((bookMove >> FromShift) & SquareMask);
+        var promotion = promotionCode == 0 ? PromotedPieceType.None : (PromotedPieceType)(promotionCode + 1);
+        return MoveGeneration.TryGetLegalMoveWithRookCastle(position, from, to, promotion, out move);
     }
 
     private static int KindOf(PieceType piece) =>
