@@ -13,8 +13,9 @@ namespace ChessLite.State;
 /// <remarks>
 /// Position state is externally read-only so its derived occupancy, mailbox, and hash data remain consistent.
 /// Use <see cref="PositionBuilder"/> to edit position source data and build a new playable position.
+/// Two positions are equal when <see cref="Fen.Format(Position)"/> writes the same text for both.
 /// </remarks>
-public sealed class Position
+public sealed class Position : IEquatable<Position>
 {
     #region Fields and Properties
 
@@ -315,6 +316,59 @@ public sealed class Position
         sb.AppendLine("  ----------------");
         return sb.ToString();
     }
+
+    /// <summary>Determines whether this position equals another position.</summary>
+    /// <param name="other">The position to compare with this position.</param>
+    /// <returns>
+    /// <see langword="true"/> if <see cref="Fen.Format(Position)"/> would write the same text for both positions.
+    /// Otherwise, <see langword="false"/>.
+    /// </returns>
+    /// <remarks>
+    /// Compares piece placement, side to move, castling rights with their rook squares, the raw en passant target,
+    /// the halfmove clock and the fullmove number. Does not allocate.
+    /// Equality is stricter than repetition. Positions that repeat can differ in their clocks or in an en passant
+    /// target that no pawn can capture. Compare <see cref="ZobristHash"/> to detect repetitions.
+    /// </remarks>
+    public bool Equals(Position? other) =>
+        ReferenceEquals(this, other)
+        || (other is not null
+            && _pieces.HasSamePlacement(in other._pieces)
+            && _sideToMove == other._sideToMove
+            && WhiteKingsideRook == other.WhiteKingsideRook
+            && WhiteQueensideRook == other.WhiteQueensideRook
+            && BlackKingsideRook == other.BlackKingsideRook
+            && BlackQueensideRook == other.BlackQueensideRook
+            && EnPassantTarget == other.EnPassantTarget
+            && HalfmoveClock == other.HalfmoveClock
+            && FullmoveNumber == other.FullmoveNumber);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is Position other && Equals(other);
+
+    /// <summary>Gets a hash code derived from <see cref="ZobristHash"/>.</summary>
+    /// <returns>A hash code that is the same for equal positions.</returns>
+    /// <remarks>
+    /// Only a <see cref="Game"/> changes a position, and only its own <see cref="Game.Position"/>.
+    /// A move gives that position a new hash code, so store a <see cref="Clone"/> of <see cref="Game.Position"/>
+    /// as a dictionary key or set member.
+    /// </remarks>
+    public override int GetHashCode() => ZobristHash.GetHashCode();
+
+    /// <summary>Determines whether two positions are equal by value.</summary>
+    /// <param name="left">The first position to compare.</param>
+    /// <param name="right">The second position to compare.</param>
+    /// <returns>
+    /// <see langword="true"/> if both are <see langword="null"/> or <see cref="Equals(Position)"/> holds.
+    /// Otherwise, <see langword="false"/>.
+    /// </returns>
+    /// <remarks>Compares values, not references. Use <see cref="object.ReferenceEquals(object, object)"/> for identity.</remarks>
+    public static bool operator ==(Position? left, Position? right) => left is null ? right is null : left.Equals(right);
+
+    /// <summary>Determines whether two positions differ by value.</summary>
+    /// <param name="left">The first position to compare.</param>
+    /// <param name="right">The second position to compare.</param>
+    /// <returns><see langword="true"/> if the positions are not equal. Otherwise, <see langword="false"/>.</returns>
+    public static bool operator !=(Position? left, Position? right) => !(left == right);
 
     /// <summary>
     /// Gets the bitboard for the specified piece type.
