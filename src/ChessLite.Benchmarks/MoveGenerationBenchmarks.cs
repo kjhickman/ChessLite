@@ -18,12 +18,6 @@ public class MoveGenerationBenchmarks
         new FenScenario(
             "OpenPosition",
             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
-        new FenScenario(
-            "UnavailableEnPassant",
-            "4k3/8/8/8/4P3/8/8/4K3 b - e3 0 1"),
-        new FenScenario(
-            "SamePositionWithoutEnPassant",
-            "4k3/8/8/8/4P3/8/8/4K3 b - - 0 1"),
     ];
 
     [ParamsSource(nameof(MoveGenerationScenarios))]
@@ -35,17 +29,6 @@ public class MoveGenerationBenchmarks
     public void Setup()
     {
         _game = new Game(Fen.Parse(MoveGenScenario.Fen));
-    }
-
-    [Benchmark]
-    public int GetLegalMoves()
-    {
-        var count = 0;
-        foreach (var move in _game.GetLegalMoves())
-        {
-            count++;
-        }
-        return count;
     }
 
     [Benchmark]
