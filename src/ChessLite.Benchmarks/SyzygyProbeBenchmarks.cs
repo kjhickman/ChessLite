@@ -6,7 +6,6 @@ using ChessLite.Syzygy;
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
-[SimpleJob(invocationCount: 100_000)]
 public class SyzygyProbeBenchmarks
 {
     private const int PositionCount = 16;
