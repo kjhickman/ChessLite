@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Parsing;
+using ChessLite.Primitives;
 using ChessLite.State;
 using ChessLite.Syzygy;
 
@@ -9,6 +10,10 @@ namespace ChessLite.Benchmarks;
 public class SyzygyProbeBenchmarks
 {
     private const int PositionCount = 16;
+
+    private const int UncoveredPlyStep = 5;
+
+    private const int MostPiecesAnySyzygyTableHas = 7;
 
     private static readonly string[] DecompressingPositions =
     [
@@ -32,6 +37,7 @@ public class SyzygyProbeBenchmarks
 
     private SyzygyTablebases _tables = null!;
     private Position[] _positions = null!;
+    private Position[] _uncoveredPositions = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -48,6 +54,28 @@ public class SyzygyProbeBenchmarks
             if (!_tables.TryProbeWdl(position, out _) || !_tables.TryProbeDtz(position, out _))
             {
                 throw new InvalidOperationException($"No Syzygy table covers {Fen.Format(position)}.");
+            }
+        }
+
+        var game = new Game();
+        _uncoveredPositions = new Position[PositionCount];
+        for (var ply = 0; ply < PositionCount * UncoveredPlyStep; ply++)
+        {
+            if (ply % UncoveredPlyStep == 0)
+            {
+                _uncoveredPositions[ply / UncoveredPlyStep] = game.Position.Clone();
+            }
+
+            game.MakeUciMove(SampleGames.LongGame[ply]);
+        }
+
+        foreach (var position in _uncoveredPositions)
+        {
+            var beyondAnyTable = position.CastlingRights != CastlingRights.None
+                || position.AllPieces.Count() > MostPiecesAnySyzygyTableHas;
+            if (!beyondAnyTable || _tables.TryProbeWdl(position, out _))
+            {
+                throw new InvalidOperationException($"A Syzygy table could cover {Fen.Format(position)}.");
             }
         }
     }
@@ -82,5 +110,20 @@ public class SyzygyProbeBenchmarks
         }
 
         return sum;
+    }
+
+    [Benchmark(OperationsPerInvoke = PositionCount)]
+    public int TryProbeWdlUncovered()
+    {
+        var covered = 0;
+        foreach (var position in _uncoveredPositions)
+        {
+            if (_tables.TryProbeWdl(position, out _))
+            {
+                covered++;
+            }
+        }
+
+        return covered;
     }
 }
