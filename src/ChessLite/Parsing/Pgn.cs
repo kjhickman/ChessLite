@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using ChessLite.Movement;
-using ChessLite.Primitives;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
@@ -284,7 +283,7 @@ internal static class PgnHeader
 
     internal static void NormalizeSetUp(Dictionary<string, string> headers, Position initialPosition)
     {
-        if (IsStartingPosition(initialPosition))
+        if (initialPosition.Equals(StartingPosition))
         {
             headers.Remove("SetUp");
             headers.Remove("FEN");
@@ -293,24 +292,6 @@ internal static class PgnHeader
 
         headers["SetUp"] = "1";
         headers["FEN"] = Fen.Format(initialPosition);
-    }
-
-    private static bool IsStartingPosition(Position position)
-    {
-        for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
-        {
-            if (position.GetPieceBitboard(piece) != StartingPosition.GetPieceBitboard(piece))
-            {
-                return false;
-            }
-        }
-
-        return position.SideToMove == StartingPosition.SideToMove
-            && position.CastlingRights == StartingPosition.CastlingRights
-            && position.CastlingLayout == StartingPosition.CastlingLayout
-            && position.EnPassantTarget == StartingPosition.EnPassantTarget
-            && position.HalfmoveClock == StartingPosition.HalfmoveClock
-            && position.FullmoveNumber == StartingPosition.FullmoveNumber;
     }
 
     internal static PgnError Check(string? name, string? value)
