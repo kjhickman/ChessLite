@@ -58,6 +58,19 @@ internal struct PieceBitboards
         }
     }
 
+    internal readonly bool HasSamePlacement(in PieceBitboards other)
+    {
+        for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
+        {
+            if (this[(int)piece] != other[(int)piece])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     internal readonly PieceType PieceAt(Square square)
     {
         for (var piece = PieceType.WhitePawn; piece <= PieceType.BlackKing; piece++)
