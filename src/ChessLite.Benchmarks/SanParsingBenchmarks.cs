@@ -1,13 +1,14 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.State;
 
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
 public class SanParsingBenchmarks
 {
+    private const string DisambiguationFen = "rnbqkbnr/1pppppp1/7p/pN6/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 4";
+
     public static IEnumerable<SanScenario> SanScenarios =>
     [
         new SanScenario(
@@ -36,33 +37,63 @@ public class SanParsingBenchmarks
             "a8=Q"),
         new SanScenario(
             "DisambiguationByRank",
+            DisambiguationFen,
+            "N1c3"),
+        new SanScenario(
+            "Illegal",
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-            "N1c3",
-            ["g1f3", "a7a6", "f3d4", "a6a5", "d4b5", "h7h6"]),
+            "Ke2",
+            SanOutcome.Illegal),
+        new SanScenario(
+            "Ambiguous",
+            DisambiguationFen,
+            "Nc3",
+            SanOutcome.Ambiguous),
+        new SanScenario(
+            "Malformed",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "Nf9",
+            SanOutcome.Malformed),
     ];
 
     [ParamsSource(nameof(SanScenarios))]
     public SanScenario Scenario { get; set; } = null!;
 
-    public Position Position { get; set; } = null!;
+    private Game _game = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        var game = new Game(Fen.Parse(Scenario.Fen));
-        foreach (var move in Scenario.UciMoves ?? [])
+        _game = new Game(Fen.Parse(Scenario.Fen));
+        SanParser.TryMatch(_game.Position, Scenario.San, out _, out var error);
+        var outcome = error switch
         {
-            game.MakeUciMove(move);
+            SanError.None => SanOutcome.Legal,
+            SanError.NoLegalMove or SanError.NoLegalCastle => SanOutcome.Illegal,
+            SanError.Ambiguous => SanOutcome.Ambiguous,
+            _ => SanOutcome.Malformed,
+        };
+        if (outcome != Scenario.Outcome)
+        {
+            throw new InvalidOperationException(
+                $"{Scenario.Label}: expected '{Scenario.San}' to be {Scenario.Outcome}, got {outcome} ({error}).");
         }
-
-        Position = game.Position.Clone();
     }
 
     [Benchmark]
     public Move ParseSan()
     {
-        return SanParser.MatchMove(Position, Scenario.San);
+        _game.TryParseSanMove(Scenario.San, out var move);
+        return move;
     }
 
-    public sealed record SanScenario(string Label, string Fen, string San, string[]? UciMoves = null) : Scenario(Label);
+    public enum SanOutcome
+    {
+        Legal,
+        Illegal,
+        Ambiguous,
+        Malformed,
+    }
+
+    public sealed record SanScenario(string Label, string Fen, string San, SanOutcome Outcome = SanOutcome.Legal) : Scenario(Label);
 }
