@@ -51,9 +51,20 @@ dotnet test -c Release --treenode-filter "/*/*/*/GenerateLegalMoves_InitialPosit
 # Run test methods whose name contains a word
 dotnet test -c Release --treenode-filter "/*/*/*/*Zobrist*"
 
-# Benchmarks
-just bench  # or: dotnet run --project src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj -c Release
+# Benchmarks (pass a filter, or BenchmarkDotNet opens an interactive picker)
+just bench --filter '*MakeMove*'
+
+# Benchmark, commit and tag a release
+just release vX.Y.Z
 ```
+
+### Benchmarks
+
+- The benchmark project targets .NET 11 only. It uses a BenchmarkDotNet preview because 0.15.8 can't run .NET 11. The library under test is its `net10.0` build running on the .NET 11 runtime.
+- Local runs write to the gitignored `BenchmarkDotNet.Artifacts/`. Add `--job dry` to check that benchmarks run without timing them.
+- `src/ChessLite.Benchmarks/Results/` holds the results of the latest release only: one `<Class>.md` per benchmark class and a `VERSION` file with the tag. Git history and tags keep older releases.
+- To release, prepare the machine first: plug into AC power, close heavy apps, and run nothing else. Then run `just release vX.Y.Z`. It refuses a dirty tree or an existing tag, does a dry run of every benchmark, runs the full suite, replaces `Results/`, commits `bench: record vX.Y.Z results`, and tags that commit. Push the commit and the tag, then publish the GitHub release.
+- Compare numbers only within one results set from one machine.
 
 Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filter` does not work. Use TUnit's `--treenode-filter "/<assembly>/<namespace>/<class>/<method>"`:
 
