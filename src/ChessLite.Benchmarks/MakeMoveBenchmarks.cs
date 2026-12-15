@@ -1,78 +1,65 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Movement;
 using ChessLite.Parsing;
+using ChessLite.Primitives;
 
 namespace ChessLite.Benchmarks;
 
 [MemoryDiagnoser]
 public class MakeMoveBenchmarks
 {
-    private const int MoveBufferSize = Move.MaxLegalMoves;
+    private const string Kiwipete = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
-    public static IEnumerable<FenScenario> MakeMoveScenarios =>
+    public static IEnumerable<MakeMoveScenario> MakeMoveScenarios =>
     [
-        new FenScenario(
-            "StartingPosition",
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
-        new FenScenario(
-            "ComplexMiddlegame",
-            "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"),
-        new FenScenario(
-            "OpenPosition",
-            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
-        new FenScenario(
-            "PromotionPosition",
-            "8/P6k/8/8/8/8/6Kp/8 w - - 0 1"),
-        new FenScenario(
-            "EnPassantPosition",
-            "8/8/8/3pP3/8/8/8/4K2k w - d6 0 1"),
+        new MakeMoveScenario("Quiet", Kiwipete, "e2d3", MoveKind.Quiet),
+        new MakeMoveScenario("Capture", Kiwipete, "e5f7", MoveKind.Capture),
+        new MakeMoveScenario("Castle", Kiwipete, "e1g1", MoveKind.Castle),
+        new MakeMoveScenario("EnPassant", "8/8/8/3pP3/8/8/8/4K2k w - d6 0 1", "e5d6", MoveKind.EnPassant),
+        new MakeMoveScenario("Promotion", "8/P6k/8/8/8/8/6Kp/8 w - - 0 1", "a7a8q", MoveKind.Promotion),
     ];
 
     [ParamsSource(nameof(MakeMoveScenarios))]
-    public FenScenario Scenario { get; set; } = null!;
+    public MakeMoveScenario Scenario { get; set; } = null!;
 
-    private readonly Move[] _moves = new Move[MoveBufferSize];
     private Game _game = null!;
-    private int _moveCount;
+    private Move _move;
 
     [GlobalSetup]
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
 
-        Span<Move> moves = stackalloc Move[MoveBufferSize];
-        _moveCount = _game.WriteLegalMoves(moves);
-        moves[.._moveCount].CopyTo(_moves);
+        if (!_game.TryParseUciMove(Scenario.UciMove, out _move))
+        {
+            throw new InvalidOperationException($"{Scenario.Label}: {Scenario.UciMove} is not legal.");
+        }
+
+        var kind = KindOf(_move);
+        if (kind != Scenario.Kind)
+        {
+            throw new InvalidOperationException($"{Scenario.Label}: {Scenario.UciMove} is a {kind} move, expected {Scenario.Kind}.");
+        }
     }
 
     [Benchmark]
-    public int MakeMoveUncheckedAndUndo()
+    public ulong MakeMoveUncheckedAndUndo()
     {
-        for (var i = 0; i < _moveCount; i++)
-        {
-            _game.MakeMoveUnchecked(_moves[i]);
-            _game.UndoMove();
-        }
-
-        return _moveCount;
+        _game.MakeMoveUnchecked(_move);
+        var hash = _game.Position.ZobristHash;
+        _game.UndoMove();
+        return hash;
     }
 
     [Benchmark]
     public int MakeMoveUncheckedAndUndoWithDelta()
     {
-        var checksum = 0;
-        for (var i = 0; i < _moveCount; i++)
-        {
-            var move = _moves[i];
-            _game.MakeMoveUnchecked(move);
-            var makeDelta = MoveDelta.From(move);
-            checksum += Sum(makeDelta.Removed) + Sum(makeDelta.Added);
-            var undoDelta = MoveDelta.From(move).Reverse();
-            _game.UndoMove();
-            checksum += Sum(undoDelta.Removed) + Sum(undoDelta.Added);
-        }
-
-        return checksum;
+        _game.MakeMoveUnchecked(_move);
+        var makeDelta = MoveDelta.From(_move);
+        var checksum = Sum(makeDelta.Removed) + Sum(makeDelta.Added);
+        var undoDelta = MoveDelta.From(_move).Reverse();
+        _game.UndoMove();
+        return checksum + Sum(undoDelta.Removed) + Sum(undoDelta.Added);
     }
 
     private static int Sum(SquarePieceList entries)
@@ -85,4 +72,24 @@ public class MakeMoveBenchmarks
 
         return sum;
     }
+
+    private static MoveKind KindOf(Move move) => move switch
+    {
+        { SpecialMoveType: SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle } => MoveKind.Castle,
+        { SpecialMoveType: SpecialMoveType.EnPassant } => MoveKind.EnPassant,
+        { PromotedPieceType: not PromotedPieceType.None } => MoveKind.Promotion,
+        { IsCapture: true } => MoveKind.Capture,
+        _ => MoveKind.Quiet,
+    };
+
+    public enum MoveKind
+    {
+        Quiet,
+        Capture,
+        Castle,
+        EnPassant,
+        Promotion,
+    }
+
+    public sealed record MakeMoveScenario(string Label, string Fen, string UciMove, MoveKind Kind) : Scenario(Label);
 }
