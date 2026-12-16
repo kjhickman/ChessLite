@@ -190,7 +190,7 @@ public sealed class SyzygyTablebases : IDisposable
             return false;
         }
 
-        var probeGame = game.Clone();
+        var probeGame = ScratchGameAt(game);
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
         var moveCount = probeGame.WriteLegalMoves(moves);
         if (moveCount == 0)
@@ -228,6 +228,13 @@ public sealed class SyzygyTablebases : IDisposable
     {
         var game = _scratchGame ??= new Game();
         game.ResetPositionCopiedFrom(position);
+        return game;
+    }
+
+    private static Game ScratchGameAt(Game source)
+    {
+        var game = _scratchGame ??= new Game();
+        game.ResetToRepetitionWindowOf(source);
         return game;
     }
 

@@ -297,6 +297,25 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task TryProbeRoot_GameWithHistoryAfterWarmup_DoesNotAllocate()
+    {
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+        var game = new Game(Fen.Parse(QueenWin));
+        foreach (var move in (string[])["e1e2", "b2a2", "e2e1", "a2b2"])
+        {
+            game.MakeUciMove(move);
+        }
+
+        var rootMoves = new SyzygyRootMove[SyzygyTablebases.MaxRootMoves];
+        var ranked = 0;
+
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 100, () => tables.TryProbeRoot(game, useRule50: true, rootMoves, out ranked, out _));
+
+        await Assert.That(allocated).IsEqualTo(0);
+        await Assert.That(ranked).IsGreaterThan(0);
+    }
+
+    [Test]
     public async Task TryProbeRoot_WithoutDtzFiles_RanksByWdl()
     {
         using var directory = CopyWdlTables();

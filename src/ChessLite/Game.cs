@@ -710,4 +710,10 @@ public class Game
     {
         return _history.HasRepeatedPosition(Position);
     }
+
+    internal void ResetToRepetitionWindowOf(Game source)
+    {
+        Position.CopyFrom(source.Position);
+        _history.CopyRepetitionWindowFrom(source._history, source.Position);
+    }
 }
