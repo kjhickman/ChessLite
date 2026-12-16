@@ -5,12 +5,12 @@ namespace ChessLite.Parsing;
 
 internal static class PgnComment
 {
-    internal static ReadOnlySpan<char> MakeWritable(string comment)
+    internal static string MakeWritable(string comment)
     {
         var text = comment.AsSpan().Trim();
         if (!text.Contains('}') || !text.ContainsAny('\r', '\n'))
         {
-            return text;
+            return Trimmed(comment, text);
         }
 
         StringBuilder? writable = null;
@@ -30,7 +30,7 @@ internal static class PgnComment
 
         if (writable is null)
         {
-            return text;
+            return Trimmed(comment, text);
         }
 
         writable.Append(text[copied..]);
@@ -87,6 +87,9 @@ internal static class PgnComment
             && !char.IsWhiteSpace(comment[index - 1])
             && !char.IsWhiteSpace(comment[index + 1]);
     }
+
+    private static string Trimmed(string comment, ReadOnlySpan<char> text) =>
+        text.Length == comment.Length ? comment : text.ToString();
 }
 
 internal enum PgnCommentStep : byte
