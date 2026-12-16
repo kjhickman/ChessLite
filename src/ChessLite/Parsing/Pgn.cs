@@ -281,6 +281,22 @@ internal static class PgnHeader
         };
     }
 
+    internal static string? GetCommonValue(ReadOnlySpan<char> value)
+    {
+        return value switch
+        {
+            "?" => "?",
+            "-" => "-",
+            "*" => "*",
+            "1" => "1",
+            "1-0" => "1-0",
+            "0-1" => "0-1",
+            "1/2-1/2" => "1/2-1/2",
+            "????.??.??" => "????.??.??",
+            _ => null,
+        };
+    }
+
     internal static bool IsSetUpNormalized(Dictionary<string, string> headers, Position initialPosition)
     {
         if (initialPosition.Equals(StartingPosition))

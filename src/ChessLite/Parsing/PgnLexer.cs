@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace ChessLite.Parsing;
 
 internal enum PgnTokenKind : byte
@@ -172,7 +174,7 @@ internal static class PgnLexer
             return TagPairStatus.Malformed;
         }
 
-        if (!QuotedString.TryRead(text, ref index, out var value))
+        if (!TryReadTagValue(text, ref index, out var value))
         {
             return TagPairStatus.Malformed;
         }
@@ -198,6 +200,20 @@ internal static class PgnLexer
         }
 
         return TagPairStatus.Read;
+    }
+
+    private static bool TryReadTagValue(ReadOnlySpan<char> text, ref int index, [NotNullWhen(true)] out string? value)
+    {
+        var body = text[(index + 1)..];
+        var close = body.IndexOfAny('"', '\n', '\r');
+        value = close >= 0 && body[close] == '"' ? PgnHeader.GetCommonValue(body[..close]) : null;
+        if (value is null)
+        {
+            return QuotedString.TryRead(text, ref index, out value);
+        }
+
+        index += close + 2;
+        return true;
     }
 
     private static void SkipWhitespaceAndEscapeLines(ReadOnlySpan<char> text, ref int index, bool skipEscapeLines)
