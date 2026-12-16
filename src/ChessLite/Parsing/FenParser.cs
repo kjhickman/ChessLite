@@ -13,24 +13,14 @@ internal static class FenParser
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out PositionBuilder? builder)
     {
-        if (!TryParseBoard(fen.Trim(), out builder, out var rest))
-        {
-            return false;
-        }
-
-        if (!TryParseClockFields(rest, builder))
-        {
-            builder = null;
-            return false;
-        }
-
-        return true;
+        builder = TryParseSetup(fen, out var setup) ? new PositionBuilder(in setup) : null;
+        return builder is not null;
     }
 
-    internal static bool TryParseBoard(
-        ReadOnlySpan<char> text,
-        [NotNullWhen(true)] out PositionBuilder? builder,
-        out ReadOnlySpan<char> rest)
+    internal static bool TryParseSetup(ReadOnlySpan<char> fen, out PositionSetup setup) =>
+        TryParseBoard(fen.Trim(), out setup, out var rest) && TryParseClockFields(rest, ref setup);
+
+    internal static bool TryParseBoard(ReadOnlySpan<char> text, out PositionSetup setup, out ReadOnlySpan<char> rest)
     {
         var placement = NextField(ref text);
         var activeColor = NextField(ref text);
@@ -38,20 +28,15 @@ internal static class FenParser
         var enPassantTarget = NextField(ref text);
         rest = text;
 
-        builder = PositionBuilder.CreateEmpty();
-        var parsed = !enPassantTarget.IsEmpty
-            && TryParsePiecePlacement(placement, builder)
-            && TryParseActiveColor(activeColor, builder)
-            && TryParseCastlingRights(castlingRights, builder)
-            && TryParseEnPassantTarget(enPassantTarget, builder);
-        if (!parsed)
-        {
-            builder = null;
-        }
-        return parsed;
+        setup = new PositionSetup();
+        return !enPassantTarget.IsEmpty
+            && TryParsePiecePlacement(placement, ref setup)
+            && TryParseActiveColor(activeColor, ref setup)
+            && TryParseCastlingRights(castlingRights, ref setup)
+            && TryParseEnPassantTarget(enPassantTarget, ref setup);
     }
 
-    internal static bool TryParseClockFields(ReadOnlySpan<char> text, PositionBuilder builder)
+    internal static bool TryParseClockFields(ReadOnlySpan<char> text, ref PositionSetup setup)
     {
         var halfmoveField = NextField(ref text);
         var fullmoveField = NextField(ref text);
@@ -71,7 +56,8 @@ internal static class FenParser
             return false;
         }
 
-        builder.SetHalfmoveClock(halfmoveClock).SetFullmoveNumber(fullmoveNumber);
+        setup.HalfmoveClock = halfmoveClock;
+        setup.FullmoveNumber = fullmoveNumber;
         return true;
     }
 
@@ -91,7 +77,7 @@ internal static class FenParser
         return field;
     }
 
-    private static bool TryParsePiecePlacement(ReadOnlySpan<char> placement, PositionBuilder builder)
+    private static bool TryParsePiecePlacement(ReadOnlySpan<char> placement, ref PositionSetup setup)
     {
         var rank = 7;
         var file = 0;
@@ -131,14 +117,14 @@ internal static class FenParser
                 return false;
             }
 
-            builder.Pieces[piece] |= Bitboard.Mask(SquareExtensions.FromRankFile(rank, file++));
+            setup.Pieces[piece] |= Bitboard.Mask(SquareExtensions.FromRankFile(rank, file++));
             previousWasDigit = false;
         }
 
         return rank == 0 && file == 8;
     }
 
-    private static bool TryParseActiveColor(ReadOnlySpan<char> activeColor, PositionBuilder builder)
+    private static bool TryParseActiveColor(ReadOnlySpan<char> activeColor, ref PositionSetup setup)
     {
         if (activeColor.Length != 1)
         {
@@ -147,13 +133,13 @@ internal static class FenParser
 
         switch (activeColor[0])
         {
-            case 'w': builder.SetSideToMove(PlayerColor.White); return true;
-            case 'b': builder.SetSideToMove(PlayerColor.Black); return true;
+            case 'w': setup.SideToMove = PlayerColor.White; return true;
+            case 'b': setup.SideToMove = PlayerColor.Black; return true;
             default: return false;
         }
     }
 
-    private static bool TryParseCastlingRights(ReadOnlySpan<char> value, PositionBuilder builder)
+    private static bool TryParseCastlingRights(ReadOnlySpan<char> value, ref PositionSetup setup)
     {
         if (value.SequenceEqual("-"))
         {
@@ -166,22 +152,22 @@ internal static class FenParser
 
         foreach (var letter in value)
         {
-            if (!TryResolveCastlingRook(letter, builder, out var right, out var rook) || builder.CastlingRights.Contains(right))
+            if (!TryResolveCastlingRook(letter, in setup.Pieces, out var right, out var rook) || setup.CastlingRights.Contains(right))
             {
                 return false;
             }
 
-            builder.SetCastlingRights(builder.CastlingRights | right).SetCastlingRook(right, rook);
+            setup.CastlingRights |= right;
+            setup.SetCastlingRook(right, rook);
         }
 
         return true;
     }
 
-    private static bool TryResolveCastlingRook(char letter, PositionBuilder builder, out CastlingRights right, out Square rook)
+    private static bool TryResolveCastlingRook(char letter, in PieceBitboards pieces, out CastlingRights right, out Square rook)
     {
         var isWhite = char.IsAsciiLetterUpper(letter);
         var backRank = isWhite ? 0 : 7;
-        var pieces = builder.Pieces;
         var color = PlayerColor.FromIsWhite(isWhite);
         var kingOnBackRank = pieces[color, PieceKind.King] & Bitboard.GetRankMask(backRank);
         var king = kingOnBackRank.IsEmpty()
@@ -215,7 +201,7 @@ internal static class FenParser
         return true;
     }
 
-    private static bool TryParseEnPassantTarget(ReadOnlySpan<char> value, PositionBuilder builder)
+    private static bool TryParseEnPassantTarget(ReadOnlySpan<char> value, ref PositionSetup setup)
     {
         if (value.SequenceEqual("-"))
         {
@@ -226,7 +212,7 @@ internal static class FenParser
             return false;
         }
 
-        builder.SetEnPassantTarget(target);
+        setup.EnPassantTarget = target;
         return true;
     }
 }

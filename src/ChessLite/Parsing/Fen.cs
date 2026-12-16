@@ -18,7 +18,12 @@ public static class Fen
     /// <remarks>Reads <paramref name="fen"/> as <see cref="TryParseBuilder"/> describes.</remarks>
     public static Position Parse(ReadOnlySpan<char> fen)
     {
-        return ParseBuilder(fen).Build();
+        if (!FenParser.TryParseSetup(fen, out var setup))
+        {
+            ThrowInvalidFen(nameof(fen));
+        }
+
+        return setup.Build();
     }
 
     /// <summary>
@@ -32,13 +37,13 @@ public static class Fen
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out Position? position)
     {
-        if (!TryParseBuilder(fen, out var builder))
+        if (!FenParser.TryParseSetup(fen, out var setup))
         {
             position = null;
             return false;
         }
 
-        return builder.TryBuild(out position, out _);
+        return setup.TryBuild(out position, out _);
     }
 
     /// <summary>
@@ -52,7 +57,7 @@ public static class Fen
     {
         if (!TryParseBuilder(fen, out var builder))
         {
-            throw new ArgumentException("Invalid FEN string.", nameof(fen));
+            ThrowInvalidFen(nameof(fen));
         }
 
         return builder;
@@ -95,4 +100,7 @@ public static class Fen
     {
         return FenWriter.Format(game);
     }
+
+    [DoesNotReturn]
+    private static void ThrowInvalidFen(string paramName) => throw new ArgumentException("Invalid FEN string.", paramName);
 }

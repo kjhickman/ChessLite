@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.Movement;
 using ChessLite.Primitives;
 
 namespace ChessLite.State;
@@ -21,52 +20,53 @@ namespace ChessLite.State;
 /// </remarks>
 public sealed class PositionBuilder
 {
-    private PieceBitboards _pieces;
+    private PositionSetup _setup;
 
-    private PositionBuilder()
+    internal PositionBuilder(in PositionSetup setup)
     {
+        _setup = setup;
     }
 
-    internal ref PieceBitboards Pieces => ref _pieces;
+    internal ref PieceBitboards Pieces => ref _setup.Pieces;
 
     /// <summary>Gets the white pawn bitboard.</summary>
-    public Bitboard WhitePawns => _pieces[PieceType.WhitePawn];
+    public Bitboard WhitePawns => _setup.Pieces[PieceType.WhitePawn];
 
     /// <summary>Gets the white knight bitboard.</summary>
-    public Bitboard WhiteKnights => _pieces[PieceType.WhiteKnight];
+    public Bitboard WhiteKnights => _setup.Pieces[PieceType.WhiteKnight];
 
     /// <summary>Gets the white bishop bitboard.</summary>
-    public Bitboard WhiteBishops => _pieces[PieceType.WhiteBishop];
+    public Bitboard WhiteBishops => _setup.Pieces[PieceType.WhiteBishop];
 
     /// <summary>Gets the white rook bitboard.</summary>
-    public Bitboard WhiteRooks => _pieces[PieceType.WhiteRook];
+    public Bitboard WhiteRooks => _setup.Pieces[PieceType.WhiteRook];
 
     /// <summary>Gets the white queen bitboard.</summary>
-    public Bitboard WhiteQueens => _pieces[PieceType.WhiteQueen];
+    public Bitboard WhiteQueens => _setup.Pieces[PieceType.WhiteQueen];
 
     /// <summary>Gets the white king bitboard.</summary>
-    public Bitboard WhiteKing => _pieces[PieceType.WhiteKing];
+    public Bitboard WhiteKing => _setup.Pieces[PieceType.WhiteKing];
 
     /// <summary>Gets the black pawn bitboard.</summary>
-    public Bitboard BlackPawns => _pieces[PieceType.BlackPawn];
+    public Bitboard BlackPawns => _setup.Pieces[PieceType.BlackPawn];
 
     /// <summary>Gets the black knight bitboard.</summary>
-    public Bitboard BlackKnights => _pieces[PieceType.BlackKnight];
+    public Bitboard BlackKnights => _setup.Pieces[PieceType.BlackKnight];
 
     /// <summary>Gets the black bishop bitboard.</summary>
-    public Bitboard BlackBishops => _pieces[PieceType.BlackBishop];
+    public Bitboard BlackBishops => _setup.Pieces[PieceType.BlackBishop];
 
     /// <summary>Gets the black rook bitboard.</summary>
-    public Bitboard BlackRooks => _pieces[PieceType.BlackRook];
+    public Bitboard BlackRooks => _setup.Pieces[PieceType.BlackRook];
 
     /// <summary>Gets the black queen bitboard.</summary>
-    public Bitboard BlackQueens => _pieces[PieceType.BlackQueen];
+    public Bitboard BlackQueens => _setup.Pieces[PieceType.BlackQueen];
 
     /// <summary>Gets the black king bitboard.</summary>
-    public Bitboard BlackKing => _pieces[PieceType.BlackKing];
+    public Bitboard BlackKing => _setup.Pieces[PieceType.BlackKing];
 
     /// <summary>Gets the side whose turn it is to move. Defaults to <see cref="PlayerColor.White"/>.</summary>
-    public PlayerColor SideToMove { get; private set; }
+    public PlayerColor SideToMove => _setup.SideToMove;
 
     /// <summary>Gets the castling rights.</summary>
     /// <remarks>
@@ -75,68 +75,51 @@ public sealed class PositionBuilder
     /// for a queenside right. The king and the rooks need not stand on their standard squares, so a Chess960 position
     /// is set up by placing them and pointing the rook squares at the castling rooks with <see cref="SetCastlingRook"/>.
     /// </remarks>
-    public CastlingRights CastlingRights { get; private set; }
+    public CastlingRights CastlingRights => _setup.CastlingRights;
 
     /// <summary>
     /// Gets the square of the rook White castles kingside with. Defaults to <see cref="Square.h1"/>.
     /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteKingside"/>.
     /// </summary>
-    public Square WhiteKingsideRook { get; private set; } = Square.h1;
+    public Square WhiteKingsideRook => _setup.WhiteKingsideRook;
 
     /// <summary>
     /// Gets the square of the rook White castles queenside with. Defaults to <see cref="Square.a1"/>.
     /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteQueenside"/>.
     /// </summary>
-    public Square WhiteQueensideRook { get; private set; } = Square.a1;
+    public Square WhiteQueensideRook => _setup.WhiteQueensideRook;
 
     /// <summary>
     /// Gets the square of the rook Black castles kingside with. Defaults to <see cref="Square.h8"/>.
     /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackKingside"/>.
     /// </summary>
-    public Square BlackKingsideRook { get; private set; } = Square.h8;
+    public Square BlackKingsideRook => _setup.BlackKingsideRook;
 
     /// <summary>
     /// Gets the square of the rook Black castles queenside with. Defaults to <see cref="Square.a8"/>.
     /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackQueenside"/>.
     /// </summary>
-    public Square BlackQueensideRook { get; private set; } = Square.a8;
+    public Square BlackQueensideRook => _setup.BlackQueensideRook;
 
     /// <summary>
     /// Gets the raw FEN en passant target square, or <see cref="Square.None"/> when there is none.
     /// An adjacent pawn capable of capturing is not required.
     /// </summary>
-    public Square EnPassantTarget { get; private set; } = Square.None;
+    public Square EnPassantTarget => _setup.EnPassantTarget;
 
     /// <summary>Gets the number of halfmoves since the last pawn move or capture.</summary>
-    public int HalfmoveClock { get; private set; }
+    public int HalfmoveClock => _setup.HalfmoveClock;
 
     /// <summary>Gets the fullmove number.</summary>
-    public int FullmoveNumber { get; private set; } = 1;
+    public int FullmoveNumber => _setup.FullmoveNumber;
 
     /// <summary>Creates a builder for an empty board.</summary>
     /// <returns>A builder for an empty board with White to move.</returns>
-    public static PositionBuilder CreateEmpty() => new();
+    public static PositionBuilder CreateEmpty() => new(new PositionSetup());
 
     /// <summary>Creates a builder for the standard starting position.</summary>
     /// <returns>A builder for the standard starting position.</returns>
-    public static PositionBuilder CreateInitial()
-    {
-        ReadOnlySpan<PieceKind> backRank =
-        [
-            PieceKind.Rook, PieceKind.Knight, PieceKind.Bishop, PieceKind.Queen,
-            PieceKind.King, PieceKind.Bishop, PieceKind.Knight, PieceKind.Rook,
-        ];
-        var builder = new PositionBuilder().SetCastlingRights(CastlingLayout.AllRights);
-        for (var file = 0; file < backRank.Length; file++)
-        {
-            builder._pieces[PieceType.Of(PlayerColor.White, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(0, file));
-            builder._pieces[PieceType.Of(PlayerColor.Black, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(7, file));
-        }
-
-        builder._pieces[PieceType.WhitePawn] = Constants.Rank2;
-        builder._pieces[PieceType.BlackPawn] = Constants.Rank7;
-        return builder;
-    }
+    public static PositionBuilder CreateInitial() => new(PositionSetup.CreateInitial());
 
     /// <summary>Gets the piece occupying the specified square.</summary>
     /// <param name="square">The square to inspect.</param>
@@ -149,7 +132,7 @@ public sealed class PositionBuilder
             throw new ArgumentOutOfRangeException(nameof(square));
         }
 
-        return _pieces.PieceAt(square);
+        return _setup.Pieces.PieceAt(square);
     }
 
     /// <summary>Places a piece on a square, replacing any piece already there.</summary>
@@ -168,10 +151,10 @@ public sealed class PositionBuilder
             throw new ArgumentOutOfRangeException(nameof(pieceType));
         }
 
-        _pieces.ClearSquare(square);
+        _setup.Pieces.ClearSquare(square);
         if (pieceType != PieceType.None)
         {
-            _pieces[pieceType] |= Bitboard.Mask(square);
+            _setup.Pieces[pieceType] |= Bitboard.Mask(square);
         }
 
         return this;
@@ -188,7 +171,7 @@ public sealed class PositionBuilder
             throw new ArgumentOutOfRangeException(nameof(square));
         }
 
-        _pieces.ClearSquare(square);
+        _setup.Pieces.ClearSquare(square);
         return this;
     }
 
@@ -209,7 +192,7 @@ public sealed class PositionBuilder
             throw new ArgumentOutOfRangeException(nameof(pieceType));
         }
 
-        _pieces[pieceType] = squares;
+        _setup.Pieces[pieceType] = squares;
         return this;
     }
 
@@ -224,7 +207,7 @@ public sealed class PositionBuilder
             throw new ArgumentOutOfRangeException(nameof(sideToMove));
         }
 
-        SideToMove = sideToMove;
+        _setup.SideToMove = sideToMove;
         return this;
     }
 
@@ -233,7 +216,7 @@ public sealed class PositionBuilder
     /// <returns>This builder.</returns>
     public PositionBuilder SetCastlingRights(CastlingRights castlingRights)
     {
-        CastlingRights = castlingRights;
+        _setup.CastlingRights = castlingRights;
         return this;
     }
 
@@ -248,15 +231,7 @@ public sealed class PositionBuilder
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="right"/> is not exactly one castling right.</exception>
     public PositionBuilder SetCastlingRook(CastlingRights right, Square rook)
     {
-        switch (right)
-        {
-            case CastlingRights.WhiteKingside: WhiteKingsideRook = rook; break;
-            case CastlingRights.WhiteQueenside: WhiteQueensideRook = rook; break;
-            case CastlingRights.BlackKingside: BlackKingsideRook = rook; break;
-            case CastlingRights.BlackQueenside: BlackQueensideRook = rook; break;
-            default: throw new ArgumentOutOfRangeException(nameof(right));
-        }
-
+        _setup.SetCastlingRook(right, rook);
         return this;
     }
 
@@ -265,7 +240,7 @@ public sealed class PositionBuilder
     /// <returns>This builder.</returns>
     public PositionBuilder SetEnPassantTarget(Square enPassantTarget)
     {
-        EnPassantTarget = enPassantTarget;
+        _setup.EnPassantTarget = enPassantTarget;
         return this;
     }
 
@@ -274,7 +249,7 @@ public sealed class PositionBuilder
     /// <returns>This builder.</returns>
     public PositionBuilder SetHalfmoveClock(int halfmoveClock)
     {
-        HalfmoveClock = halfmoveClock;
+        _setup.HalfmoveClock = halfmoveClock;
         return this;
     }
 
@@ -283,44 +258,18 @@ public sealed class PositionBuilder
     /// <returns>This builder.</returns>
     public PositionBuilder SetFullmoveNumber(int fullmoveNumber)
     {
-        FullmoveNumber = fullmoveNumber;
+        _setup.FullmoveNumber = fullmoveNumber;
         return this;
     }
 
     /// <summary>Validates the builder's source-data invariants without constructing a position.</summary>
     /// <returns>All source-data errors found in the builder.</returns>
-    public PositionValidationError Validate()
-    {
-        var errors = PositionValidationError.None;
-        var whiteKingCount = WhiteKing.Count();
-        var blackKingCount = BlackKing.Count();
-        if (whiteKingCount == 0) errors |= PositionValidationError.MissingWhiteKing;
-        if (blackKingCount == 0) errors |= PositionValidationError.MissingBlackKing;
-        if (whiteKingCount > 1) errors |= PositionValidationError.MultipleWhiteKings;
-        if (blackKingCount > 1) errors |= PositionValidationError.MultipleBlackKings;
-
-        if (_pieces.HasOverlap) errors |= PositionValidationError.OverlappingPieces;
-        if (!HasValidPieceCounts()) errors |= PositionValidationError.InvalidPieceCounts;
-        if (((WhitePawns | BlackPawns) & (Constants.Rank1 | Constants.Rank8)).IsNotEmpty()) errors |= PositionValidationError.PawnsOnBackRank;
-        if (!HasValidCastlingRights()) errors |= PositionValidationError.InvalidCastlingRights;
-        if (!HasValidEnPassantTarget()) errors |= PositionValidationError.InvalidEnPassantTarget;
-        if (HalfmoveClock < 0) errors |= PositionValidationError.InvalidHalfmoveClock;
-        if (FullmoveNumber < 1) errors |= PositionValidationError.InvalidFullmoveNumber;
-        return errors;
-    }
+    public PositionValidationError Validate() => _setup.Validate();
 
     /// <summary>Builds a playable position after validating this builder and its legal-move capacity.</summary>
     /// <returns>A new playable position.</returns>
     /// <exception cref="PositionValidationException">Thrown when the builder is structurally invalid.</exception>
-    public Position Build()
-    {
-        if (!TryBuild(out var position, out var errors))
-        {
-            throw new PositionValidationException(errors);
-        }
-
-        return position;
-    }
+    public Position Build() => _setup.Build();
 
     /// <summary>Attempts to validate and build a playable position within the supported legal-move capacity.</summary>
     /// <param name="position">The new position when validation succeeds; otherwise, <see langword="null"/>.</param>
@@ -328,106 +277,7 @@ public sealed class PositionBuilder
     /// <returns><see langword="true"/> when the position was built; otherwise, <see langword="false"/>.</returns>
     public bool TryBuild(
         [NotNullWhen(true)] out Position? position,
-        out PositionValidationError errors)
-    {
-        errors = Validate();
-        if (errors != PositionValidationError.None)
-        {
-            position = null;
-            return false;
-        }
+        out PositionValidationError errors) => _setup.TryBuild(out position, out errors);
 
-        position = BuildUnchecked();
-        Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxPseudoLegalMoves];
-        if (MoveGeneration.GenerateLegalMoves(position, legalMoves) > Move.MaxLegalMoves)
-        {
-            errors = PositionValidationError.TooManyLegalMoves;
-            position = null;
-            return false;
-        }
-
-        return true;
-    }
-
-    internal Position BuildUnchecked()
-    {
-        var position = new Position(initializeStartingPosition: false);
-        position.Initialize(this);
-        return position;
-    }
-
-    private bool HasValidPieceCounts()
-    {
-        return HasValidPieceCounts(PlayerColor.White) && HasValidPieceCounts(PlayerColor.Black);
-    }
-
-    private bool HasValidPieceCounts(PlayerColor color)
-    {
-        var pawnCount = _pieces[color, PieceKind.Pawn].Count();
-        var minimumPromotions = Math.Max(0, _pieces[color, PieceKind.Knight].Count() - 2)
-            + Math.Max(0, _pieces[color, PieceKind.Bishop].Count() - 2)
-            + Math.Max(0, _pieces[color, PieceKind.Rook].Count() - 2)
-            + Math.Max(0, _pieces[color, PieceKind.Queen].Count() - 1);
-        return pawnCount <= 8 && minimumPromotions <= 8 - pawnCount;
-    }
-
-    private bool HasValidCastlingRights()
-    {
-        if ((CastlingRights & ~CastlingLayout.AllRights) != CastlingRights.None)
-        {
-            return false;
-        }
-
-        return HasValidCastlingRook(CastlingRights.WhiteKingside, WhiteKingsideRook)
-            && HasValidCastlingRook(CastlingRights.WhiteQueenside, WhiteQueensideRook)
-            && HasValidCastlingRook(CastlingRights.BlackKingside, BlackKingsideRook)
-            && HasValidCastlingRook(CastlingRights.BlackQueenside, BlackQueensideRook);
-    }
-
-    private bool HasValidCastlingRook(CastlingRights right, Square rook)
-    {
-        if (!CastlingRights.Contains(right))
-        {
-            return true;
-        }
-
-        var color = PlayerColor.FromIsWhite(CastlingLayout.WhiteRights.Contains(right));
-        Bitboard backRank = color == PlayerColor.White ? Constants.Rank1 : Constants.Rank8;
-        if (!rook.IsValid() || !(_pieces[color, PieceKind.Rook] & backRank).Intersects(rook))
-        {
-            return false;
-        }
-
-        var rookMask = Bitboard.Mask(rook);
-        Bitboard lowerFiles = rookMask - 1;
-        var isKingside = right is CastlingRights.WhiteKingside or CastlingRights.BlackKingside;
-        var kingFiles = isKingside ? lowerFiles : ~(lowerFiles | rookMask);
-        return (_pieces[color, PieceKind.King] & backRank & kingFiles).IsNotEmpty();
-    }
-
-    private bool HasValidEnPassantTarget()
-    {
-        if (EnPassantTarget == Square.None)
-        {
-            return true;
-        }
-        if (!EnPassantTarget.IsValid() || HalfmoveClock != 0)
-        {
-            return false;
-        }
-
-        var expectedRank = SideToMove == PlayerColor.White ? 5 : 2;
-        if (EnPassantTarget.GetRank() != expectedRank)
-        {
-            return false;
-        }
-
-        var occupied = _pieces.Occupied;
-        var pushedTo = SideToMove == PlayerColor.White ? EnPassantTarget - 8 : EnPassantTarget + 8;
-        var pushedFrom = SideToMove == PlayerColor.White ? EnPassantTarget + 8 : EnPassantTarget - 8;
-        var movedPawns = _pieces[SideToMove.Opponent(), PieceKind.Pawn];
-        return !occupied.Intersects(EnPassantTarget)
-            && movedPawns.Intersects(pushedTo)
-            && !occupied.Intersects(pushedFrom);
-    }
+    internal Position BuildUnchecked() => _setup.BuildUnchecked();
 }

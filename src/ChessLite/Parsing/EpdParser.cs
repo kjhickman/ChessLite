@@ -8,11 +8,11 @@ internal static class EpdParser
 {
     internal static bool TryParse(
         ReadOnlySpan<char> epd,
-        [NotNullWhen(true)] out PositionBuilder? builder,
+        out PositionSetup setup,
         out Dictionary<string, string>? operations)
     {
         operations = null;
-        if (!FenParser.TryParseBoard(epd.Trim(), out builder, out var rest))
+        if (!FenParser.TryParseBoard(epd.Trim(), out setup, out var rest))
         {
             return false;
         }
@@ -25,18 +25,12 @@ internal static class EpdParser
 
         if (!char.IsAsciiLetter(afterBoard[0]))
         {
-            if (!FenParser.TryParseClockFields(rest, builder))
-            {
-                builder = null;
-                return false;
-            }
-            return true;
+            return FenParser.TryParseClockFields(rest, ref setup);
         }
 
         operations = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!TryParseOperations(afterBoard, operations) || !TryApplyClocks(operations, builder))
+        if (!TryParseOperations(afterBoard, operations) || !TryApplyClocks(operations, ref setup))
         {
-            builder = null;
             operations = null;
             return false;
         }
@@ -128,18 +122,10 @@ internal static class EpdParser
         return true;
     }
 
-    private static bool TryApplyClocks(Dictionary<string, string> operations, PositionBuilder builder)
+    private static bool TryApplyClocks(Dictionary<string, string> operations, ref PositionSetup setup)
     {
-        var halfmoveClock = builder.HalfmoveClock;
-        var fullmoveNumber = builder.FullmoveNumber;
-        if (!TryReadClock(operations, "hmvc", ref halfmoveClock)
-            || !TryReadClock(operations, "fmvn", ref fullmoveNumber))
-        {
-            return false;
-        }
-
-        builder.SetHalfmoveClock(halfmoveClock).SetFullmoveNumber(fullmoveNumber);
-        return true;
+        return TryReadClock(operations, "hmvc", ref setup.HalfmoveClock)
+            && TryReadClock(operations, "fmvn", ref setup.FullmoveNumber);
     }
 
     private static bool TryReadClock(Dictionary<string, string> operations, string opcode, ref int clock)
