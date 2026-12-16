@@ -433,7 +433,9 @@ internal static class MoveGeneration
         PromotedPieceType promotion,
         out Move move)
     {
-        if (promotion == PromotedPieceType.None && TryGetLegalCastleWithRook(position, from, to, out move))
+        if (promotion == PromotedPieceType.None
+            && from == position.KingSquare(position.SideToMove)
+            && TryGetLegalCastleWithRook(position, from, to, out move))
         {
             return true;
         }
