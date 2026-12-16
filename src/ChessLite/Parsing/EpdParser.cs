@@ -53,7 +53,7 @@ internal static class EpdParser
             : rented = ArrayPool<char>.Shared.Rent(text.Length);
         try
         {
-            if (!TryReadClocks(text, operands, ref setup, out var count))
+            if (!TryScanOperations(text, operands, ref setup, out var count))
             {
                 return false;
             }
@@ -80,7 +80,7 @@ internal static class EpdParser
         }
     }
 
-    private static bool TryReadClocks(ReadOnlySpan<char> text, Span<char> operands, ref PositionSetup setup, out int count)
+    private static bool TryScanOperations(ReadOnlySpan<char> text, Span<char> operands, ref PositionSetup setup, out int count)
     {
         count = 0;
         for (var index = 0; HasNextOperation(text, ref index); count++)
