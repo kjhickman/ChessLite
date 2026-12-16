@@ -261,7 +261,7 @@ public static class Pgn
 internal static class PgnHeader
 {
     private static readonly string[] SupportedVariants = ["Standard", "Chess960", "Fischerandom"];
-    private static readonly Position StartingPosition = new();
+    internal static readonly Position StartingPosition = new();
 
     internal static string GetName(ReadOnlySpan<char> name)
     {
