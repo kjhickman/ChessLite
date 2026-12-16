@@ -17,7 +17,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
 
     public static ReadOnlySpan<sbyte> DtzBeforeZeroing => [-1, -101, 0, 101, 1];
 
-    public static bool IsMate(Game game) => game.IsInCheck() && !game.HasAnyLegalMove();
+    public static bool IsMate(Game game) => game.Position.IsInCheck() && !game.Position.HasAnyLegalMove();
 
     public bool TryProbeWdl(Game game, out int wdl) => ProbeWdl(game, out wdl) != WdlProbe.Failed;
 
@@ -45,7 +45,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
         var moveCount = 0;
         if (wdl > 0)
         {
-            moveCount = game.WriteLegalMoves(moves);
+            moveCount = game.Position.WriteLegalMoves(moves);
             for (var i = 0; i < moveCount; i++)
             {
                 var move = moves[i];
@@ -90,7 +90,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
         else
         {
             best = DtzBeforeZeroing[wdl + 2];
-            moveCount = game.WriteLegalMoves(moves);
+            moveCount = game.Position.WriteLegalMoves(moves);
         }
 
         for (var i = 0; i < moveCount; i++)
@@ -136,7 +136,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
     {
         wdl = 0;
         Span<Move> captures = stackalloc Move[Move.MaxLegalMoves];
-        var captureCount = game.WriteLegalCaptures(captures);
+        var captureCount = game.Position.WriteLegalCaptures(captures);
         var bestCapture = NoCapture;
         var bestEnPassant = NoCapture;
 
@@ -195,7 +195,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
             return bestCapture > 0 ? WdlProbe.ResolvedByZeroingMove : WdlProbe.Resolved;
         }
 
-        if (bestEnPassant > NoCapture && tableValue == 0 && !game.IsInCheck() && OnlyEnPassantIsLegal(game))
+        if (bestEnPassant > NoCapture && tableValue == 0 && !game.Position.IsInCheck() && OnlyEnPassantIsLegal(game))
         {
             wdl = bestEnPassant;
             return WdlProbe.ResolvedByZeroingMove;
@@ -209,7 +209,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
     {
         value = 0;
         Span<Move> captures = stackalloc Move[Move.MaxLegalMoves];
-        var captureCount = game.WriteLegalCaptures(captures);
+        var captureCount = game.Position.WriteLegalCaptures(captures);
         for (var i = 0; i < captureCount; i++)
         {
             game.MakeMoveUnchecked(captures[i]);
@@ -263,7 +263,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
     private static bool OnlyEnPassantIsLegal(Game game)
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = game.Position.WriteLegalMoves(moves);
         for (var i = 0; i < moveCount; i++)
         {
             if (moves[i].SpecialMoveType != SpecialMoveType.EnPassant)

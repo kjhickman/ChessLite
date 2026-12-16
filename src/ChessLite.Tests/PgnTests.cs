@@ -738,7 +738,7 @@ public class PgnTests
     public async Task Format_CheckingMove_UsesPlusInSanAndPgn(string fen, string uci, string expectedSan)
     {
         var game = new Game(Fen.Parse(fen));
-        var move = game.GetLegalMoves().Single(move => move.ToString() == uci);
+        var move = game.Position.GetLegalMoves().Single(move => move.ToString() == uci);
         var san = San.Format(game.Position, move);
         game.MakeMoveUnchecked(move);
         var pgn = Pgn.Format(Pgn.FromGame(game));

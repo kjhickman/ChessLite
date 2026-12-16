@@ -27,24 +27,25 @@ var pgnRecord = Pgn.Parse("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0");
 var pgnGame = pgnRecord.CreateGame();
 var pgnFinalPosition = pgnRecord.FinalPosition;
 
+// Game holds the move history, and game.Position answers questions about the current board
 // Get all legal moves as an array
-foreach (var move in game.GetLegalMoves())
+foreach (var move in game.Position.GetLegalMoves())
 {
     Console.WriteLine(move);
 }
 
 // Or with zero allocations (moves written to buffer)
 Span<Move> movesBuffer = stackalloc Move[Move.MaxLegalMoves];
-var moveCount = game.WriteLegalMoves(movesBuffer);
+var moveCount = game.Position.WriteLegalMoves(movesBuffer);
 
 // Ask the position itself: whose turn it is, and whether that side is in check
 PlayerColor sideToMove = game.Position.SideToMove;
 bool inCheck = game.Position.IsInCheck();
 
 // Resolve a UCI move to a legal move without playing it
-if (game.TryParseUciMove("e2e4", out var parsedMove))
+if (game.Position.TryParseUciMove("e2e4", out var parsedMove))
 {
-    Console.WriteLine(game.GivesCheck(parsedMove));
+    Console.WriteLine(game.Position.GivesCheck(parsedMove));
 }
 
 // Make a move using UCI notation
@@ -68,7 +69,7 @@ var chess960Game = new Game(Fen.Parse("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAh
 chess960Game.MakeUciMove("b1a1", chess960: true);
 
 // Write moves in UCI_Chess960 notation, where Black's short castle is b8h8
-foreach (var move in chess960Game.GetLegalMoves())
+foreach (var move in chess960Game.Position.GetLegalMoves())
 {
     Console.WriteLine(Uci.Format(move, chess960: true));
 }

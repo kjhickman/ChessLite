@@ -158,7 +158,7 @@ public class HasRepeatedPositionTests
 
         for (var ply = 0; ply < RandomGameMaxPlies; ply++)
         {
-            var count = game.WriteLegalMoves(moves);
+            var count = game.Position.WriteLegalMoves(moves);
             if (count == 0)
             {
                 break;

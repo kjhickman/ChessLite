@@ -12,7 +12,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game();
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalTacticalMoves(moves);
+        var count = game.Position.WriteLegalTacticalMoves(moves);
 
         await Assert.That(count).IsEqualTo(0);
     }
@@ -23,7 +23,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game();
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalQuietMoves(moves);
+        var count = game.Position.WriteLegalQuietMoves(moves);
 
         await Assert.That(count).IsEqualTo(20);
     }
@@ -34,7 +34,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse("8/P7/8/8/8/8/8/k6K w - - 0 1"));
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalTacticalMoves(moves);
+        var count = game.Position.WriteLegalTacticalMoves(moves);
         var promotions = moves.Take(count).Select(move => move.PromotedPieceType).Order().ToArray();
         var expected = new[]
         {
@@ -53,7 +53,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse("8/P7/8/8/8/8/8/k6K w - - 0 1"));
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalQuietMoves(moves);
+        var count = game.Position.WriteLegalQuietMoves(moves);
 
         await Assert.That(count).IsEqualTo(3);
         await Assert.That(moves.Take(count).All(move => move.PromotedPieceType == PromotedPieceType.None)).IsTrue();
@@ -65,7 +65,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse("1n5k/P7/8/8/8/8/8/7K w - - 0 1"));
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalTacticalMoves(moves);
+        var count = game.Position.WriteLegalTacticalMoves(moves);
         var captureCount = moves.Take(count).Count(move => move.IsCapture);
 
         await Assert.That(count).IsEqualTo(8);
@@ -78,7 +78,7 @@ public class TacticalAndQuietGenerationTests
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1"));
         var moves = new Move[Move.MaxLegalMoves];
 
-        var count = game.WriteLegalQuietMoves(moves);
+        var count = game.Position.WriteLegalQuietMoves(moves);
 
         await Assert.That(moves.Take(count).Count(move => move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)).IsEqualTo(2);
     }
@@ -98,9 +98,9 @@ public class TacticalAndQuietGenerationTests
         var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves =>
         {
             LegalMoveTree.CompareGeneratedMoves(
-                game, legalMoves, IsTactical, moves => game.WriteLegalTacticalMoves(moves), "tactical", mismatches);
+                game, legalMoves, IsTactical, moves => game.Position.WriteLegalTacticalMoves(moves), "tactical", mismatches);
             LegalMoveTree.CompareGeneratedMoves(
-                game, legalMoves, move => !IsTactical(move), moves => game.WriteLegalQuietMoves(moves), "quiet", mismatches);
+                game, legalMoves, move => !IsTactical(move), moves => game.Position.WriteLegalQuietMoves(moves), "quiet", mismatches);
         });
 
         await Assert.That(positions).IsGreaterThan(0);
@@ -115,8 +115,8 @@ public class TacticalAndQuietGenerationTests
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
-            _ = game.WriteLegalTacticalMoves(moves);
-            _ = game.WriteLegalQuietMoves(moves);
+            _ = game.Position.WriteLegalTacticalMoves(moves);
+            _ = game.Position.WriteLegalQuietMoves(moves);
         });
 
         await Assert.That(allocated).IsEqualTo(0);

@@ -30,10 +30,10 @@ public class TryParseUciMoveTests
     {
         var game = new Game(Fen.Parse(fen));
         var legalMoves = new Move[Move.MaxLegalMoves];
-        var count = game.WriteLegalMoves(legalMoves);
+        var count = game.Position.WriteLegalMoves(legalMoves);
         var generated = legalMoves[..count].Where(m => m.ToString() == uci).ToArray();
 
-        var found = game.TryParseUciMove(uci, out var move);
+        var found = game.Position.TryParseUciMove(uci, out var move);
 
         await Assert.That(generated.Length).IsEqualTo(1);
         await Assert.That(found).IsTrue();
@@ -64,13 +64,13 @@ public class TryParseUciMoveTests
     {
         var game = new Game(Fen.Parse(fen));
         var legalMoves = new Move[Move.MaxLegalMoves];
-        var count = game.WriteLegalMoves(legalMoves);
+        var count = game.Position.WriteLegalMoves(legalMoves);
         var mismatches = new List<string>();
 
         foreach (var generated in legalMoves[..count])
         {
             var uci = generated.ToString();
-            if (!game.TryParseUciMove(uci, out var parsed) || parsed != generated)
+            if (!game.Position.TryParseUciMove(uci, out var parsed) || parsed != generated)
             {
                 mismatches.Add(uci);
             }
@@ -100,7 +100,7 @@ public class TryParseUciMoveTests
     {
         var game = new Game();
 
-        var found = game.TryParseUciMove(uci, out var move);
+        var found = game.Position.TryParseUciMove(uci, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -120,7 +120,7 @@ public class TryParseUciMoveTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        var found = game.TryParseUciMove(uci, out var move);
+        var found = game.Position.TryParseUciMove(uci, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -133,7 +133,7 @@ public class TryParseUciMoveTests
     {
         var game = new Game(Fen.Parse(Promotion));
 
-        var found = game.TryParseUciMove(uci, out var move);
+        var found = game.Position.TryParseUciMove(uci, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -152,7 +152,7 @@ public class TryParseUciMoveTests
         var hashBefore = game.Position.ZobristHash;
         var historyBefore = game.GetMoveHistory().ToArray();
 
-        _ = game.TryParseUciMove(uci, out _);
+        _ = game.Position.TryParseUciMove(uci, out _);
 
         await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
         await Assert.That(game.Position.ZobristHash).IsEqualTo(hashBefore);
@@ -177,7 +177,7 @@ public class TryParseUciMoveTests
         var found = 0;
         foreach (var token in tokens)
         {
-            if (game.TryParseUciMove(token, out _))
+            if (game.Position.TryParseUciMove(token, out _))
             {
                 found++;
             }

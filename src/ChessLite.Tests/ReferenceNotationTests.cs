@@ -35,7 +35,7 @@ public class ReferenceNotationTests
         {
             var move = await FindMove(game, ply);
             await Assert.That(San.Format(game.Position, move)).IsEqualTo(ply.San).Because(ply.Label);
-            await Assert.That(game.TryParseSanMove(ply.San, out var sanMove)).IsTrue().Because(ply.Label);
+            await Assert.That(game.Position.TryParseSanMove(ply.San, out var sanMove)).IsTrue().Because(ply.Label);
             await Assert.That(sanMove).IsEqualTo(move).Because(ply.Label);
             await AssertUci(game.Position, move, ply);
             game.MakeMoveUnchecked(move);
@@ -76,7 +76,7 @@ public class ReferenceNotationTests
 
     private static async Task<Move> FindMove(Game game, NotationPly ply)
     {
-        var matches = game.GetLegalMoves().Where(move => MoveKey.FromMove(move) == ply.Key).ToArray();
+        var matches = game.Position.GetLegalMoves().Where(move => MoveKey.FromMove(move) == ply.Key).ToArray();
         await Assert.That(matches.Length).IsEqualTo(1).Because($"{ply.Label} ({ply.Uci960})");
         return matches[0];
     }

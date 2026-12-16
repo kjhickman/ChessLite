@@ -92,13 +92,13 @@ public class HasInsufficientMaterialTests
                 var fen = Fen.Format(game);
                 positions++;
 
-                if (game.IsInCheck() || blackToMove.IsInCheck())
+                if (game.Position.IsInCheck() || blackToMove.Position.IsInCheck())
                 {
                     mismatches.Add($"{fen}: a king is in check");
                     continue;
                 }
 
-                var twoSided = game.GetPositionStatus().HasInsufficientMaterial;
+                var twoSided = game.Position.GetPositionStatus().HasInsufficientMaterial;
                 var oneSided = game.Position.HasInsufficientMaterial(PlayerColor.White)
                     && game.Position.HasInsufficientMaterial(PlayerColor.Black);
                 if (twoSided != oneSided)

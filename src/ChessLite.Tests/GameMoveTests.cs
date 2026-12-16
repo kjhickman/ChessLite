@@ -30,7 +30,7 @@ public class GameMoveTests
         game.MakeSanMove("Qh5+");
 
         await Assert.That(game.Position.WhiteQueens.Intersects(Square.h5)).IsTrue();
-        await Assert.That(game.IsInCheck()).IsTrue();
+        await Assert.That(game.Position.IsInCheck()).IsTrue();
         await Assert.That(game.Position.SideToMove).IsEqualTo(PlayerColor.Black);
     }
 
@@ -130,7 +130,7 @@ public class GameMoveTests
     {
         var game = new Game();
 
-        var found = game.TryGetLegalMove(Square.e2, Square.e4, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.e2, Square.e4, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsTrue();
         await Assert.That(move.From).IsEqualTo(Square.e2);
@@ -142,7 +142,7 @@ public class GameMoveTests
     {
         var game = new Game();
 
-        var found = game.TryGetLegalMove(Square.e2, Square.e5, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.e2, Square.e5, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -153,8 +153,8 @@ public class GameMoveTests
     {
         var game = new Game(Fen.Parse("k7/4P3/8/8/8/8/8/4K3 w - - 0 1"));
 
-        var foundQueen = game.TryGetLegalMove(Square.e7, Square.e8, PromotedPieceType.Queen, out var queenMove);
-        var foundNoPromotion = game.TryGetLegalMove(Square.e7, Square.e8, PromotedPieceType.None, out _);
+        var foundQueen = game.Position.TryGetLegalMove(Square.e7, Square.e8, PromotedPieceType.Queen, out var queenMove);
+        var foundNoPromotion = game.Position.TryGetLegalMove(Square.e7, Square.e8, PromotedPieceType.None, out _);
 
         await Assert.That(foundQueen).IsTrue();
         await Assert.That(queenMove.PromotedPieceType).IsEqualTo(PromotedPieceType.Queen);
@@ -210,7 +210,7 @@ public class GameMoveTests
         var game = new Game(Fen.Parse("8/8/8/8/8/8/4k3/4K3 w - - 0 1"));
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
 
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = game.Position.WriteLegalMoves(moves);
 
         await Assert.That(moves[..moveCount].ToArray()).DoesNotContain(x => x.From == Square.e1 && x.To == Square.e2);
     }

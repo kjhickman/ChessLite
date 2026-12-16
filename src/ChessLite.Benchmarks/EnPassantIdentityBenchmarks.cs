@@ -37,7 +37,7 @@ public class EnPassantIdentityBenchmarks
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
-        if (!_game.TryGetLegalMove(Scenario.From, Scenario.To, PromotedPieceType.None, out _move))
+        if (!_game.Position.TryGetLegalMove(Scenario.From, Scenario.To, PromotedPieceType.None, out _move))
         {
             throw new InvalidOperationException("Benchmark move is not legal.");
         }
