@@ -31,6 +31,8 @@ public class FenParsingBenchmarks
             Errors: PositionValidationError.MissingBlackKing),
     ];
 
+    private readonly Game _game = new();
+
     [ParamsSource(nameof(FenScenarios))]
     public FenParseScenario Scenario { get; set; } = null!;
 
@@ -61,6 +63,9 @@ public class FenParsingBenchmarks
         Fen.TryParse(Scenario.Fen, out var position);
         return position;
     }
+
+    [Benchmark]
+    public bool ResetGame() => _game.TryResetPosition(Scenario.Fen);
 
     public sealed record FenParseScenario(
         string Label,
