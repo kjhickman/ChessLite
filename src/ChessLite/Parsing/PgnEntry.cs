@@ -13,16 +13,14 @@ namespace ChessLite.Parsing;
 /// </remarks>
 public sealed class PgnEntry
 {
-    private readonly string _text;
-    private readonly int _movetextStart;
+    private readonly string _movetext;
     private readonly Dictionary<string, string>? _rawHeaders;
     private readonly ReadOnlyDictionary<string, string> _headers;
     private readonly PgnError _tagError;
 
-    internal PgnEntry(string text, int movetextStart, Dictionary<string, string>? headers, PgnError tagError)
+    internal PgnEntry(string movetext, Dictionary<string, string>? headers, PgnError tagError)
     {
-        _text = text;
-        _movetextStart = movetextStart;
+        _movetext = movetext;
         _rawHeaders = headers;
         _headers = headers is null ? ReadOnlyDictionary<string, string>.Empty : new ReadOnlyDictionary<string, string>(headers);
         _tagError = tagError;
@@ -82,8 +80,8 @@ public sealed class PgnEntry
         var headers = _rawHeaders is null ? null : new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
         return PgnParser.TryBuild(
             headers,
-            _text,
-            _movetextStart,
+            _movetext,
+            movetextStart: 0,
             skipEscapeLines: false,
             describeErrors,
             out record,
