@@ -291,7 +291,8 @@ public sealed class Position : IEquatable<Position>
             return;
         }
 
-        Initialize(PositionBuilder.CreateInitial());
+        var initial = PositionSetup.CreateInitial();
+        Initialize(in initial);
     }
 
     /// <summary>
@@ -728,15 +729,15 @@ public sealed class Position : IEquatable<Position>
         }
     }
 
-    internal void Initialize(PositionBuilder builder)
+    internal void Initialize(in PositionSetup setup)
     {
-        _pieces = builder.Pieces;
-        _sideToMove = builder.SideToMove;
-        CastlingRights = builder.CastlingRights;
-        CastlingLayout = CastlingLayout.Create(builder);
-        SetEnPassantState(builder.EnPassantTarget, hasLegalEnPassant: false);
-        HalfmoveClock = builder.HalfmoveClock;
-        FullmoveNumber = builder.FullmoveNumber;
+        _pieces = setup.Pieces;
+        _sideToMove = setup.SideToMove;
+        CastlingRights = setup.CastlingRights;
+        CastlingLayout = CastlingLayout.Create(in setup);
+        SetEnPassantState(setup.EnPassantTarget, hasLegalEnPassant: false);
+        HalfmoveClock = setup.HalfmoveClock;
+        FullmoveNumber = setup.FullmoveNumber;
         RebuildDerivedBoards();
         UpdateLegalEnPassantTarget();
         ZobristHash = Zobrist.ComputeHash(this);

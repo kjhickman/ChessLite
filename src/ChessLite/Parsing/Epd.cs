@@ -27,12 +27,12 @@ public static class Epd
     /// <exception cref="PositionValidationException">Thrown when the parsed position is not structurally playable.</exception>
     public static EpdRecord Parse(ReadOnlySpan<char> epd)
     {
-        if (!EpdParser.TryParse(epd, out var builder, out var operations))
+        if (!EpdParser.TryParse(epd, out var setup, out var operations))
         {
             throw new ArgumentException("Invalid EPD string.", nameof(epd));
         }
 
-        return new EpdRecord(builder.Build(), operations);
+        return new EpdRecord(setup.Build(), operations);
     }
 
     /// <summary>
@@ -43,7 +43,7 @@ public static class Epd
     /// <returns><see langword="true"/> if parsing succeeded; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> epd, [NotNullWhen(true)] out EpdRecord? record)
     {
-        if (!EpdParser.TryParse(epd, out var builder, out var operations) || !builder.TryBuild(out var position, out _))
+        if (!EpdParser.TryParse(epd, out var setup, out var operations) || !setup.TryBuild(out var position, out _))
         {
             record = null;
             return false;
