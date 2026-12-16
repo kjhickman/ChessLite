@@ -17,6 +17,11 @@ internal static class PgnWriter
         ("Black", "[Black \"?\"]\n"),
     ];
 
+    private const int MaxCachedCapacity = 16 * 1024;
+
+    [ThreadStatic]
+    private static StringBuilder? t_builder;
+
     [ThreadStatic]
     private static Position? t_position;
 
@@ -24,10 +29,16 @@ internal static class PgnWriter
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        var builder = new StringBuilder(256);
+        var builder = (t_builder ??= new StringBuilder(256)).Clear();
         AppendHeaders(builder, record);
         AppendMovetext(builder, record, PgnResultCodec.Format(record.Result));
-        return builder.ToString();
+        var pgn = builder.ToString();
+        if (builder.Capacity > MaxCachedCapacity)
+        {
+            t_builder = null;
+        }
+
+        return pgn;
     }
 
     private static void AppendHeaders(StringBuilder builder, PgnRecord record)
