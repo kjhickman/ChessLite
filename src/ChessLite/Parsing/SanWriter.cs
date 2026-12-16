@@ -10,13 +10,16 @@ internal static class SanWriter
     internal const int MaxLength = 7;
     private const int MaxStackallocLineLength = 1024;
 
+    [ThreadStatic]
+    private static Position? t_scratch;
+
     internal static string Format(Position position, Move move)
     {
         Span<char> san = stackalloc char[MaxLength];
         var length = WriteMove(position, move, san);
         if (AttackGeneration.GivesCheck(position, move))
         {
-            var afterMove = position.Clone();
+            var afterMove = CopyToScratch(position);
             MoveExecutor.MakeMove(afterMove, move);
             san[length++] = GetCheckSuffix(afterMove);
         }
@@ -38,7 +41,7 @@ internal static class SanWriter
             : rented = ArrayPool<char>.Shared.Rent(capacity);
         try
         {
-            var position = from.Clone();
+            var position = CopyToScratch(from);
             var length = MovetextToken.Write(position, moves[0], numberBlackMove: true, line);
             foreach (var move in moves[1..])
             {
@@ -98,6 +101,13 @@ internal static class SanWriter
     internal static char GetCheckSuffix(Position checkedPosition)
     {
         return MoveGeneration.HasLegalMove(checkedPosition) ? '+' : '#';
+    }
+
+    private static Position CopyToScratch(Position source)
+    {
+        var scratch = t_scratch ??= new Position(initializeStartingPosition: false);
+        scratch.CopyFrom(source);
+        return scratch;
     }
 
     private static int WriteDisambiguation(Position position, Move move, Span<char> destination)
