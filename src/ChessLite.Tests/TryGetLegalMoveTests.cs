@@ -41,7 +41,7 @@ public class TryGetLegalMoveTests
     {
         var game = new Game(Fen.Parse(fen));
         var legalMoves = new Move[Move.MaxLegalMoves];
-        var count = game.WriteLegalMoves(legalMoves);
+        var count = game.Position.WriteLegalMoves(legalMoves);
         var mismatches = new List<string>();
 
         for (var from = 0; from < 64; from++)
@@ -52,7 +52,7 @@ public class TryGetLegalMoveTests
                 {
                     var squareFrom = (Square)from;
                     var squareTo = (Square)to;
-                    var found = game.TryGetLegalMove(squareFrom, squareTo, promotion, out var move);
+                    var found = game.Position.TryGetLegalMove(squareFrom, squareTo, promotion, out var move);
                     var expected = FindMove(legalMoves, count, squareFrom, squareTo, promotion, out var generated);
                     if (found != expected || move != generated)
                     {
@@ -70,10 +70,10 @@ public class TryGetLegalMoveTests
     {
         var game = new Game();
 
-        await Assert.That(game.TryGetLegalMove(Square.None, Square.e4, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.e2, Square.None, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove((Square)64, Square.e4, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.e2, (Square)(-2), PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.None, Square.e4, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e2, Square.None, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove((Square)64, Square.e4, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e2, (Square)(-2), PromotedPieceType.None, out _)).IsFalse();
     }
 
     [Test]
@@ -81,8 +81,8 @@ public class TryGetLegalMoveTests
     {
         var game = new Game();
 
-        await Assert.That(game.TryGetLegalMove(Square.e4, Square.e5, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.e7, Square.e5, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e4, Square.e5, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e7, Square.e5, PromotedPieceType.None, out _)).IsFalse();
     }
 
     [Test]
@@ -91,8 +91,8 @@ public class TryGetLegalMoveTests
         var game = new Game();
         var kingCapture = new Game(Fen.Parse("4k3/8/8/8/8/8/8/K3R3 w - - 0 1"));
 
-        await Assert.That(game.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(kingCapture.TryGetLegalMove(Square.e1, Square.e8, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(kingCapture.Position.TryGetLegalMove(Square.e1, Square.e8, PromotedPieceType.None, out _)).IsFalse();
     }
 
     [Test]
@@ -100,10 +100,10 @@ public class TryGetLegalMoveTests
     {
         var game = new Game(Fen.Parse("4k3/P7/8/8/8/8/4P3/4K3 w - - 0 1"));
 
-        await Assert.That(game.TryGetLegalMove(Square.a7, Square.a8, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.a7, Square.a8, (PromotedPieceType)6, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.e2, Square.e4, PromotedPieceType.Queen, out _)).IsFalse();
-        await Assert.That(game.TryGetLegalMove(Square.a7, Square.a8, PromotedPieceType.Queen, out _)).IsTrue();
+        await Assert.That(game.Position.TryGetLegalMove(Square.a7, Square.a8, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.a7, Square.a8, (PromotedPieceType)6, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e2, Square.e4, PromotedPieceType.Queen, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.a7, Square.a8, PromotedPieceType.Queen, out _)).IsTrue();
     }
 
     [Test]
@@ -112,9 +112,9 @@ public class TryGetLegalMoveTests
         var bishop = new Game(Fen.Parse("4r2k/8/8/8/8/8/4B3/4K3 w - - 0 1"));
         var rook = new Game(Fen.Parse("4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1"));
 
-        await Assert.That(bishop.TryGetLegalMove(Square.e2, Square.d3, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(rook.TryGetLegalMove(Square.e2, Square.d2, PromotedPieceType.None, out _)).IsFalse();
-        await Assert.That(rook.TryGetLegalMove(Square.e2, Square.e8, PromotedPieceType.None, out _)).IsTrue();
+        await Assert.That(bishop.Position.TryGetLegalMove(Square.e2, Square.d3, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(rook.Position.TryGetLegalMove(Square.e2, Square.d2, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(rook.Position.TryGetLegalMove(Square.e2, Square.e8, PromotedPieceType.None, out _)).IsTrue();
     }
 
     [Test]
@@ -122,7 +122,7 @@ public class TryGetLegalMoveTests
     {
         var game = new Game(Fen.Parse("5r1k/8/8/8/8/8/8/4K2R w K - 0 1"));
 
-        await Assert.That(game.TryGetLegalMove(Square.e1, Square.g1, PromotedPieceType.None, out _)).IsFalse();
+        await Assert.That(game.Position.TryGetLegalMove(Square.e1, Square.g1, PromotedPieceType.None, out _)).IsFalse();
     }
 
     [Test]
@@ -130,7 +130,7 @@ public class TryGetLegalMoveTests
     {
         var game = new Game(Fen.Parse("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"));
 
-        var found = game.TryGetLegalMove(Square.e1, Square.g1, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.e1, Square.g1, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsTrue();
         await Assert.That(move).IsEqualTo(Move.CreateShortCastle(PlayerColor.White));
@@ -141,7 +141,7 @@ public class TryGetLegalMoveTests
     {
         var game = new Game(Fen.Parse("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"));
 
-        var found = game.TryGetLegalMove(Square.e5, Square.d6, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.e5, Square.d6, PromotedPieceType.None, out var move);
 
         await Assert.That(found).IsTrue();
         await Assert.That(move).IsEqualTo(Move.CreateEnPassant(Square.e5, Square.d6, PlayerColor.White));
@@ -171,7 +171,7 @@ public class TryGetLegalMoveTests
         var found = 0;
         foreach (var (from, to) in candidates)
         {
-            if (game.TryGetLegalMove(from, to, PromotedPieceType.None, out _))
+            if (game.Position.TryGetLegalMove(from, to, PromotedPieceType.None, out _))
             {
                 found++;
             }

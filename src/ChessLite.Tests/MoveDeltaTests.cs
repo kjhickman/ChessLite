@@ -426,7 +426,7 @@ public class MoveDeltaTests
         }
 
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = game.Position.WriteLegalMoves(moves);
         var nodes = 0;
         foreach (var move in moves[..moveCount])
         {

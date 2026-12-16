@@ -8,7 +8,7 @@ internal static class LegalMoveTree
     internal static int VisitPositions(Game game, int depth, Action<ReadOnlySpan<Move>> visit)
     {
         Span<Move> buffer = stackalloc Move[Move.MaxLegalMoves];
-        var legalMoves = buffer[..game.WriteLegalMoves(buffer)];
+        var legalMoves = buffer[..game.Position.WriteLegalMoves(buffer)];
         visit(legalMoves);
         if (depth == 0)
         {

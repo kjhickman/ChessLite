@@ -44,7 +44,7 @@ public class Chess960SanTests
     public async Task MakeSanMove_SanOfEveryLegalMoveInChess960Position_PlaysThatMove(string fen, string castlingRooks)
     {
         var position = Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks));
-        var legalMoves = new Game(position).GetLegalMoves().ToArray();
+        var legalMoves = position.GetLegalMoves().ToArray();
         var mismatches = new List<string>();
 
         foreach (var move in legalMoves)

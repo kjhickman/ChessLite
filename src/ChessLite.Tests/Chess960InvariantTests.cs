@@ -67,19 +67,19 @@ public class Chess960InvariantTests
             var legalMoves = new Move[Move.MaxLegalMoves];
             var tacticalMoves = new Move[Move.MaxLegalMoves];
             var quietMoves = new Move[Move.MaxLegalMoves];
-            var legal = legalMoves.AsSpan(0, game.WriteLegalMoves(legalMoves)).ToArray();
-            var tactical = tacticalMoves.AsSpan(0, game.WriteLegalTacticalMoves(tacticalMoves)).ToArray();
-            var quiet = quietMoves.AsSpan(0, game.WriteLegalQuietMoves(quietMoves)).ToArray();
+            var legal = legalMoves.AsSpan(0, game.Position.WriteLegalMoves(legalMoves)).ToArray();
+            var tactical = tacticalMoves.AsSpan(0, game.Position.WriteLegalTacticalMoves(tacticalMoves)).ToArray();
+            var quiet = quietMoves.AsSpan(0, game.Position.WriteLegalQuietMoves(quietMoves)).ToArray();
 
             Expect(legal.Distinct().Count() == legal.Length, fen, "a legal move is written twice");
             Expect(!tactical.Intersect(quiet).Any(), fen, "a move is both tactical and quiet");
             Expect(tactical.Concat(quiet).ToHashSet().SetEquals(legal), fen, "tactical and quiet moves do not add up to the legal moves");
-            Expect(game.HasAnyLegalMove() == legal.Length > 0, fen, "HasAnyLegalMove disagrees with the legal moves");
+            Expect(game.Position.HasAnyLegalMove() == legal.Length > 0, fen, "HasAnyLegalMove disagrees with the legal moves");
 
             foreach (var move in legal)
             {
                 var label = $"{fen} {move.From}{move.To} {move.SpecialMoveType}";
-                var givesCheck = game.GivesCheck(move);
+                var givesCheck = game.Position.GivesCheck(move);
                 if (move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle)
                 {
                     Castles++;
@@ -99,7 +99,7 @@ public class Chess960InvariantTests
                 Expect(DescribeDifference(replay.Position, after), label, "TryMakeMove lands in another position");
                 Expect(replayDelta == delta, label, "TryMakeMove reports another delta");
                 Expect(DescribeDeltaDifference(before, delta, after), label, "delta does not turn the old board into the new one");
-                Expect(game.IsInCheck() == givesCheck, label, $"GivesCheck is {givesCheck}");
+                Expect(game.Position.IsInCheck() == givesCheck, label, $"GivesCheck is {givesCheck}");
                 Expect(
                     !AttackGeneration.IsSquareAttacked(after, mover.GetFirstSquare(), after.SideToMove),
                     label,

@@ -142,7 +142,7 @@ public class PositionBuilderTests
         {
             var game = new Game(Fen.Parse(perftCase.Fen));
             AddIfUndercounted(game.Position, undercounted);
-            var count = game.WriteLegalMoves(moves);
+            var count = game.Position.WriteLegalMoves(moves);
             foreach (var move in moves.AsSpan(0, count).ToArray())
             {
                 game.MakeMoveUnchecked(move);

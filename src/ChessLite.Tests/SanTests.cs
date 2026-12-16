@@ -282,7 +282,7 @@ public class SanTests
         var moves = new Move[uciMoves.Length];
         for (var ply = 0; ply < uciMoves.Length; ply++)
         {
-            if (!game.TryParseUciMove(uciMoves[ply], out moves[ply]))
+            if (!game.Position.TryParseUciMove(uciMoves[ply], out moves[ply]))
             {
                 throw new InvalidOperationException($"Expected legal move {uciMoves[ply]} was not found.");
             }
@@ -296,7 +296,7 @@ public class SanTests
     private static Move GetLegalMove(Position position, Square from, Square to, PromotedPieceType promotion = PromotedPieceType.None)
     {
         var game = new Game(position);
-        if (game.TryGetLegalMove(from, to, promotion, out var move))
+        if (game.Position.TryGetLegalMove(from, to, promotion, out var move))
         {
             return move;
         }

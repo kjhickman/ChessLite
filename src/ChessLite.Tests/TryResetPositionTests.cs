@@ -35,7 +35,7 @@ public class TryResetPositionTests
                 || game.Position.ZobristHash != expected.ZobristHash
                 || game.Position.PawnKey != expected.PawnKey
                 || game.Position.LegalEnPassantTarget != expected.LegalEnPassantTarget
-                || !game.GetLegalMoves().SequenceEqual(expected.GetLegalMoves()))
+                || !game.Position.GetLegalMoves().SequenceEqual(expected.GetLegalMoves()))
             {
                 mismatched.Add(fen);
             }

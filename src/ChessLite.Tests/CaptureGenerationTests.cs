@@ -11,7 +11,7 @@ public class CaptureGenerationTests
         var game = new Game();
 
         Span<Move> captures = stackalloc Move[Move.MaxLegalMoves];
-        var count = game.WriteLegalCaptures(captures);
+        var count = game.Position.WriteLegalCaptures(captures);
 
         await Assert.That(count).IsEqualTo(0);
     }
@@ -28,7 +28,7 @@ public class CaptureGenerationTests
         var mismatches = new List<string>();
 
         var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves => LegalMoveTree.CompareGeneratedMoves(
-            game, legalMoves, move => move.IsCapture, moves => game.WriteLegalCaptures(moves), "captures", mismatches));
+            game, legalMoves, move => move.IsCapture, moves => game.Position.WriteLegalCaptures(moves), "captures", mismatches));
 
         await Assert.That(positions).IsGreaterThan(0);
         await Assert.That(mismatches).IsEmpty();

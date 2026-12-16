@@ -41,7 +41,7 @@ public class UnmakeMoveTests
         var game = new Game(Fen.Parse(fen));
 
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = game.Position.WriteLegalMoves(moves);
         var containsIllegalKingMove = false;
 
         for (var i = 0; i < moveCount; i++)
@@ -62,7 +62,7 @@ public class UnmakeMoveTests
         game.MakeNullMove();
 
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        var moveCount = game.WriteLegalMoves(moves);
+        var moveCount = game.Position.WriteLegalMoves(moves);
         var containsIllegalKingMove = false;
 
         for (var i = 0; i < moveCount; i++)

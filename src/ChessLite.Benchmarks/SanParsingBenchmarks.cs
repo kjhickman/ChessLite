@@ -83,7 +83,7 @@ public class SanParsingBenchmarks
     [Benchmark]
     public Move ParseSan()
     {
-        _game.TryParseSanMove(Scenario.San, out var move);
+        _game.Position.TryParseSanMove(Scenario.San, out var move);
         return move;
     }
 

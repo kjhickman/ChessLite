@@ -48,13 +48,13 @@ public class GivesCheckBenchmarks
     public void Setup()
     {
         var game = new Game(Fen.Parse(Scenario.Fen));
-        if (!game.TryParseUciMove(Scenario.UciMove, out _move))
+        if (!game.Position.TryParseUciMove(Scenario.UciMove, out _move))
         {
             throw new InvalidOperationException($"{Scenario.Label}: {Scenario.UciMove} is not legal.");
         }
 
         game.MakeMoveUnchecked(_move);
-        var checks = game.IsInCheck();
+        var checks = game.Position.IsInCheck();
         game.UndoMove();
         if (checks != Scenario.GivesCheck)
         {

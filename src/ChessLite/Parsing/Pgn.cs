@@ -24,7 +24,7 @@ public static class Pgn
     /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     /// <remarks>
-    /// Moves are read as <see cref="Game.TryParseSanMove(ReadOnlySpan{char}, out Move)"/> describes. Move numbers use
+    /// Moves are read as <see cref="Position.TryParseSanMove(ReadOnlySpan{char}, out Move)"/> describes. Move numbers use
     /// only ASCII digits. A mainline numeric annotation glyph starts with <c>$</c> followed by one or more ASCII digits.
     /// The decimal value must be from <c>0</c> to <c>255</c>. In a tag value,
     /// <c>\\</c> reads as a backslash and <c>\"</c> as a quote, and any other backslash is kept as written, so

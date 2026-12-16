@@ -58,25 +58,25 @@ public class MoveGenerationBenchmarks
     public int WriteLegalMoves()
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        return _game.WriteLegalMoves(moves);
+        return _game.Position.WriteLegalMoves(moves);
     }
 
     [Benchmark]
     public int WriteLegalTacticalMoves()
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        return _game.WriteLegalTacticalMoves(moves);
+        return _game.Position.WriteLegalTacticalMoves(moves);
     }
 
     [Benchmark]
     public int WriteLegalQuietMoves()
     {
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        return _game.WriteLegalQuietMoves(moves);
+        return _game.Position.WriteLegalQuietMoves(moves);
     }
 
     [Benchmark]
-    public bool HasAnyLegalMove() => _game.HasAnyLegalMove();
+    public bool HasAnyLegalMove() => _game.Position.HasAnyLegalMove();
 
     public sealed record MoveGenerationScenario(string Label, string Fen, int Checkers) : Scenario(Label);
 }

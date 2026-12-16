@@ -11,7 +11,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game();
 
-        await Assert.That(game.HasAnyLegalMove()).IsTrue();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsTrue();
     }
 
     [Test]
@@ -19,7 +19,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game(Fen.Parse("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"));
 
-        await Assert.That(game.HasAnyLegalMove()).IsFalse();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsFalse();
     }
 
     [Test]
@@ -27,7 +27,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game(Fen.Parse("k7/8/1Q6/8/8/8/8/7K b - - 0 1"));
 
-        await Assert.That(game.HasAnyLegalMove()).IsFalse();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsFalse();
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game(Fen.Parse("4k3/8/3N4/8/8/8/8/4R2K b - - 0 1"));
 
-        await Assert.That(game.HasAnyLegalMove()).IsTrue();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsTrue();
     }
 
     [Test]
@@ -51,7 +51,7 @@ public class HasAnyLegalMoveTests
     {
         var game = new Game(Fen.Parse("5R1k/6Q1/5K2/8/8/8/8/8 b - - 0 1"));
 
-        await Assert.That(game.HasAnyLegalMove()).IsFalse();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsFalse();
     }
 
     [Test]
@@ -60,9 +60,9 @@ public class HasAnyLegalMoveTests
         var game = new Game(Fen.Parse("1R6/2N5/8/k7/pP6/K7/8/8 b - b3 0 1"));
 
         var moves = new Move[Move.MaxLegalMoves];
-        var count = game.WriteLegalMoves(moves);
+        var count = game.Position.WriteLegalMoves(moves);
 
-        await Assert.That(game.HasAnyLegalMove()).IsTrue();
+        await Assert.That(game.Position.HasAnyLegalMove()).IsTrue();
         await Assert.That(count).IsEqualTo(1);
         await Assert.That(moves[0].SpecialMoveType).IsEqualTo(SpecialMoveType.EnPassant);
     }
@@ -82,7 +82,7 @@ public class HasAnyLegalMoveTests
 
         var positions = LegalMoveTree.VisitPositions(game, depth, legalMoves =>
         {
-            var hasAnyLegalMove = game.HasAnyLegalMove();
+            var hasAnyLegalMove = game.Position.HasAnyLegalMove();
             if (hasAnyLegalMove != legalMoves.Length > 0)
             {
                 mismatches.Add($"{Fen.Format(game.Position)}: HasAnyLegalMove returned {hasAnyLegalMove} with {legalMoves.Length} legal moves");
@@ -99,7 +99,7 @@ public class HasAnyLegalMoveTests
         var game = new Game(Fen.Parse(KnownFens.Kiwipete));
         var hasAnyLegalMove = false;
 
-        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => hasAnyLegalMove = game.HasAnyLegalMove());
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => hasAnyLegalMove = game.Position.HasAnyLegalMove());
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(hasAnyLegalMove).IsTrue();

@@ -20,7 +20,7 @@ public class PawnKeyTests
             }
 
             Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-            var moveCount = game.WriteLegalMoves(moves);
+            var moveCount = game.Position.WriteLegalMoves(moves);
             var fen = Fen.Format(game.Position);
             for (var i = 0; i < moveCount && Failure is null; i++)
             {

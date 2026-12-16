@@ -30,7 +30,7 @@ public class MakeMoveBenchmarks
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
 
-        if (!_game.TryParseUciMove(Scenario.UciMove, out _move))
+        if (!_game.Position.TryParseUciMove(Scenario.UciMove, out _move))
         {
             throw new InvalidOperationException($"{Scenario.Label}: {Scenario.UciMove} is not legal.");
         }

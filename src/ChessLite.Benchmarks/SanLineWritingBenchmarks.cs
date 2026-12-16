@@ -33,7 +33,7 @@ public class SanLineWritingBenchmarks
         Moves = new Move[Scenario.UciMoves.Length];
         for (var ply = 0; ply < Moves.Length; ply++)
         {
-            if (!game.TryParseUciMove(Scenario.UciMoves[ply], out Moves[ply]))
+            if (!game.Position.TryParseUciMove(Scenario.UciMoves[ply], out Moves[ply]))
             {
                 throw new InvalidOperationException(
                     $"{Scenario.Label}: '{Scenario.UciMoves[ply]}' at ply {ply} is not legal.");

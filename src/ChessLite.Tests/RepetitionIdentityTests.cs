@@ -42,7 +42,7 @@ public class RepetitionIdentityTests
 
         await Assert.That(withEnPassant.HasLegalEnPassant).IsFalse();
         await Assert.That(withEnPassant.ZobristHash).IsEqualTo(withoutEnPassant.ZobristHash);
-        await Assert.That(new Game(withEnPassant).TryGetLegalMove(
+        await Assert.That(withEnPassant.TryGetLegalMove(
             Square.g5,
             Square.f6,
             PromotedPieceType.None,
@@ -60,7 +60,7 @@ public class RepetitionIdentityTests
 
         await Assert.That(withEnPassant.HasLegalEnPassant).IsFalse();
         await Assert.That(withEnPassant.ZobristHash).IsEqualTo(withoutEnPassant.ZobristHash);
-        await Assert.That(new Game(withEnPassant).TryGetLegalMove(
+        await Assert.That(withEnPassant.TryGetLegalMove(
             Square.d5,
             Square.c6,
             PromotedPieceType.None,
@@ -79,7 +79,7 @@ public class RepetitionIdentityTests
         await Assert.That(withEnPassant.HasLegalEnPassant).IsTrue();
         await Assert.That(withEnPassant.LegalEnPassantTarget).IsEqualTo(Square.d6);
         await Assert.That(withEnPassant.ZobristHash).IsNotEqualTo(withoutEnPassant.ZobristHash);
-        await Assert.That(new Game(withEnPassant).TryGetLegalMove(
+        await Assert.That(withEnPassant.TryGetLegalMove(
             Square.e5,
             Square.d6,
             PromotedPieceType.None,
@@ -95,7 +95,7 @@ public class RepetitionIdentityTests
 
         await Assert.That(position.HasLegalEnPassant).IsTrue();
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.d6);
-        await Assert.That(new Game(position).TryGetLegalMove(
+        await Assert.That(position.TryGetLegalMove(
             Square.e5,
             Square.d6,
             PromotedPieceType.None,
@@ -111,7 +111,7 @@ public class RepetitionIdentityTests
 
         await Assert.That(position.HasLegalEnPassant).IsTrue();
         await Assert.That(position.LegalEnPassantTarget).IsEqualTo(Square.d6);
-        await Assert.That(new Game(position).TryGetLegalMove(
+        await Assert.That(position.TryGetLegalMove(
             Square.e5,
             Square.d6,
             PromotedPieceType.None,
@@ -129,7 +129,7 @@ public class RepetitionIdentityTests
 
         await Assert.That(withEnPassant.HasLegalEnPassant).IsTrue();
         await Assert.That(withEnPassant.ZobristHash).IsNotEqualTo(withoutEnPassant.ZobristHash);
-        await Assert.That(new Game(withEnPassant).TryGetLegalMove(
+        await Assert.That(withEnPassant.TryGetLegalMove(
             Square.e5,
             Square.d6,
             PromotedPieceType.None,

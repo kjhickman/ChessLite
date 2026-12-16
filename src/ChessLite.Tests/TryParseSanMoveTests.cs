@@ -21,10 +21,10 @@ public class TryParseSanMoveTests
     [Arguments(TwoKnights, "Nhf3", "h2f3")]
     public async Task TryParseSanMove_LegalSan_ReturnsGeneratedMove(string fen, string san, string uci)
     {
-        var game = new Game(Fen.Parse(fen));
-        game.TryParseUciMove(uci, out var expected);
+        var position = Fen.Parse(fen);
+        position.TryParseUciMove(uci, out var expected);
 
-        var found = game.TryParseSanMove(san, out var move);
+        var found = position.TryParseSanMove(san, out var move);
 
         await Assert.That(found).IsTrue();
         await Assert.That(move).IsEqualTo(expected);
@@ -39,14 +39,14 @@ public class TryParseSanMoveTests
     [Arguments(Promotion, "a8=K")]
     public async Task TryParseSanMove_MalformedAmbiguousOrIllegalSan_ReturnsFalseAndNullMove(string fen, string san)
     {
-        var game = new Game(Fen.Parse(fen));
-        var before = game.Position.ZobristHash;
+        var position = Fen.Parse(fen);
+        var before = position.ZobristHash;
 
-        var found = game.TryParseSanMove(san, out var move);
+        var found = position.TryParseSanMove(san, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
-        await Assert.That(game.Position.ZobristHash).IsEqualTo(before);
+        await Assert.That(position.ZobristHash).IsEqualTo(before);
     }
 
     [Test]
@@ -58,10 +58,10 @@ public class TryParseSanMoveTests
     [Arguments(KnightsCapture, "Nd2xf3", "d2f3")]
     public async Task TryParseSanMove_AcceptedPromotionAndCaptureForms_ReturnsGeneratedMove(string fen, string san, string uci)
     {
-        var game = new Game(Fen.Parse(fen));
-        game.TryParseUciMove(uci, out var expected);
+        var position = Fen.Parse(fen);
+        position.TryParseUciMove(uci, out var expected);
 
-        var found = game.TryParseSanMove(san, out var move);
+        var found = position.TryParseSanMove(san, out var move);
 
         await Assert.That(found).IsTrue();
         await Assert.That(move).IsEqualTo(expected);
@@ -77,9 +77,9 @@ public class TryParseSanMoveTests
     [Arguments(KnightsCapture, "Nhf3x")]
     public async Task TryParseSanMove_RejectedPromotionAndCaptureForms_ReturnsFalse(string fen, string san)
     {
-        var game = new Game(Fen.Parse(fen));
+        var position = Fen.Parse(fen);
 
-        var found = game.TryParseSanMove(san, out var move);
+        var found = position.TryParseSanMove(san, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -91,9 +91,9 @@ public class TryParseSanMoveTests
     [Arguments(KnightsCapture, "Nhf3")]
     public async Task TryParseSanMove_CaptureMarkThatDisagreesWithTheMove_ReturnsFalse(string fen, string san)
     {
-        var game = new Game(Fen.Parse(fen));
+        var position = Fen.Parse(fen);
 
-        var found = game.TryParseSanMove(san, out var move);
+        var found = position.TryParseSanMove(san, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -102,14 +102,14 @@ public class TryParseSanMoveTests
     [Test]
     public async Task TryParseSanMove_LegalAndIllegalSan_DoesNotAllocate()
     {
-        var game = new Game(Fen.Parse(TwoKnights));
-        game.TryParseSanMove("Nhf3", out _);
-        game.TryParseSanMove("Nf3", out _);
+        var position = Fen.Parse(TwoKnights);
+        position.TryParseSanMove("Nhf3", out _);
+        position.TryParseSanMove("Nf3", out _);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var legal = game.TryParseSanMove("Nhf3", out _);
-        var ambiguous = game.TryParseSanMove("Nf3", out _);
-        var malformed = game.TryParseSanMove("Nf9", out _);
+        var legal = position.TryParseSanMove("Nhf3", out _);
+        var ambiguous = position.TryParseSanMove("Nf3", out _);
+        var malformed = position.TryParseSanMove("Nf9", out _);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         await Assert.That(legal && !ambiguous && !malformed).IsTrue();

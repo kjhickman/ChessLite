@@ -1,6 +1,7 @@
 using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
+using ChessLite.State;
 
 namespace ChessLite.Tests;
 
@@ -19,7 +20,7 @@ public class GameStatusTests
     [Test]
     public async Task GetPositionStatus_WhenStartingPosition_ReturnsOngoingPositionFacts()
     {
-        var status = new Game().GetPositionStatus();
+        var status = new Position().GetPositionStatus();
 
         await Assert.That(status.IsInCheck).IsFalse();
         await Assert.That(status.HasLegalMoves).IsTrue();
@@ -33,7 +34,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/K3R3 b - - 0 1"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
 
         await Assert.That(status.IsInCheck).IsTrue();
         await Assert.That(status.HasLegalMoves).IsTrue();
@@ -45,7 +46,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
 
         await Assert.That(status.IsInCheck).IsTrue();
         await Assert.That(status.HasLegalMoves).IsFalse();
@@ -58,7 +59,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("k7/8/1Q6/8/8/8/8/7K b - - 0 1"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
 
         await Assert.That(status.IsInCheck).IsFalse();
         await Assert.That(status.HasLegalMoves).IsFalse();
@@ -127,7 +128,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4K3 w - - 100 1"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
         var outcome = game.GetOutcome();
 
         await Assert.That(status.HasInsufficientMaterial).IsTrue();
@@ -141,7 +142,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("5K2/8/8/1B6/8/k7/6b1/8 w - - 0 39"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
         var outcome = game.GetOutcome();
 
         await Assert.That(status.HasInsufficientMaterial).IsTrue();
@@ -154,7 +155,7 @@ public class GameStatusTests
     {
         var game = new Game(Fen.Parse("5K2/8/8/1B6/8/k7/8/6b1 w - - 0 39"));
 
-        var status = game.GetPositionStatus();
+        var status = game.Position.GetPositionStatus();
 
         await Assert.That(status.HasInsufficientMaterial).IsFalse();
         await Assert.That(game.GetOutcome()).IsNull();
@@ -250,7 +251,7 @@ public class GameStatusTests
     public async Task GetProspectiveDrawClaims_WhenQuietMoveReachesOneHundredHalfmoves_ReturnsFiftyMoveClaim()
     {
         var game = new Game(Fen.Parse("4k2r/8/8/8/8/8/8/R3K3 w - - 99 50"));
-        var found = game.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out var move);
         await Assert.That(found).IsTrue();
 
         var claims = game.GetProspectiveDrawClaims(move);
@@ -262,7 +263,7 @@ public class GameStatusTests
     public async Task GetProspectiveDrawClaims_WhenPawnMoveResetsClock_ReturnsNone()
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/4P3/4K3 w - - 99 50"));
-        var found = game.TryGetLegalMove(Square.e2, Square.e3, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.e2, Square.e3, PromotedPieceType.None, out var move);
         await Assert.That(found).IsTrue();
 
         var claims = game.GetProspectiveDrawClaims(move);
@@ -274,7 +275,7 @@ public class GameStatusTests
     public async Task GetProspectiveDrawClaims_WhenCaptureResetsClock_ReturnsNone()
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/r7/R3K3 w - - 99 50"));
-        var found = game.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out var move);
+        var found = game.Position.TryGetLegalMove(Square.a1, Square.a2, PromotedPieceType.None, out var move);
         await Assert.That(found).IsTrue();
 
         var claims = game.GetProspectiveDrawClaims(move);
@@ -304,7 +305,7 @@ public class GameStatusTests
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
         {
-            _ = game.GetPositionStatus();
+            _ = game.Position.GetPositionStatus();
             _ = game.GetRepetitionCount();
             _ = game.GetCurrentDrawClaims();
             _ = game.GetProspectiveDrawClaims(RepetitionCycle[3]);

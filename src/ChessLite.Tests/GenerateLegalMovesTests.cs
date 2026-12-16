@@ -96,13 +96,13 @@ public class GenerateLegalMovesTests
     {
         var game = new Game(Fen.Parse(fen));
         var reference = new Move[Move.MaxLegalMoves];
-        var fullCount = game.WriteLegalMoves(reference);
+        var fullCount = game.Position.WriteLegalMoves(reference);
 
-        await AssertTooShortSpanThrows(game.WriteLegalMoves);
+        await AssertTooShortSpanThrows(game.Position.WriteLegalMoves);
 
         var buffer = new Move[fullCount + 16];
         Array.Fill(buffer, Sentinel);
-        var exactCount = game.WriteLegalMoves(buffer.AsSpan(0, fullCount));
+        var exactCount = game.Position.WriteLegalMoves(buffer.AsSpan(0, fullCount));
 
         await Assert.That(exactCount).IsEqualTo(fullCount);
         await Assert.That(buffer[..fullCount]).IsEquivalentTo(reference[..fullCount], CollectionOrdering.Matching);
@@ -128,7 +128,7 @@ public class GenerateLegalMovesTests
     {
         var game = new Game(Fen.Parse("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"));
 
-        var count = game.WriteLegalMoves(Span<Move>.Empty);
+        var count = game.Position.WriteLegalMoves(Span<Move>.Empty);
 
         await Assert.That(count).IsEqualTo(0);
     }
@@ -138,9 +138,9 @@ public class GenerateLegalMovesTests
     {
         var game = new Game(Fen.Parse("r3k2r/p1ppqPb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/1PPBBPPP/R3K2R w KQkq - 0 1"));
 
-        await AssertTooShortSpanThrows(game.WriteLegalCaptures);
-        await AssertTooShortSpanThrows(game.WriteLegalTacticalMoves);
-        await AssertTooShortSpanThrows(game.WriteLegalQuietMoves);
+        await AssertTooShortSpanThrows(game.Position.WriteLegalCaptures);
+        await AssertTooShortSpanThrows(game.Position.WriteLegalTacticalMoves);
+        await AssertTooShortSpanThrows(game.Position.WriteLegalQuietMoves);
     }
 
     private delegate int MoveWriterAction(Span<Move> moves);

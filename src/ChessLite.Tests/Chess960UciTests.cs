@@ -61,7 +61,7 @@ public class Chess960UciTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        var found = game.TryParseUciMove(uci, chess960: true, out var move);
+        var found = game.Position.TryParseUciMove(uci, chess960: true, out var move);
 
         await Assert.That(found).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
@@ -153,12 +153,12 @@ public class Chess960UciTests
 
     private static bool ParsesTo(Game game, string uci, bool chess960, Move expected)
     {
-        return game.TryParseUciMove(uci, chess960, out var parsed) && parsed == expected;
+        return game.Position.TryParseUciMove(uci, chess960, out var parsed) && parsed == expected;
     }
 
     private static bool ParsesToACastle(Game game, string uci, bool chess960)
     {
-        return game.TryParseUciMove(uci, chess960, out var parsed)
+        return game.Position.TryParseUciMove(uci, chess960, out var parsed)
             && parsed.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle;
     }
 
@@ -167,7 +167,7 @@ public class Chess960UciTests
         var found = 0;
         foreach (var token in tokens)
         {
-            if (game.TryParseUciMove(token, chess960: true, out _))
+            if (game.Position.TryParseUciMove(token, chess960: true, out _))
             {
                 found++;
             }

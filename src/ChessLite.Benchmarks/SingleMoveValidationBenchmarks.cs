@@ -55,14 +55,14 @@ public class SingleMoveValidationBenchmarks
     public void Setup()
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
-        if (_game.TryGetLegalMove(Scenario.From, Scenario.To, Scenario.Promotion, out _) != Scenario.Legal)
+        if (_game.Position.TryGetLegalMove(Scenario.From, Scenario.To, Scenario.Promotion, out _) != Scenario.Legal)
         {
             throw new InvalidOperationException($"{Scenario.Label}: TryGetLegalMove should return {Scenario.Legal}.");
         }
     }
 
     [Benchmark]
-    public bool TryGetLegalMove() => _game.TryGetLegalMove(Scenario.From, Scenario.To, Scenario.Promotion, out _);
+    public bool TryGetLegalMove() => _game.Position.TryGetLegalMove(Scenario.From, Scenario.To, Scenario.Promotion, out _);
 
     public sealed record ValidationScenario(
         string Label,

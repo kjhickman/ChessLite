@@ -86,7 +86,7 @@ public class GivesCheckTests
         game.MakeMoveUnchecked(castle);
 
         await Assert.That(givesCheck).IsEqualTo(expected);
-        await Assert.That(game.IsInCheck()).IsEqualTo(expected);
+        await Assert.That(game.Position.IsInCheck()).IsEqualTo(expected);
     }
 
     [Test]
@@ -148,9 +148,9 @@ public class GivesCheckTests
         var hash = position.ZobristHash;
         var history = game.GetMoveHistory().ToArray();
         var repetitionCount = game.GetRepetitionCount();
-        var inCheck = game.IsInCheck();
+        var inCheck = game.Position.IsInCheck();
 
-        var givesCheck = game.GivesCheck(move);
+        var givesCheck = game.Position.GivesCheck(move);
 
         await Assert.That(givesCheck).IsEqualTo(expected);
         await Assert.That(ReferenceEquals(game.Position, position)).IsTrue();
@@ -158,7 +158,7 @@ public class GivesCheckTests
         await Assert.That(game.Position.ZobristHash).IsEqualTo(hash);
         await Assert.That(game.GetMoveHistory().SequenceEqual(history)).IsTrue();
         await Assert.That(game.GetRepetitionCount()).IsEqualTo(repetitionCount);
-        await Assert.That(game.IsInCheck()).IsEqualTo(inCheck);
+        await Assert.That(game.Position.IsInCheck()).IsEqualTo(inCheck);
     }
 
     [Test]
@@ -166,7 +166,7 @@ public class GivesCheckTests
     {
         var game = new Game();
 
-        var exception = Assert.Throws<ArgumentException>(() => game.GivesCheck(Move.NullMove));
+        var exception = Assert.Throws<ArgumentException>(() => game.Position.GivesCheck(Move.NullMove));
 
         await Assert.That(exception?.ParamName).IsEqualTo("move");
     }
@@ -230,7 +230,7 @@ public class GivesCheckTests
             {
                 var actual = game.Position.GivesCheck(move);
                 game.MakeMoveUnchecked(move);
-                var expected = game.IsInCheck();
+                var expected = game.Position.IsInCheck();
                 game.UndoMove();
 
                 if (actual != expected)
@@ -250,7 +250,7 @@ public class GivesCheckTests
     public async Task GivesCheck_AfterWarmup_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("r3k3/1P6/8/3pP3/8/8/8/R3K2R w KQ d6 0 1"));
-        var legalMoves = game.GetLegalMoves().ToArray();
+        var legalMoves = game.Position.GetLegalMoves().ToArray();
         var checkingMoves = 0;
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () => checkingMoves = CountCheckingMoves(game.Position, legalMoves));
@@ -266,14 +266,14 @@ public class GivesCheckTests
         var move = GetLegalMove(game, "e2e4");
         var givesCheck = false;
 
-        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => givesCheck = game.GivesCheck(move));
+        var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => givesCheck = game.Position.GivesCheck(move));
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(givesCheck).IsTrue();
     }
 
     private static Move GetLegalMove(Game game, string uci) =>
-        game.GetLegalMoves().Single(move => move.ToString() == uci);
+        game.Position.GetLegalMoves().Single(move => move.ToString() == uci);
 
     private static int CountCheckingMoves(Position position, ReadOnlySpan<Move> moves)
     {

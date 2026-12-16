@@ -78,7 +78,7 @@ public class SearchRepetitionBenchmarks
 
         for (var ply = 0; ply < plies; ply++)
         {
-            var count = game.WriteLegalMoves(moves);
+            var count = game.Position.WriteLegalMoves(moves);
             var played = false;
             foreach (var move in moves.AsSpan(0, count))
             {

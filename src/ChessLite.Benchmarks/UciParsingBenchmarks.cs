@@ -57,7 +57,7 @@ public class UciParsingBenchmarks
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
         var wellFormed = UciParser.TryParse(Scenario.Uci, out _, out _, out _);
-        var legal = _game.TryParseUciMove(Scenario.Uci, Scenario.Chess960, out var move);
+        var legal = _game.Position.TryParseUciMove(Scenario.Uci, Scenario.Chess960, out var move);
         var outcome = legal ? UciOutcome.Legal : wellFormed ? UciOutcome.Illegal : UciOutcome.Malformed;
         if (outcome != Scenario.Outcome)
         {
@@ -74,7 +74,7 @@ public class UciParsingBenchmarks
     [Benchmark]
     public Move ParseUci()
     {
-        _game.TryParseUciMove(Scenario.Uci, Scenario.Chess960, out var move);
+        _game.Position.TryParseUciMove(Scenario.Uci, Scenario.Chess960, out var move);
         return move;
     }
 

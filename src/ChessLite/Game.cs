@@ -97,146 +97,6 @@ public class Game
     }
 
     /// <summary>
-    /// Writes all legal moves for the current position to the specified span.
-    /// </summary>
-    /// <param name="moves">The span to write the legal moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
-    /// <returns>The number of legal moves written to the span.</returns>
-    public int WriteLegalMoves(Span<Move> moves)
-    {
-        return MoveGeneration.GenerateLegalMoves(Position, moves);
-    }
-
-    /// <summary>
-    /// Writes the legal captures for the current position to the specified span.
-    /// </summary>
-    /// <remarks>
-    /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
-    /// Intended for quiescence search.
-    /// </remarks>
-    /// <param name="moves">The span to write the legal captures to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
-    /// <returns>The number of legal captures written to the span.</returns>
-    public int WriteLegalCaptures(Span<Move> moves)
-    {
-        return MoveGeneration.GenerateLegalCaptures(Position, moves);
-    }
-
-    /// <summary>
-    /// Writes the legal tactical moves for the current position to the specified span.
-    /// </summary>
-    /// <remarks>
-    /// Includes captures, en passant, and every promotion, whether or not it captures.
-    /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
-    /// covers every legal move exactly once.
-    /// </remarks>
-    /// <param name="moves">The span to write the legal tactical moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
-    /// <returns>The number of legal tactical moves written to the span.</returns>
-    public int WriteLegalTacticalMoves(Span<Move> moves)
-    {
-        return MoveGeneration.GenerateLegalTacticalMoves(Position, moves);
-    }
-
-    /// <summary>
-    /// Writes the legal quiet moves for the current position to the specified span.
-    /// </summary>
-    /// <remarks>
-    /// Includes non-capturing moves that are not promotions, such as pawn pushes, double pawn pushes, piece moves and castling.
-    /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
-    /// covers every legal move exactly once.
-    /// </remarks>
-    /// <param name="moves">The span to write the legal quiet moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
-    /// <returns>The number of legal quiet moves written to the span.</returns>
-    public int WriteLegalQuietMoves(Span<Move> moves)
-    {
-        return MoveGeneration.GenerateLegalQuietMoves(Position, moves);
-    }
-
-    /// <summary>
-    /// Determines whether the side to move has at least one legal move in the current position.
-    /// </summary>
-    /// <returns><see langword="true"/> if a legal move exists. Otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// Stops at the first legal move found and does not allocate. Use this instead of counting legal moves
-    /// when only checkmate or stalemate matters.
-    /// </remarks>
-    public bool HasAnyLegalMove()
-    {
-        return MoveGeneration.HasLegalMove(Position);
-    }
-
-    /// <summary>
-    /// Gets the legal move matching the specified source, destination, and promotion piece.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The destination square.</param>
-    /// <param name="promotion">The promotion piece, or <see cref="PromotedPieceType.None"/> for non-promotion moves.</param>
-    /// <param name="move">The matching legal move, or <see cref="Move.NullMove"/> if no match was found.</param>
-    /// <returns><c>true</c> if a matching legal move was found; otherwise, <c>false</c>.</returns>
-    /// <remarks>
-    /// Validates only the specified candidate and does not generate the other legal moves.
-    /// Returns <c>false</c> for squares that are not on the board instead of throwing.
-    /// A king move of two or more files to its castling square matches the castle, even when that square holds the castling rook.
-    /// A Chess960 castle that moves its king one file, or not at all, has no squares of its own:
-    /// a king step with the same squares matches the king step, and the castle never matches.
-    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> matches it by its rook's square,
-    /// and <see cref="TryMakeMove(Move)"/> by its castle type.
-    /// </remarks>
-    public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move)
-    {
-        return MoveGeneration.TryGetLegalMove(Position, from, to, promotion, out move);
-    }
-
-    /// <summary>
-    /// Parses a move in strict lowercase UCI notation and gets the matching legal move for the current position without playing it.
-    /// </summary>
-    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c> or <c>e7e8q</c>.</param>
-    /// <param name="move">
-    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
-    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in the current position.
-    /// </param>
-    /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// Does not change the game, does not allocate, and does not throw.
-    /// A castle is written as its king's square followed by the king's destination, for example <c>e1g1</c>, and matches
-    /// as <see cref="TryGetLegalMove(Square, Square, PromotedPieceType, out Move)"/> describes.
-    /// </remarks>
-    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, out Move move)
-    {
-        return TryParseUciMove(uciMove, chess960: false, out move);
-    }
-
-    /// <summary>
-    /// Parses a move in strict lowercase UCI notation, in standard or Chess960 form, and gets the matching legal move
-    /// for the current position without playing it.
-    /// </summary>
-    /// <param name="uciMove">The UCI move text, for example <c>e2e4</c>, <c>e7e8q</c>, or the Chess960 castle <c>b1a1</c>.</param>
-    /// <param name="chess960">
-    /// <see langword="true"/> to read castles as engines do when the <c>UCI_Chess960</c> option is on.
-    /// A king move onto the square of a rook it holds a castling right with names that castle, for example <c>e1h1</c>
-    /// for an orthodox kingside castle or <c>b1a1</c> for a king on b1 castling with the rook on a1.
-    /// Every other king move names a king step, so a castle written as the king's square followed by its destination,
-    /// for example <c>e1g1</c> with the rook on h1, is not legal.
-    /// <see langword="false"/> to read moves as <see cref="TryParseUciMove(ReadOnlySpan{char}, out Move)"/> does.
-    /// </param>
-    /// <param name="move">
-    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
-    /// or <see cref="Move.NullMove"/> if <paramref name="uciMove"/> is malformed or not legal in the current position.
-    /// </param>
-    /// <returns><see langword="true"/> if a matching legal move was found; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// Does not change the game, does not allocate, and does not throw.
-    /// Moves other than castles read the same in both forms. <see cref="Uci.Format(Move, bool)"/> writes each form.
-    /// </remarks>
-    public bool TryParseUciMove(ReadOnlySpan<char> uciMove, bool chess960, out Move move) =>
-        Position.TryParseUciMove(uciMove, chess960, out move);
-
-    /// <summary>
-    /// Gets the legal moves for the current position as a new array.
-    /// </summary>
-    /// <returns>An array that holds exactly the legal moves.</returns>
-    /// <remarks>Use <see cref="WriteLegalMoves(Span{Move})"/> to avoid the allocation.</remarks>
-    public Move[] GetLegalMoves() => Position.GetLegalMoves();
-
-    /// <summary>
     /// Gets the last move made and not yet undone.
     /// </summary>
     /// <value>
@@ -316,7 +176,7 @@ public class Game
             return MoveGeneration.TryGetLegalCastle(Position, move, out legalMove);
         }
 
-        return TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out legalMove);
+        return Position.TryGetLegalMove(move.From, move.To, move.PromotedPieceType, out legalMove);
     }
 
     /// <summary>
@@ -337,7 +197,7 @@ public class Game
     /// <exception cref="InvalidOperationException">Thrown when the current side is in check.</exception>
     public void MakeNullMove()
     {
-        if (IsInCheck())
+        if (Position.IsInCheck())
         {
             throw new InvalidOperationException("A null move cannot be made while the current side is in check.");
         }
@@ -410,7 +270,7 @@ public class Game
             return false;
         }
 
-        if (!IsInCheck())
+        if (!Position.IsInCheck())
         {
             return true;
         }
@@ -434,12 +294,12 @@ public class Game
     /// <param name="uciMove">The UCI move string.</param>
     /// <param name="chess960">
     /// <see langword="true"/> to read a castle as its king's square followed by its castling rook's square, for example
-    /// <c>b1a1</c>, as <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
+    /// <c>b1a1</c>, as <see cref="Position.TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
     /// </param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove, bool chess960)
     {
-        if (!TryParseUciMove(uciMove, chess960, out var legalMove))
+        if (!Position.TryParseUciMove(uciMove, chess960, out var legalMove))
         {
             ThrowInvalidUciMove(nameof(uciMove));
         }
@@ -450,33 +310,6 @@ public class Game
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowInvalidUciMove(string paramName) =>
         throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
-
-    /// <summary>
-    /// Parses a move in Standard Algebraic Notation (SAN) and gets the matching legal move for the current position
-    /// without playing it.
-    /// </summary>
-    /// <param name="sanMove">The SAN move text, for example <c>Nf3</c>, <c>exd5</c>, <c>e8=Q</c>, or <c>O-O</c>.</param>
-    /// <param name="move">
-    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
-    /// or <see cref="Move.NullMove"/> if <paramref name="sanMove"/> is malformed, ambiguous, or not legal in the current position.
-    /// </param>
-    /// <returns><see langword="true"/> if exactly one legal move matches; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// <para>Does not change the game, does not allocate, and does not throw.</para>
-    /// <para>
-    /// A move is an optional uppercase piece letter (<c>N</c>, <c>B</c>, <c>R</c>, <c>Q</c>, or <c>K</c>), an optional
-    /// origin file, rank, or square, <c>x</c> right before the destination square when the move captures, the destination
-    /// square, and, for a promotion, the piece written as <c>=Q</c>, <c>=q</c>, or <c>Q</c>. A capture needs its
-    /// <c>x</c>, and a move that captures nothing must not have one. A pawn capture gives its origin, usually its file
-    /// as in <c>exd5</c>, and any other pawn move gives none. Castles are <c>O-O</c> and <c>O-O-O</c>, or
-    /// <c>0-0</c> and <c>0-0-0</c>. Trailing <c>+</c>, <c>#</c>, <c>!</c>, and <c>?</c> are ignored, and nothing else
-    /// may follow the move.
-    /// </para>
-    /// </remarks>
-    public bool TryParseSanMove(ReadOnlySpan<char> sanMove, out Move move)
-    {
-        return SanParser.TryMatch(Position, sanMove, out move, out _);
-    }
 
     /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
@@ -545,28 +378,6 @@ public class Game
         Position.CopyFrom(source);
         _history.Clear();
     }
-
-    /// <summary>
-    /// Determines whether the current side to move is in check.
-    /// </summary>
-    /// <returns><c>true</c> if the current side to move is in check; otherwise, <c>false</c>.</returns>
-    public bool IsInCheck() => Position.IsInCheck();
-
-    /// <summary>Determines whether the opposing king would be in check after a move without changing the game.</summary>
-    /// <param name="move">A trusted legal move for the current side to move.</param>
-    /// <returns><see langword="true"/> if the moving side would attack the opposing king after the move. Otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// Does not validate move legality. On a structurally valid setup, a check that already exists counts if it persists after the move.
-    /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="move"/> is <see cref="Move.NullMove"/>.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool GivesCheck(Move move) => Position.GivesCheck(move);
-
-    /// <summary>
-    /// Gets status information that depends only on the current position.
-    /// </summary>
-    /// <returns>The current position status.</returns>
-    public PositionStatus GetPositionStatus() => Position.GetPositionStatus();
 
     /// <summary>
     /// Gets the number of occurrences of the current position in the available repetition history.

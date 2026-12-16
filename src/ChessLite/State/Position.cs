@@ -560,7 +560,8 @@ public sealed class Position : IEquatable<Position>
     /// A king move of two or more files to its castling square matches the castle, even when that square holds the castling rook.
     /// A Chess960 castle that moves its king one file, or not at all, has no squares of its own:
     /// a king step with the same squares matches the king step, and the castle never matches.
-    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> matches it by its rook's square.
+    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> matches it by its rook's square,
+    /// and <see cref="Game.TryMakeMove(Move)"/> by its castle type.
     /// </remarks>
     public bool TryGetLegalMove(Square from, Square to, PromotedPieceType promotion, out Move move) =>
         MoveGeneration.TryGetLegalMove(this, from, to, promotion, out move);
@@ -615,6 +616,29 @@ public sealed class Position : IEquatable<Position>
             ? MoveGeneration.TryGetLegalMoveWithRookCastle(this, from, to, promotion, out move)
             : TryGetLegalMove(from, to, promotion, out move);
     }
+
+    /// <summary>
+    /// Parses a move in Standard Algebraic Notation (SAN) and gets the matching legal move for this position.
+    /// </summary>
+    /// <param name="sanMove">The SAN move text, for example <c>Nf3</c>, <c>exd5</c>, <c>e8=Q</c>, or <c>O-O</c>.</param>
+    /// <param name="move">
+    /// The matching legal move, equal to the one produced by <see cref="WriteLegalMoves(Span{Move})"/>,
+    /// or <see cref="Move.NullMove"/> if <paramref name="sanMove"/> is malformed, ambiguous, or not legal in this position.
+    /// </param>
+    /// <returns><see langword="true"/> if exactly one legal move matches. Otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// <para>Does not allocate and does not throw.</para>
+    /// <para>
+    /// A move is an optional uppercase piece letter (<c>N</c>, <c>B</c>, <c>R</c>, <c>Q</c>, or <c>K</c>), an optional
+    /// origin file, rank, or square, <c>x</c> right before the destination square when the move captures, the destination
+    /// square, and, for a promotion, the piece written as <c>=Q</c>, <c>=q</c>, or <c>Q</c>. A capture needs its
+    /// <c>x</c>, and a move that captures nothing must not have one. A pawn capture gives its origin, usually its file
+    /// as in <c>exd5</c>, and any other pawn move gives none. Castles are <c>O-O</c> and <c>O-O-O</c>, or
+    /// <c>0-0</c> and <c>0-0-0</c>. Trailing <c>+</c>, <c>#</c>, <c>!</c>, and <c>?</c> are ignored, and nothing else
+    /// may follow the move.
+    /// </para>
+    /// </remarks>
+    public bool TryParseSanMove(ReadOnlySpan<char> sanMove, out Move move) => SanParser.TryMatch(this, sanMove, out move, out _);
 
     /// <summary>Determines whether the side to move is in check.</summary>
     /// <returns><see langword="true"/> if the side to move is in check. Otherwise, <see langword="false"/>.</returns>

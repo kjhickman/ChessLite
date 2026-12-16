@@ -32,7 +32,7 @@ public class Chess960MoveResolutionTests
     public async Task TryGetLegalMove_EveryCandidateInChess960Position_MatchesTheLegalMoveItsSquaresName(string fen, string castlingRooks)
     {
         var game = new Game(Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks)));
-        var legalMoves = game.GetLegalMoves().ToArray();
+        var legalMoves = game.Position.GetLegalMoves().ToArray();
         var mismatches = new List<string>();
 
         for (var from = Square.a1; from <= Square.h8; from++)
@@ -45,7 +45,7 @@ public class Chess960MoveResolutionTests
                         .Where(move => move.From == from && move.To == to && move.PromotedPieceType == promotion)
                         .Where(move => !IsCastle(move) || Math.Abs(to.GetFile() - from.GetFile()) >= 2)
                         .ToArray();
-                    var found = game.TryGetLegalMove(from, to, promotion, out var move);
+                    var found = game.Position.TryGetLegalMove(from, to, promotion, out var move);
                     if (named.Length > 1 || found != (named.Length == 1) || move != named.SingleOrDefault())
                     {
                         mismatches.Add($"{from}{to} {promotion}: found={found} {move.SpecialMoveType}, named={named.Length}");

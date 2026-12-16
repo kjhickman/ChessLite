@@ -192,7 +192,7 @@ public sealed class SyzygyTablebases : IDisposable
 
         var probeGame = ScratchGameAt(game);
         Span<Move> moves = stackalloc Move[Move.MaxLegalMoves];
-        var moveCount = probeGame.WriteLegalMoves(moves);
+        var moveCount = probeGame.Position.WriteLegalMoves(moves);
         if (moveCount == 0)
         {
             return false;
