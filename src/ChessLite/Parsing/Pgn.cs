@@ -220,7 +220,7 @@ public static class Pgn
             throw new ArgumentException("PGN comments must have one entry per mainline move.", nameof(comments));
         }
 
-        var builder = new PgnCommentBuilder();
+        string?[]? writable = null;
         for (var ply = 0; ply < plyCount; ply++)
         {
             var comment = comments[ply];
@@ -229,10 +229,17 @@ public static class Pgn
                 continue;
             }
 
-            builder.Add(ply, PgnComment.MakeWritable(comment));
+            var text = PgnComment.MakeWritable(comment);
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            writable ??= new string?[plyCount];
+            writable[ply] = text;
         }
 
-        return builder.ToArray(plyCount);
+        return writable;
     }
 
     private static PgnResult InferResult(Game game)
