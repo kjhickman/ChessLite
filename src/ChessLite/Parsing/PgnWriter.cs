@@ -1,4 +1,5 @@
 using System.Text;
+using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
@@ -15,6 +16,9 @@ internal static class PgnWriter
         ("White", "[White \"?\"]\n"),
         ("Black", "[Black \"?\"]\n"),
     ];
+
+    [ThreadStatic]
+    private static Position? t_position;
 
     internal static string Format(PgnRecord record)
     {
@@ -87,7 +91,8 @@ internal static class PgnWriter
 
     private static void AppendMovetext(StringBuilder builder, PgnRecord record, string result)
     {
-        var position = record.InitialPosition.Clone();
+        var position = t_position ??= new Position(initializeStartingPosition: false);
+        position.CopyFrom(record.InitialPosition);
         var moves = record.Mainline;
         var numberBlackMove = true;
         var lines = new MovetextLines(builder);
