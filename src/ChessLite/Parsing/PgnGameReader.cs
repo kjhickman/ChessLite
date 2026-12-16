@@ -13,7 +13,7 @@ internal sealed class PgnGameReader
     private bool _openTag;
     private bool _previousLineBlank = true;
     private Queue<string?>? _heldLines;
-    private Dictionary<string, string> _headers = new(StringComparer.Ordinal);
+    private Dictionary<string, string>? _headers;
     private PgnError _tagError;
 
     private enum GameState : byte
@@ -186,7 +186,7 @@ internal sealed class PgnGameReader
         {
             if (_state == GameState.Tags)
             {
-                var status = PgnLexer.ReadTagSection(text, ref _scan, _headers, ref _tagError, skipEscapeLines: false);
+                var status = PgnLexer.ReadTagSection(text, ref _scan, ref _headers, ref _tagError, skipEscapeLines: false);
                 _openTag = status == PgnTagSectionStatus.UnclosedTag;
                 if (status != PgnTagSectionStatus.Complete)
                 {
@@ -255,7 +255,7 @@ internal sealed class PgnGameReader
             var text = new string(_buffer, _gameStart, end - _gameStart);
             var movetextStart = _state == GameState.Tags ? text.Length : _movetextOffset;
             entry = new PgnEntry(text, movetextStart, _headers, _tagError);
-            _headers = new Dictionary<string, string>(StringComparer.Ordinal);
+            _headers = null;
             _tagError = default;
         }
 

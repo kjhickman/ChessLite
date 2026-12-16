@@ -30,7 +30,7 @@ public static class Pgn
     /// </remarks>
     public static PgnRecord Parse(ReadOnlySpan<char> pgn)
     {
-        if (!PgnParser.TryParse(pgn, out var record, out var error))
+        if (!PgnParser.TryParse(pgn, describeErrors: true, out var record, out var error))
         {
             throw error.ToException(nameof(pgn));
         }
@@ -49,7 +49,7 @@ public static class Pgn
         ReadOnlySpan<char> pgn,
         [NotNullWhen(true)] out PgnRecord? record)
     {
-        return PgnParser.TryParse(pgn, out record, out _);
+        return PgnParser.TryParse(pgn, describeErrors: false, out record, out _);
     }
 
     /// <summary>
