@@ -536,6 +536,21 @@ public class PgnTests
     }
 
     [Test]
+    public async Task FromGame_CalledAgainForAnotherGame_KeepsTheFirstRecordsInitialPosition()
+    {
+        const string initialFen = "8/8/8/8/8/8/4K3/7k b - - 0 17";
+        var game = new Game(Fen.Parse(initialFen));
+        game.MakeSanMove("Kg1");
+        var record = Pgn.FromGame(game);
+        var other = new Game(Fen.Parse("4k3/8/8/8/8/8/8/4K2R w K - 0 1"));
+        other.MakeSanMove("O-O");
+
+        _ = Pgn.FromGame(other);
+
+        await Assert.That(Fen.Format(record.InitialPosition)).IsEqualTo(initialFen);
+    }
+
+    [Test]
     public async Task FromGame_WhenHistoryContainsNullMove_Throws()
     {
         var game = new Game();

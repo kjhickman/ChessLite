@@ -9,6 +9,9 @@ namespace ChessLite.Parsing;
 /// </summary>
 public static class Pgn
 {
+    [ThreadStatic]
+    private static Position? t_initialPosition;
+
     /// <summary>
     /// Creates a <see cref="PgnRecord"/> from a PGN (Portable Game Notation) string.
     /// </summary>
@@ -135,8 +138,7 @@ public static class Pgn
 
         var commentArray = CreateComments(comments, mainline.Length);
 
-        var initialPosition = new Position(initializeStartingPosition: false);
-        game.CopyInitialPositionTo(initialPosition);
+        var initialPosition = InitialPositionOf(game);
 
         var normalizedHeaders = new Dictionary<string, string>(StringComparer.Ordinal);
         if (headers is not null)
@@ -206,6 +208,13 @@ public static class Pgn
     public static string Format(PgnRecord record)
     {
         return PgnWriter.Format(record);
+    }
+
+    private static Position InitialPositionOf(Game game)
+    {
+        var position = t_initialPosition ??= new Position(initializeStartingPosition: false);
+        game.CopyInitialPositionTo(position);
+        return position.Equals(PgnHeader.StartingPosition) ? PgnHeader.StartingPosition : position.Clone();
     }
 
     private static string?[]? CreateComments(IReadOnlyList<string?>? comments, int plyCount)
