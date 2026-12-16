@@ -1,4 +1,5 @@
 using System.Reflection;
+using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
@@ -107,6 +108,50 @@ public class PositionBuilderTests
         await Assert.That(built).IsFalse();
         await Assert.That(position).IsNull();
         await Assert.That(errors).IsEqualTo(PositionValidationError.TooManyLegalMoves);
+    }
+
+    [Test]
+    public async Task TryBuild_WhenPositionHasExactlyTheMostLegalMovesAllowed_Builds()
+    {
+        var builder = Fen.ParseBuilder("R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1");
+
+        var built = builder.TryBuild(out var position, out var errors);
+
+        await Assert.That(built).IsTrue();
+        await Assert.That(errors).IsEqualTo(PositionValidationError.None);
+        await Assert.That(position!.GetLegalMoves().Length).IsEqualTo(Move.MaxLegalMoves);
+    }
+
+    [Test]
+    public async Task LegalMoveUpperBound_PerftPositionsAndTheirChildren_IsNeverBelowTheLegalMoveCount()
+    {
+        string[] extremes =
+        [
+            "R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/pp1Q4/kBNN1KB1 w - - 0 1",
+            "R6R/3Q4/1Q4Q1/4Q3/2Q4Q/Q4Q2/3Q4/kBNN1KB1 w - - 0 1",
+            "r1r1r1r1/1P1P1P1P/8/1k6/8/8/8/7K w - - 0 1",
+        ];
+        var undercounted = new List<string>();
+        var moves = new Move[MoveGeneration.MaxPseudoLegalMoves];
+        foreach (var fen in extremes)
+        {
+            AddIfUndercounted(Fen.ParseBuilder(fen).BuildUnchecked(), undercounted);
+        }
+
+        foreach (var perftCase in PerftCase.All().Select(load => load()))
+        {
+            var game = new Game(Fen.Parse(perftCase.Fen));
+            AddIfUndercounted(game.Position, undercounted);
+            var count = game.WriteLegalMoves(moves);
+            foreach (var move in moves.AsSpan(0, count).ToArray())
+            {
+                game.MakeMoveUnchecked(move);
+                AddIfUndercounted(game.Position, undercounted);
+                game.UndoMove();
+            }
+        }
+
+        await Assert.That(undercounted).IsEmpty();
     }
 
     [Test]
@@ -369,6 +414,17 @@ public class PositionBuilderTests
         await Assert.That(exception.ParamName).IsEqualTo("right");
         await Assert.That((builder.WhiteKingsideRook, builder.WhiteQueensideRook, builder.BlackKingsideRook, builder.BlackQueensideRook))
             .IsEqualTo((Square.h1, Square.a1, Square.h8, Square.a8));
+    }
+
+    private static void AddIfUndercounted(Position position, List<string> undercounted)
+    {
+        var fen = Fen.Format(position);
+        FenParser.TryParseSetup(fen, out var setup);
+        var legalMoves = new Move[MoveGeneration.MaxPseudoLegalMoves];
+        if (position.WriteLegalMoves(legalMoves) > setup.LegalMoveUpperBound())
+        {
+            undercounted.Add(fen);
+        }
     }
 
     private static PositionBuilder CreateMinimalValidBuilder()
