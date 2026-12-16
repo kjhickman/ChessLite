@@ -1,11 +1,21 @@
+using System.Buffers;
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using ChessLite.State;
 
 namespace ChessLite.Parsing;
 
 internal static class EpdParser
 {
+    private const int MaxStackOperandsLength = 256;
+
+    private static readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> CommonOpcodes =
+        new[]
+        {
+            "acd", "acn", "acs", "am", "bm", "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9",
+            "ce", "dm", "fmvn", "hmvc", "id", "noop", "pm", "pv", "sm",
+        }.ToFrozenSet(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
+
     internal static bool TryParse(
         ReadOnlySpan<char> epd,
         out PositionSetup setup,
@@ -28,79 +38,82 @@ internal static class EpdParser
             return FenParser.TryParseClockFields(rest, ref setup);
         }
 
-        operations = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!TryParseOperations(afterBoard, operations) || !TryApplyClocks(operations, ref setup))
+        return TryParseOperations(afterBoard, ref setup, out operations);
+    }
+
+    private static bool TryParseOperations(
+        ReadOnlySpan<char> text,
+        ref PositionSetup setup,
+        [NotNullWhen(true)] out Dictionary<string, string>? operations)
+    {
+        operations = null;
+        char[]? rented = null;
+        Span<char> operands = text.Length <= MaxStackOperandsLength
+            ? stackalloc char[MaxStackOperandsLength]
+            : rented = ArrayPool<char>.Shared.Rent(text.Length);
+        try
         {
-            operations = null;
-            return false;
+            if (!TryReadClocks(text, operands, ref setup, out var count))
+            {
+                return false;
+            }
+
+            operations = new Dictionary<string, string>(count, StringComparer.Ordinal);
+            for (var index = 0; HasNextOperation(text, ref index);)
+            {
+                TryReadOperation(text, ref index, operands, out var opcode, out var length);
+                if (!operations.TryAdd(GetOpcodeString(opcode), new string(operands[..length])))
+                {
+                    operations = null;
+                    return false;
+                }
+            }
+
+            return true;
         }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<char>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static bool TryReadClocks(ReadOnlySpan<char> text, Span<char> operands, ref PositionSetup setup, out int count)
+    {
+        count = 0;
+        for (var index = 0; HasNextOperation(text, ref index); count++)
+        {
+            if (!TryReadOperation(text, ref index, operands, out var opcode, out var length))
+            {
+                return false;
+            }
+
+            var clockRead = opcode switch
+            {
+                "hmvc" => FenParser.TryParseClock(operands[..length], out setup.HalfmoveClock),
+                "fmvn" => FenParser.TryParseClock(operands[..length], out setup.FullmoveNumber),
+                _ => true,
+            };
+            if (!clockRead)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
-    private static bool TryParseOperations(ReadOnlySpan<char> text, Dictionary<string, string> operations)
+    private static bool TryReadOperation(
+        ReadOnlySpan<char> text,
+        ref int index,
+        Span<char> operands,
+        out ReadOnlySpan<char> opcode,
+        out int length)
     {
-        var index = 0;
-        var operands = new StringBuilder();
-        while (true)
-        {
-            SkipWhitespace(text, ref index);
-            if (index == text.Length)
-            {
-                return true;
-            }
-
-            if (!TryReadOpcode(text, ref index, out var opcode))
-            {
-                return false;
-            }
-
-            operands.Clear();
-            while (true)
-            {
-                SkipWhitespace(text, ref index);
-                if (index == text.Length)
-                {
-                    break;
-                }
-                if (text[index] == ';')
-                {
-                    index++;
-                    break;
-                }
-
-                if (operands.Length > 0)
-                {
-                    operands.Append(' ');
-                }
-
-                if (text[index] == '"')
-                {
-                    if (!QuotedString.TryRead(text, ref index, out var quoted) || !IsOperandEnd(text, index))
-                    {
-                        return false;
-                    }
-                    operands.Append(quoted);
-                    continue;
-                }
-
-                var start = index;
-                while (!IsOperandEnd(text, index))
-                {
-                    index++;
-                }
-                operands.Append(text[start..index]);
-            }
-
-            if (!operations.TryAdd(opcode, operands.ToString()))
-            {
-                return false;
-            }
-        }
-    }
-
-    private static bool TryReadOpcode(ReadOnlySpan<char> text, ref int index, [NotNullWhen(true)] out string? opcode)
-    {
-        opcode = null;
+        opcode = default;
+        length = 0;
         var start = index;
         if (!char.IsAsciiLetter(text[index]))
         {
@@ -118,19 +131,52 @@ internal static class EpdParser
             return false;
         }
 
-        opcode = new string(text[start..index]);
-        return true;
+        opcode = text[start..index];
+        while (true)
+        {
+            SkipWhitespace(text, ref index);
+            if (index == text.Length)
+            {
+                return true;
+            }
+            if (text[index] == ';')
+            {
+                index++;
+                return true;
+            }
+
+            if (length > 0)
+            {
+                operands[length++] = ' ';
+            }
+
+            if (text[index] == '"')
+            {
+                if (!QuotedString.TryRead(text, ref index, out var escaped, out _) || !IsOperandEnd(text, index))
+                {
+                    return false;
+                }
+                length += QuotedString.Unescape(escaped, operands[length..]);
+                continue;
+            }
+
+            var operandStart = index;
+            while (!IsOperandEnd(text, index))
+            {
+                index++;
+            }
+            text[operandStart..index].CopyTo(operands[length..]);
+            length += index - operandStart;
+        }
     }
 
-    private static bool TryApplyClocks(Dictionary<string, string> operations, ref PositionSetup setup)
-    {
-        return TryReadClock(operations, "hmvc", ref setup.HalfmoveClock)
-            && TryReadClock(operations, "fmvn", ref setup.FullmoveNumber);
-    }
+    private static string GetOpcodeString(ReadOnlySpan<char> opcode) =>
+        CommonOpcodes.TryGetValue(opcode, out var common) ? common : new string(opcode);
 
-    private static bool TryReadClock(Dictionary<string, string> operations, string opcode, ref int clock)
+    private static bool HasNextOperation(ReadOnlySpan<char> text, ref int index)
     {
-        return !operations.TryGetValue(opcode, out var text) || FenParser.TryParseClock(text, out clock);
+        SkipWhitespace(text, ref index);
+        return index < text.Length;
     }
 
     private static bool IsOperandEnd(ReadOnlySpan<char> text, int index)
