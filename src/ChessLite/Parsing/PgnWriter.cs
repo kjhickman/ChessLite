@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using ChessLite.State;
 
@@ -43,10 +44,11 @@ internal static class PgnWriter
 
     private static void AppendHeaders(StringBuilder builder, PgnRecord record)
     {
-        var supplementalCount = record.Headers.Count - 1;
+        var headers = record.HeaderTable;
+        var supplementalCount = headers.Count - 1;
         foreach (var (name, unknownTag) in SevenTagRoster)
         {
-            if (record.Headers.TryGetValue(name, out var value))
+            if (headers.TryGetValue(name, out var value))
             {
                 AppendHeader(builder, name, value);
                 supplementalCount--;
@@ -57,25 +59,35 @@ internal static class PgnWriter
             }
         }
 
-        AppendHeader(builder, "Result", record.Headers["Result"]);
-
-        IEnumerable<KeyValuePair<string, string>> headers = record.Headers;
-        if (supplementalCount > 1)
+        AppendHeader(builder, "Result", headers["Result"]);
+        if (supplementalCount > 0)
         {
-            headers = headers.OrderBy(static header => header.Key, StringComparer.Ordinal);
-        }
-
-        foreach (var header in headers)
-        {
-            if (IsRosterTag(header.Key))
-            {
-                continue;
-            }
-
-            AppendHeader(builder, header.Key, header.Value);
+            AppendSupplementalHeaders(builder, headers, supplementalCount);
         }
 
         builder.Append('\n');
+    }
+
+    private static void AppendSupplementalHeaders(StringBuilder builder, Dictionary<string, string> headers, int count)
+    {
+        var rented = ArrayPool<KeyValuePair<string, string>>.Shared.Rent(count);
+        var supplemental = rented.AsSpan(0, count);
+        var next = 0;
+        foreach (var header in headers)
+        {
+            if (!IsRosterTag(header.Key))
+            {
+                supplemental[next++] = header;
+            }
+        }
+
+        supplemental.Sort(static (left, right) => string.CompareOrdinal(left.Key, right.Key));
+        foreach (var (name, value) in supplemental)
+        {
+            AppendHeader(builder, name, value);
+        }
+
+        ArrayPool<KeyValuePair<string, string>>.Shared.Return(rented, clearArray: true);
     }
 
     private static void AppendHeader(StringBuilder builder, string name, string value)

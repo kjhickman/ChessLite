@@ -28,6 +28,7 @@ public sealed class PgnRecord
         InitialPosition = initialPosition;
         FinalPosition = finalPosition;
         _mainline = Array.AsReadOnly(mainline);
+        HeaderTable = headers;
         _headers = new ReadOnlyDictionary<string, string>(headers);
         Result = result;
         _comments = comments is null ? null : Array.AsReadOnly(comments);
@@ -72,6 +73,8 @@ public sealed class PgnRecord
 
         return game;
     }
+
+    internal Dictionary<string, string> HeaderTable { get; }
 
     internal string? GetComment(int ply) => _comments?[ply];
 }
