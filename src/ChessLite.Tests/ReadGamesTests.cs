@@ -615,6 +615,20 @@ public class ReadGamesTests
     }
 
     [Test]
+    public async Task Parse_EntryWhoseTagsNeedNormalizing_LeavesItsHeadersAsWritten()
+    {
+        var entry = Read("[Event \"x\"]\n[SetUp \"1\"]\n\n1. e4 1-0").Single();
+
+        var record = entry.Parse();
+        var again = entry.Parse();
+
+        await Assert.That(entry.Headers.Keys).IsEquivalentTo(new[] { "Event", "SetUp" }, CollectionOrdering.Matching);
+        await Assert.That(record.Headers.Keys).IsEquivalentTo(new[] { "Event", "Result" }, CollectionOrdering.Any);
+        await Assert.That(record.Headers["Result"]).IsEqualTo("1-0");
+        await Assert.That(again.Headers.Keys).IsEquivalentTo(record.Headers.Keys, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Parse_EntryWithComments_ReturnsComments()
     {
         const string pgn = """

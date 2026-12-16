@@ -77,9 +77,9 @@ public sealed class PgnEntry
             return false;
         }
 
-        var headers = _rawHeaders is null ? null : new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
         return PgnParser.TryBuild(
-            headers,
+            _rawHeaders,
+            headersShared: true,
             _movetext,
             movetextStart: 0,
             skipEscapeLines: false,

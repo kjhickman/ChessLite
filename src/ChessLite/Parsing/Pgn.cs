@@ -281,6 +281,17 @@ internal static class PgnHeader
         };
     }
 
+    internal static bool IsSetUpNormalized(Dictionary<string, string> headers, Position initialPosition)
+    {
+        if (initialPosition.Equals(StartingPosition))
+        {
+            return !headers.ContainsKey("SetUp") && !headers.ContainsKey("FEN");
+        }
+
+        return headers.TryGetValue("SetUp", out var setUp) && setUp == "1"
+            && headers.TryGetValue("FEN", out var fen) && FenWriter.Matches(initialPosition, fen);
+    }
+
     internal static void NormalizeSetUp(Dictionary<string, string> headers, Position initialPosition)
     {
         if (initialPosition.Equals(StartingPosition))
@@ -291,7 +302,10 @@ internal static class PgnHeader
         }
 
         headers["SetUp"] = "1";
-        headers["FEN"] = Fen.Format(initialPosition);
+        if (!headers.TryGetValue("FEN", out var fen) || !FenWriter.Matches(initialPosition, fen))
+        {
+            headers["FEN"] = Fen.Format(initialPosition);
+        }
     }
 
     internal static PgnError Check(string? name, string? value)

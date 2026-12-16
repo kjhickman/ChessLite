@@ -11,6 +11,17 @@ internal static class FenWriter
     internal static string Format(Position position)
     {
         Span<char> fen = stackalloc char[MaxLength];
+        return new string(fen[..Write(position, fen)]);
+    }
+
+    internal static bool Matches(Position position, ReadOnlySpan<char> text)
+    {
+        Span<char> fen = stackalloc char[MaxLength];
+        return fen[..Write(position, fen)].SequenceEqual(text);
+    }
+
+    private static int Write(Position position, Span<char> fen)
+    {
         var length = 0;
         AppendPiecePlacement(fen, ref length, position);
         fen[length++] = ' ';
@@ -23,7 +34,7 @@ internal static class FenWriter
         AppendNumber(fen, ref length, position.HalfmoveClock);
         fen[length++] = ' ';
         AppendNumber(fen, ref length, position.FullmoveNumber);
-        return new string(fen[..length]);
+        return length;
     }
 
     internal static string Format(Game game)
