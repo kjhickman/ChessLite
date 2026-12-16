@@ -23,9 +23,9 @@ internal readonly struct PgnError
         InvalidPosition,
     }
 
-    internal static PgnError Undescribed => new(Kind.Syntax, null, PositionValidationError.None);
-
     internal bool IsNone => _kind == Kind.None;
+
+    internal static PgnError Undescribed => new(Kind.Syntax, null, PositionValidationError.None);
 
     internal static PgnError Syntax(string message) => new(Kind.Syntax, message, PositionValidationError.None);
 
