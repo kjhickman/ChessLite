@@ -127,7 +127,7 @@ public static class Pgn
     {
         ArgumentNullException.ThrowIfNull(game);
 
-        var mainline = game.GetMoveHistory().ToArray();
+        var mainline = game.GetMoveArray();
         if (Array.IndexOf(mainline, Move.NullMove) >= 0)
         {
             throw new ArgumentException("PGN records cannot contain null moves.", nameof(game));
@@ -135,11 +135,8 @@ public static class Pgn
 
         var commentArray = CreateComments(comments, mainline.Length);
 
-        var initialGame = game.Clone();
-        for (var i = 0; i < mainline.Length; i++)
-        {
-            initialGame.UndoMove();
-        }
+        var initialPosition = new Position(initializeStartingPosition: false);
+        game.CopyInitialPositionTo(initialPosition);
 
         var normalizedHeaders = new Dictionary<string, string>(StringComparer.Ordinal);
         if (headers is not null)
@@ -162,7 +159,6 @@ public static class Pgn
         var recordedResult = result ?? InferResult(game);
         normalizedHeaders["Result"] = PgnResultCodec.Format(recordedResult);
 
-        var initialPosition = initialGame.Position;
         if (initialPosition.CastlingLayout != CastlingLayout.Standard)
         {
             normalizedHeaders.TryAdd("Variant", "Chess960");
