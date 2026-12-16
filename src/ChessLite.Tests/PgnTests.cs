@@ -35,6 +35,22 @@ public class PgnTests
     }
 
     [Test]
+    public async Task Parse_AfterEarlierRecordIsPlayedOnAndFormatted_StartsFromStandardPosition()
+    {
+        var earlier = Pgn.Parse("1. d4 d5 *");
+        var game = earlier.CreateGame();
+        game.MakeSanMove("c4");
+        _ = Pgn.Format(earlier);
+
+        var record = Pgn.Parse("1. e4 e5 2. Nf3 Nc6 *");
+
+        await Assert.That(Fen.Format(earlier.InitialPosition)).IsEqualTo(Constants.StartingPosition);
+        await Assert.That(Fen.Format(record.InitialPosition)).IsEqualTo(Constants.StartingPosition);
+        await Assert.That(Fen.Format(record.FinalPosition))
+            .IsEqualTo("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
+    }
+
+    [Test]
     public async Task Parse_IgnoresAnnotationsAndComments()
     {
         const string pgn = "1. e4! {comment} (1. d4 d5) e5 $1 2. Nf3?! Nc6 1/2-1/2";
