@@ -42,24 +42,22 @@ internal static class PgnParser
     {
         private readonly ReadOnlySpan<char> _pgn;
         private readonly Dictionary<string, string> _headers;
-        private readonly Game _game;
+        private readonly PgnMainline _mainline;
         private readonly bool _skipEscapeLines;
-        private PgnCommentBuilder _comments;
         private PgnError _error;
         private int _index;
-        private int _plies;
 
         internal RecordBuilder(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart, bool skipEscapeLines)
         {
             _pgn = pgn;
             _headers = headers;
-            _game = new Game();
+            _mainline = PgnMainline.Rent();
             _skipEscapeLines = skipEscapeLines;
-            _comments = default;
             _error = default;
             _index = movetextStart;
-            _plies = 0;
         }
+
+        private readonly int Plies => _mainline.PlyCount;
 
         internal bool TryBuild([NotNullWhen(true)] out PgnRecord? record, out PgnError error)
         {
@@ -67,19 +65,20 @@ internal static class PgnParser
                 || !TryParseMoveText(out var movetextResult)
                 || !TryNormalizeResult(movetextResult, out var result))
             {
+                _mainline.Return();
                 record = null;
                 error = _error;
                 return false;
             }
 
-            var mainline = _game.GetMoveHistory().ToArray();
             record = new PgnRecord(
                 initialPosition,
-                _game.Position,
-                mainline,
+                _mainline.Position.Clone(),
+                _mainline.ToMoves(),
                 _headers,
                 result,
-                _comments.ToArray(mainline.Length));
+                _mainline.ToComments(_pgn));
+            _mainline.Return();
             error = default;
             return true;
         }
@@ -90,7 +89,8 @@ internal static class PgnParser
             if (!_headers.TryGetValue("FEN", out var fen))
             {
                 _headers.Remove("SetUp");
-                initialPosition = _game.Position.Clone();
+                initialPosition = PgnHeader.StartingPosition.Clone();
+                _mainline.Position.CopyFrom(initialPosition);
                 return true;
             }
 
@@ -99,13 +99,12 @@ internal static class PgnParser
                 return Fail(PgnError.Syntax($"Invalid PGN FEN tag '{fen}'."));
             }
 
-            if (!positionBuilder.TryBuild(out var position, out var positionErrors))
+            if (!positionBuilder.TryBuild(out initialPosition, out var positionErrors))
             {
                 return Fail(PgnError.InvalidPosition(positionErrors));
             }
 
-            _game.ResetPositionOwned(position);
-            initialPosition = position.Clone();
+            _mainline.Position.CopyFrom(initialPosition);
             PgnHeader.NormalizeSetUp(_headers, initialPosition);
             return true;
         }
@@ -123,7 +122,7 @@ internal static class PgnParser
                     case PgnTokenKind.UnclosedComment:
                         return FailAt("Unterminated PGN comment", token);
                     case PgnTokenKind.BraceComment or PgnTokenKind.LineComment:
-                        AddComment(token.Body(_pgn));
+                        _mainline.AddComment(_pgn, token.BodyStart, token.BodyEnd);
                         break;
                     case PgnTokenKind.VariationStart:
                         if (!TrySkipVariation(token))
@@ -168,22 +167,13 @@ internal static class PgnParser
                 return true;
             }
 
-            if (!SanParser.TryMatch(_game.Position, san, out var move, out var sanError))
+            if (!SanParser.TryMatch(_mainline.Position, san, out var move, out var sanError))
             {
-                return Fail(PgnError.Syntax($"SAN '{written}' at ply {_plies + 1} {SanParser.Describe(sanError)}."));
+                return Fail(PgnError.Syntax($"SAN '{written}' at ply {Plies + 1} {SanParser.Describe(sanError)}."));
             }
 
-            _game.MakeMoveUnchecked(move);
-            _plies++;
+            _mainline.Play(move);
             return true;
-        }
-
-        private void AddComment(ReadOnlySpan<char> text)
-        {
-            if (_plies > 0)
-            {
-                _comments.Add(_plies - 1, text);
-            }
         }
 
         private bool TryValidateEndOfRecord(PgnToken resultToken)
@@ -258,7 +248,7 @@ internal static class PgnParser
 
         private bool FailAt(string description, PgnToken token)
         {
-            var where = _plies == 0 ? "before the first move" : $"after ply {_plies}";
+            var where = Plies == 0 ? "before the first move" : $"after ply {Plies}";
             return Fail(PgnError.Syntax($"{description} '{Text(token)}' {where}."));
         }
 
