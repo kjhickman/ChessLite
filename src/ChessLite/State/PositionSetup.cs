@@ -135,6 +135,28 @@ internal struct PositionSetup
         return MoveGeneration.GenerateLegalMoves(position, legalMoves);
     }
 
+    internal readonly bool TryInitialize(Position position)
+    {
+        if (Validate() != PositionValidationError.None)
+        {
+            return false;
+        }
+
+        if (LegalMoveUpperBound() <= Move.MaxLegalMoves)
+        {
+            position.Initialize(in this);
+            return true;
+        }
+
+        if (!TryBuild(out var built, out _))
+        {
+            return false;
+        }
+
+        position.CopyFrom(built);
+        return true;
+    }
+
     internal readonly Position BuildUnchecked()
     {
         var position = new Position(initializeStartingPosition: false);

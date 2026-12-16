@@ -501,6 +501,31 @@ public class Game
         ResetPositionOwned(position.Clone());
     }
 
+    /// <summary>
+    /// Resets the game to the position a FEN string describes, clearing the move history and repetition table.
+    /// </summary>
+    /// <param name="fen">The FEN string, read as <see cref="Fen.TryParseBuilder"/> describes.</param>
+    /// <returns>
+    /// <see langword="true"/> if the FEN describes a position <see cref="Fen.TryParse"/> accepts and the game was reset.
+    /// Otherwise, <see langword="false"/>, and the game is unchanged.
+    /// </returns>
+    /// <remarks>
+    /// Writes the new position into the game's existing <see cref="Position"/> instead of creating one, so an engine
+    /// can handle each UCI <c>position fen</c> command without allocating. It allocates only when a side that may castle
+    /// has its king or a castling rook off the standard square, as in Chess960, or when the side to move has enough
+    /// promoted pieces that its legal moves must be counted against <see cref="Move.MaxLegalMoves"/>.
+    /// </remarks>
+    public bool TryResetPosition(ReadOnlySpan<char> fen)
+    {
+        if (!FenParser.TryParseSetup(fen, out var setup) || !setup.TryInitialize(Position))
+        {
+            return false;
+        }
+
+        _history.Clear();
+        return true;
+    }
+
     internal void ResetPositionOwned(Position position)
     {
         Position = position;
