@@ -252,9 +252,8 @@ internal sealed class PgnGameReader
                 _tagError = PgnLexer.InvalidTag(_buffer.AsSpan(0, _length), _scan);
             }
 
-            var text = new string(_buffer, _gameStart, end - _gameStart);
-            var movetextStart = _state == GameState.Tags ? text.Length : _movetextOffset;
-            entry = new PgnEntry(text, movetextStart, _headers, _tagError);
+            var movetextStart = _state == GameState.Tags ? end : _gameStart + _movetextOffset;
+            entry = new PgnEntry(new string(_buffer, movetextStart, end - movetextStart), _headers, _tagError);
             _headers = null;
             _tagError = default;
         }
