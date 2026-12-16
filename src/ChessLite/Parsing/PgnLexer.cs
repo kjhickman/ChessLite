@@ -97,7 +97,7 @@ internal static class PgnLexer
     internal static PgnTagSectionStatus ReadTagSection(
         ReadOnlySpan<char> text,
         ref int index,
-        Dictionary<string, string> headers,
+        ref Dictionary<string, string>? headers,
         ref PgnError firstError,
         bool skipEscapeLines)
     {
@@ -115,7 +115,7 @@ internal static class PgnLexer
             }
 
             var pairStart = index;
-            var status = ReadTagPair(text, ref index, headers, skipEscapeLines, out var error);
+            var status = ReadTagPair(text, ref index, ref headers, skipEscapeLines, out var error);
             if (status == TagPairStatus.Unclosed)
             {
                 index = pairStart;
@@ -143,7 +143,7 @@ internal static class PgnLexer
     private static TagPairStatus ReadTagPair(
         ReadOnlySpan<char> text,
         ref int index,
-        Dictionary<string, string> headers,
+        ref Dictionary<string, string>? headers,
         bool skipEscapeLines,
         out PgnError error)
     {
@@ -191,6 +191,7 @@ internal static class PgnLexer
         index++;
         var tagName = PgnHeader.GetName(name);
         error = PgnHeader.Check(tagName, value);
+        headers ??= new Dictionary<string, string>(StringComparer.Ordinal);
         if (!headers.TryAdd(tagName, value) && error.IsNone)
         {
             error = PgnError.Syntax($"Duplicate PGN tag '{tagName}'.");

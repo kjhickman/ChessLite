@@ -15,16 +15,16 @@ public sealed class PgnEntry
 {
     private readonly string _text;
     private readonly int _movetextStart;
-    private readonly Dictionary<string, string> _rawHeaders;
+    private readonly Dictionary<string, string>? _rawHeaders;
     private readonly ReadOnlyDictionary<string, string> _headers;
     private readonly PgnError _tagError;
 
-    internal PgnEntry(string text, int movetextStart, Dictionary<string, string> headers, PgnError tagError)
+    internal PgnEntry(string text, int movetextStart, Dictionary<string, string>? headers, PgnError tagError)
     {
         _text = text;
         _movetextStart = movetextStart;
         _rawHeaders = headers;
-        _headers = new ReadOnlyDictionary<string, string>(headers);
+        _headers = headers is null ? ReadOnlyDictionary<string, string>.Empty : new ReadOnlyDictionary<string, string>(headers);
         _tagError = tagError;
     }
 
@@ -51,7 +51,7 @@ public sealed class PgnEntry
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     public PgnRecord Parse()
     {
-        if (!TryBuild(out var record, out var error))
+        if (!TryBuild(describeErrors: true, out var record, out var error))
         {
             throw error.ToException(paramName: null);
         }
@@ -67,10 +67,10 @@ public sealed class PgnEntry
     /// <remarks>Does not throw.</remarks>
     public bool TryParse([NotNullWhen(true)] out PgnRecord? record)
     {
-        return TryBuild(out record, out _);
+        return TryBuild(describeErrors: false, out record, out _);
     }
 
-    private bool TryBuild([NotNullWhen(true)] out PgnRecord? record, out PgnError error)
+    private bool TryBuild(bool describeErrors, [NotNullWhen(true)] out PgnRecord? record, out PgnError error)
     {
         if (!_tagError.IsNone)
         {
@@ -79,7 +79,14 @@ public sealed class PgnEntry
             return false;
         }
 
-        var headers = new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
-        return PgnParser.TryBuild(headers, _text, _movetextStart, skipEscapeLines: false, out record, out error);
+        var headers = _rawHeaders is null ? null : new Dictionary<string, string>(_rawHeaders, StringComparer.Ordinal);
+        return PgnParser.TryBuild(
+            headers,
+            _text,
+            _movetextStart,
+            skipEscapeLines: false,
+            describeErrors,
+            out record,
+            out error);
     }
 }

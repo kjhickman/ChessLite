@@ -6,12 +6,16 @@ namespace ChessLite.Parsing;
 
 internal static class PgnParser
 {
-    internal static bool TryParse(ReadOnlySpan<char> pgn, [NotNullWhen(true)] out PgnRecord? record, out PgnError error)
+    internal static bool TryParse(
+        ReadOnlySpan<char> pgn,
+        bool describeErrors,
+        [NotNullWhen(true)] out PgnRecord? record,
+        out PgnError error)
     {
-        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, string>? headers = null;
         var index = 0;
         error = default;
-        var status = PgnLexer.ReadTagSection(pgn, ref index, headers, ref error, skipEscapeLines: true);
+        var status = PgnLexer.ReadTagSection(pgn, ref index, ref headers, ref error, skipEscapeLines: true);
         if (status == PgnTagSectionStatus.UnclosedTag && error.IsNone)
         {
             error = PgnLexer.InvalidTag(pgn, index);
@@ -23,36 +27,44 @@ internal static class PgnParser
             return false;
         }
 
-        return TryBuild(headers, pgn, index, skipEscapeLines: true, out record, out error);
+        return TryBuild(headers, pgn, index, skipEscapeLines: true, describeErrors, out record, out error);
     }
 
     internal static bool TryBuild(
-        Dictionary<string, string> headers,
+        Dictionary<string, string>? headers,
         ReadOnlySpan<char> pgn,
         int movetextStart,
         bool skipEscapeLines,
+        bool describeErrors,
         [NotNullWhen(true)] out PgnRecord? record,
         out PgnError error)
     {
-        var builder = new RecordBuilder(headers, pgn, movetextStart, skipEscapeLines);
+        var builder = new RecordBuilder(headers, pgn, movetextStart, skipEscapeLines, describeErrors);
         return builder.TryBuild(out record, out error);
     }
 
     private ref struct RecordBuilder
     {
         private readonly ReadOnlySpan<char> _pgn;
-        private readonly Dictionary<string, string> _headers;
         private readonly PgnMainline _mainline;
         private readonly bool _skipEscapeLines;
+        private readonly bool _describeErrors;
+        private Dictionary<string, string>? _headers;
         private PgnError _error;
         private int _index;
 
-        internal RecordBuilder(Dictionary<string, string> headers, ReadOnlySpan<char> pgn, int movetextStart, bool skipEscapeLines)
+        internal RecordBuilder(
+            Dictionary<string, string>? headers,
+            ReadOnlySpan<char> pgn,
+            int movetextStart,
+            bool skipEscapeLines,
+            bool describeErrors)
         {
             _pgn = pgn;
             _headers = headers;
             _mainline = PgnMainline.Rent();
             _skipEscapeLines = skipEscapeLines;
+            _describeErrors = describeErrors;
             _error = default;
             _index = movetextStart;
         }
@@ -61,7 +73,7 @@ internal static class PgnParser
 
         internal bool TryBuild([NotNullWhen(true)] out PgnRecord? record, out PgnError error)
         {
-            if (!TrySetUpInitialPosition(out var initialPosition)
+            if (!TrySetUpInitialPosition(out var fenPosition)
                 || !TryParseMoveText(out var movetextResult)
                 || !TryNormalizeResult(movetextResult, out var result))
             {
@@ -72,7 +84,7 @@ internal static class PgnParser
             }
 
             record = new PgnRecord(
-                initialPosition,
+                fenPosition ?? PgnHeader.StartingPosition.Clone(),
                 _mainline.Position.Clone(),
                 _mainline.ToMoves(),
                 _headers,
@@ -83,29 +95,28 @@ internal static class PgnParser
             return true;
         }
 
-        private bool TrySetUpInitialPosition([NotNullWhen(true)] out Position? initialPosition)
+        private bool TrySetUpInitialPosition(out Position? fenPosition)
         {
-            initialPosition = null;
-            if (!_headers.TryGetValue("FEN", out var fen))
+            fenPosition = null;
+            if (_headers is null || !_headers.TryGetValue("FEN", out var fen))
             {
-                _headers.Remove("SetUp");
-                initialPosition = PgnHeader.StartingPosition.Clone();
-                _mainline.Position.CopyFrom(initialPosition);
+                _headers?.Remove("SetUp");
+                _mainline.Position.CopyFrom(PgnHeader.StartingPosition);
                 return true;
             }
 
             if (!FenParser.TryParse(fen, out var positionBuilder))
             {
-                return Fail(PgnError.Syntax($"Invalid PGN FEN tag '{fen}'."));
+                return Fail(_describeErrors ? PgnError.Syntax($"Invalid PGN FEN tag '{fen}'.") : PgnError.Undescribed);
             }
 
-            if (!positionBuilder.TryBuild(out initialPosition, out var positionErrors))
+            if (!positionBuilder.TryBuild(out fenPosition, out var positionErrors))
             {
                 return Fail(PgnError.InvalidPosition(positionErrors));
             }
 
-            _mainline.Position.CopyFrom(initialPosition);
-            PgnHeader.NormalizeSetUp(_headers, initialPosition);
+            _mainline.Position.CopyFrom(fenPosition);
+            PgnHeader.NormalizeSetUp(_headers, fenPosition);
             return true;
         }
 
@@ -169,7 +180,9 @@ internal static class PgnParser
 
             if (!SanParser.TryMatch(_mainline.Position, san, out var move, out var sanError))
             {
-                return Fail(PgnError.Syntax($"SAN '{written}' at ply {Plies + 1} {SanParser.Describe(sanError)}."));
+                return Fail(_describeErrors
+                    ? PgnError.Syntax($"SAN '{written}' at ply {Plies + 1} {SanParser.Describe(sanError)}.")
+                    : PgnError.Undescribed);
             }
 
             _mainline.Play(move);
@@ -190,8 +203,9 @@ internal static class PgnParser
                     case PgnTokenKind.UnclosedComment:
                         return FailAt("Unterminated PGN comment", token);
                     default:
-                        return Fail(PgnError.Syntax(
-                            $"Unexpected PGN text '{Text(token)}' after the result '{Text(resultToken)}'."));
+                        return Fail(_describeErrors
+                            ? PgnError.Syntax($"Unexpected PGN text '{Text(token)}' after the result '{Text(resultToken)}'.")
+                            : PgnError.Undescribed);
                 }
             }
         }
@@ -223,31 +237,42 @@ internal static class PgnParser
             }
         }
 
+        [MemberNotNullWhen(true, nameof(_headers))]
         private bool TryNormalizeResult(PgnResult? movetextResult, out PgnResult result)
         {
-            if (_headers.TryGetValue("Result", out var headerValue))
+            if (_headers is not null && _headers.TryGetValue("Result", out var headerValue))
             {
                 if (!PgnResultCodec.TryParse(headerValue, out result))
                 {
-                    return Fail(PgnError.Syntax($"Invalid PGN Result tag '{headerValue}'."));
+                    return Fail(_describeErrors
+                        ? PgnError.Syntax($"Invalid PGN Result tag '{headerValue}'.")
+                        : PgnError.Undescribed);
                 }
 
                 if (movetextResult is not null && result != movetextResult)
                 {
-                    return Fail(PgnError.Syntax(
-                        $"PGN Result tag '{headerValue}' does not match the movetext result '{PgnResultCodec.Format(movetextResult.Value)}'."));
+                    return Fail(_describeErrors
+                        ? PgnError.Syntax(
+                            $"PGN Result tag '{headerValue}' does not match the movetext result '{PgnResultCodec.Format(movetextResult.Value)}'.")
+                        : PgnError.Undescribed);
                 }
 
                 return true;
             }
 
             result = movetextResult ?? PgnResult.Unknown;
+            _headers ??= new Dictionary<string, string>(StringComparer.Ordinal);
             _headers.Add("Result", PgnResultCodec.Format(result));
             return true;
         }
 
         private bool FailAt(string description, PgnToken token)
         {
+            if (!_describeErrors)
+            {
+                return Fail(PgnError.Undescribed);
+            }
+
             var where = Plies == 0 ? "before the first move" : $"after ply {Plies}";
             return Fail(PgnError.Syntax($"{description} '{Text(token)}' {where}."));
         }
