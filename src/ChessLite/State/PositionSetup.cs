@@ -6,6 +6,13 @@ namespace ChessLite.State;
 
 internal struct PositionSetup
 {
+    private const int MaxKingMoves = 8 + 2;
+    private const int MaxPawnMoves = 3 * 4;
+    private const int MaxKnightMoves = 8;
+    private const int MaxBishopMoves = 13;
+    private const int MaxRookMoves = 14;
+    private const int MaxQueenMoves = MaxRookMoves + MaxBishopMoves;
+
     internal PieceBitboards Pieces;
     internal PlayerColor SideToMove;
     internal CastlingRights CastlingRights;
@@ -101,8 +108,7 @@ internal struct PositionSetup
         }
 
         position = BuildUnchecked();
-        Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxPseudoLegalMoves];
-        if (MoveGeneration.GenerateLegalMoves(position, legalMoves) > Move.MaxLegalMoves)
+        if (LegalMoveUpperBound() > Move.MaxLegalMoves && CountLegalMoves(position) > Move.MaxLegalMoves)
         {
             errors = PositionValidationError.TooManyLegalMoves;
             position = null;
@@ -110,6 +116,23 @@ internal struct PositionSetup
         }
 
         return true;
+    }
+
+    internal readonly int LegalMoveUpperBound()
+    {
+        var side = SideToMove;
+        return MaxKingMoves
+            + MaxPawnMoves * Pieces[side, PieceKind.Pawn].Count()
+            + MaxKnightMoves * Pieces[side, PieceKind.Knight].Count()
+            + MaxBishopMoves * Pieces[side, PieceKind.Bishop].Count()
+            + MaxRookMoves * Pieces[side, PieceKind.Rook].Count()
+            + MaxQueenMoves * Pieces[side, PieceKind.Queen].Count();
+    }
+
+    private static int CountLegalMoves(Position position)
+    {
+        Span<Move> legalMoves = stackalloc Move[MoveGeneration.MaxPseudoLegalMoves];
+        return MoveGeneration.GenerateLegalMoves(position, legalMoves);
     }
 
     internal readonly Position BuildUnchecked()
