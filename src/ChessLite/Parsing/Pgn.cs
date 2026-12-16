@@ -140,7 +140,8 @@ public static class Pgn
 
         var initialPosition = InitialPositionOf(game);
 
-        var normalizedHeaders = new Dictionary<string, string>(StringComparer.Ordinal);
+        var headerCount = headers is not null && headers.TryGetNonEnumeratedCount(out var count) ? count : 0;
+        var normalizedHeaders = new Dictionary<string, string>(headerCount + 1, StringComparer.Ordinal);
         if (headers is not null)
         {
             foreach (var header in headers)
