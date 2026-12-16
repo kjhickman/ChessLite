@@ -253,8 +253,9 @@ internal sealed class PgnGameReader
             }
 
             var movetextStart = _state == GameState.Tags ? end : _gameStart + _movetextOffset;
-            entry = new PgnEntry(new string(_buffer, movetextStart, end - movetextStart), _headers, _tagError);
-            _headers = null;
+            var headers = _headers is { Count: > 0 } ? new Dictionary<string, string>(_headers, StringComparer.Ordinal) : null;
+            _headers?.Clear();
+            entry = new PgnEntry(new string(_buffer, movetextStart, end - movetextStart), headers, _tagError);
             _tagError = default;
         }
 

@@ -27,11 +27,12 @@ internal static class PgnParser
             return false;
         }
 
-        return TryBuild(headers, pgn, index, skipEscapeLines: true, describeErrors, out record, out error);
+        return TryBuild(headers, headersShared: false, pgn, index, skipEscapeLines: true, describeErrors, out record, out error);
     }
 
     internal static bool TryBuild(
         Dictionary<string, string>? headers,
+        bool headersShared,
         ReadOnlySpan<char> pgn,
         int movetextStart,
         bool skipEscapeLines,
@@ -39,7 +40,7 @@ internal static class PgnParser
         [NotNullWhen(true)] out PgnRecord? record,
         out PgnError error)
     {
-        var builder = new RecordBuilder(headers, pgn, movetextStart, skipEscapeLines, describeErrors);
+        var builder = new RecordBuilder(headers, headersShared, pgn, movetextStart, skipEscapeLines, describeErrors);
         return builder.TryBuild(out record, out error);
     }
 
@@ -50,11 +51,13 @@ internal static class PgnParser
         private readonly bool _skipEscapeLines;
         private readonly bool _describeErrors;
         private Dictionary<string, string>? _headers;
+        private bool _headersShared;
         private PgnError _error;
         private int _index;
 
         internal RecordBuilder(
             Dictionary<string, string>? headers,
+            bool headersShared,
             ReadOnlySpan<char> pgn,
             int movetextStart,
             bool skipEscapeLines,
@@ -62,6 +65,7 @@ internal static class PgnParser
         {
             _pgn = pgn;
             _headers = headers;
+            _headersShared = headersShared;
             _mainline = PgnMainline.Rent();
             _skipEscapeLines = skipEscapeLines;
             _describeErrors = describeErrors;
@@ -98,26 +102,47 @@ internal static class PgnParser
         private bool TrySetUpInitialPosition(out Position? fenPosition)
         {
             fenPosition = null;
-            if (_headers is null || !_headers.TryGetValue("FEN", out var fen))
+            if (_headers is null)
             {
-                _headers?.Remove("SetUp");
                 _mainline.Position.CopyFrom(PgnHeader.StartingPosition);
                 return true;
             }
 
-            if (!FenParser.TryParse(fen, out var positionBuilder))
+            if (_headers.TryGetValue("FEN", out var fen))
             {
-                return Fail(_describeErrors ? PgnError.Syntax($"Invalid PGN FEN tag '{fen}'.") : PgnError.Undescribed);
+                if (!FenParser.TryParse(fen, out var positionBuilder))
+                {
+                    return Fail(_describeErrors ? PgnError.Syntax($"Invalid PGN FEN tag '{fen}'.") : PgnError.Undescribed);
+                }
+
+                if (!positionBuilder.TryBuild(out fenPosition, out var positionErrors))
+                {
+                    return Fail(PgnError.InvalidPosition(positionErrors));
+                }
             }
 
-            if (!positionBuilder.TryBuild(out fenPosition, out var positionErrors))
+            var initialPosition = fenPosition ?? PgnHeader.StartingPosition;
+            _mainline.Position.CopyFrom(initialPosition);
+            if (!PgnHeader.IsSetUpNormalized(_headers, initialPosition))
             {
-                return Fail(PgnError.InvalidPosition(positionErrors));
+                PgnHeader.NormalizeSetUp(WritableHeaders(), initialPosition);
             }
 
-            _mainline.Position.CopyFrom(fenPosition);
-            PgnHeader.NormalizeSetUp(_headers, fenPosition);
             return true;
+        }
+
+        [MemberNotNull(nameof(_headers))]
+        private Dictionary<string, string> WritableHeaders()
+        {
+            if (_headers is null || _headersShared)
+            {
+                _headers = _headers is null
+                    ? new Dictionary<string, string>(StringComparer.Ordinal)
+                    : new Dictionary<string, string>(_headers, StringComparer.Ordinal);
+                _headersShared = false;
+            }
+
+            return _headers;
         }
 
         private bool TryParseMoveText(out PgnResult? result)
@@ -261,8 +286,7 @@ internal static class PgnParser
             }
 
             result = movetextResult ?? PgnResult.Unknown;
-            _headers ??= new Dictionary<string, string>(StringComparer.Ordinal);
-            _headers.Add("Result", PgnResultCodec.Format(result));
+            WritableHeaders().Add("Result", PgnResultCodec.Format(result));
             return true;
         }
 
