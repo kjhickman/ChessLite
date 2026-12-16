@@ -84,7 +84,7 @@ internal static class PgnParser
             }
 
             record = new PgnRecord(
-                fenPosition ?? PgnHeader.StartingPosition.Clone(),
+                fenPosition ?? PgnHeader.StartingPosition,
                 _mainline.Position.Clone(),
                 _mainline.ToMoves(),
                 _headers,
