@@ -517,6 +517,18 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task Load_FileNamedInLowercase_IsFoundOnlyWhereTheFileSystemMatchesTheStandardName()
+    {
+        using var directory = new TempDirectory();
+        directory.Write("kqvk.rtbw", File.ReadAllBytes(Path.Combine(ThreePieceTables, "KQvK.rtbw")));
+        var fileSystemMatches = File.Exists(Path.Combine(directory.Path, "KQvK.rtbw"));
+
+        using var tables = SyzygyTablebases.Load(directory.Path);
+
+        await Assert.That(tables.WdlTableCount).IsEqualTo(fileSystemMatches ? 1 : 0);
+    }
+
+    [Test]
     public async Task Probe_CorruptedTable_Fails()
     {
         using var directory = new TempDirectory();
