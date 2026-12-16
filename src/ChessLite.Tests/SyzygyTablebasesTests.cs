@@ -243,6 +243,60 @@ public class SyzygyTablebasesTests
     }
 
     [Test]
+    public async Task TryProbeRoot_MoveThatRepeatsThePositionRightAfterThePawnPushTwice_IsDraw()
+    {
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+        var game = new Game(Fen.Parse(PawnPushOrKingMoveWins));
+        foreach (var move in (string[])["e6d6", "e8d8", "d6e6", "d8e8", "e4e5", "e8d8", "e6d6", "d8e8", "d6e6", "e8d8", "e6d6", "d8e8"])
+        {
+            game.MakeUciMove(move);
+        }
+
+        ProbeRoot(tables, new Game(game.Position), useRule50: true, out var freshMoves);
+        ProbeRoot(tables, game, useRule50: true, out var moves);
+
+        await Assert.That(freshMoves["d6e6"].Wdl).IsEqualTo(SyzygyWdl.Win);
+        await Assert.That(moves["d6e6"].Wdl).IsEqualTo(SyzygyWdl.Draw);
+    }
+
+    [Test]
+    public async Task TryProbeRoot_MoveThatRepeatsOnlyPositionsBeforeANullMove_IsNotDraw()
+    {
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+        var game = new Game(Fen.Parse(QueenWin));
+        foreach (var move in (string[])["e1e2", "b2a2", "e2e1", "a2b2", "e1e2", "b2a2", "e2e1", "a2b2"])
+        {
+            game.MakeUciMove(move);
+        }
+
+        game.MakeNullMove();
+        game.MakeUciMove("b2a3");
+        game.MakeUciMove("e1e2");
+
+        ProbeRoot(tables, game, useRule50: true, out var moves);
+
+        await Assert.That(moves["a3a2"].Wdl).IsEqualTo(SyzygyWdl.Loss);
+    }
+
+    [Test]
+    public async Task TryProbeRoot_MoveThatRepeatsPositionsMoreThan256PliesBack_IsDraw()
+    {
+        using var tables = SyzygyTablebases.Load(ThreePieceTables);
+        var game = new Game(Fen.Parse(QueenWin));
+        string[] twoKingStepsToE2 = ["e1e2", "b2a2", "e2e1", "a2b2", "e1e2", "b2a2", "e2e1", "a2b2"];
+        string[] kingStepToF1 = ["e1f1", "b2a2", "f1e1", "a2b2"];
+        foreach (var move in twoKingStepsToE2.Concat(Enumerable.Repeat(kingStepToF1, 64).SelectMany(moves => moves)))
+        {
+            game.MakeUciMove(move);
+        }
+
+        ProbeRoot(tables, game, useRule50: false, out var moves);
+
+        await Assert.That(moves["e1e2"].Wdl).IsEqualTo(SyzygyWdl.Draw);
+        await Assert.That(moves["e1d2"].Wdl).IsEqualTo(SyzygyWdl.Win);
+    }
+
+    [Test]
     public async Task TryProbeRoot_WithoutDtzFiles_RanksByWdl()
     {
         using var directory = CopyWdlTables();
