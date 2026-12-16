@@ -102,13 +102,7 @@ internal static class PgnParser
         private bool TrySetUpInitialPosition(out Position? fenPosition)
         {
             fenPosition = null;
-            if (_headers is null)
-            {
-                _mainline.Position.CopyFrom(PgnHeader.StartingPosition);
-                return true;
-            }
-
-            if (_headers.TryGetValue("FEN", out var fen))
+            if (_headers is not null && _headers.TryGetValue("FEN", out var fen))
             {
                 if (!FenParser.TryParse(fen, out var positionBuilder))
                 {
@@ -123,7 +117,7 @@ internal static class PgnParser
 
             var initialPosition = fenPosition ?? PgnHeader.StartingPosition;
             _mainline.Position.CopyFrom(initialPosition);
-            if (!PgnHeader.IsSetUpNormalized(_headers, initialPosition))
+            if (_headers is not null && !PgnHeader.IsSetUpNormalized(_headers, initialPosition))
             {
                 PgnHeader.NormalizeSetUp(WritableHeaders(), initialPosition);
             }
