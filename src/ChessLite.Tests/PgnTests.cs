@@ -1048,6 +1048,22 @@ public class PgnTests
     }
 
     [Test]
+    public async Task Format_AfterLongerGameFromSetUpPosition_WritesOnlyTheNextGame()
+    {
+        var earlier = new Game(Fen.Parse("r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R b KQkq - 0 40"));
+        earlier.MakeSanMove("O-O");
+        earlier.MakeSanMove("O-O-O");
+        _ = Pgn.Format(Pgn.FromGame(earlier, comments: [string.Join(' ', Enumerable.Repeat("pv", 400)), "book"]));
+        var game = new Game();
+        game.MakeSanMove("e4");
+        game.MakeSanMove("e5");
+
+        var formatted = Pgn.Format(Pgn.FromGame(game));
+
+        await Assert.That(formatted).IsEqualTo(UnknownRosterTags + "[Result \"*\"]\n\n1. e4 e5 *\n");
+    }
+
+    [Test]
     public async Task FromGame_Comments_FormatsAfterTheirMoves()
     {
         var game = new Game();
