@@ -177,4 +177,17 @@ internal sealed class GameHistory
 
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowEmpty() => throw new InvalidOperationException("Move history is empty.");
+
+    internal void CopyRepetitionWindowFrom(GameHistory source, Position position)
+    {
+        var window = source.RepetitionWindow(position);
+        while (_hashesBeforeMove.Length < window)
+        {
+            Grow();
+        }
+
+        Array.Copy(source._hashesBeforeMove, source._count - window, _hashesBeforeMove, 0, window);
+        _count = window;
+        _lastNullMovePly = -1;
+    }
 }
