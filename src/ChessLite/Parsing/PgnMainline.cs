@@ -5,6 +5,8 @@ namespace ChessLite.Parsing;
 
 internal sealed class PgnMainline
 {
+    private const int MaxCachedLength = 1024;
+
     [ThreadStatic]
     private static PgnMainline? t_cached;
 
@@ -29,7 +31,13 @@ internal sealed class PgnMainline
         return mainline;
     }
 
-    internal void Return() => t_cached = this;
+    internal void Return()
+    {
+        if (_moves.Length <= MaxCachedLength && _comments.Length <= MaxCachedLength)
+        {
+            t_cached = this;
+        }
+    }
 
     internal void Play(Move move)
     {
@@ -44,8 +52,7 @@ internal sealed class PgnMainline
 
     internal void AddComment(ReadOnlySpan<char> source, int bodyStart, int bodyEnd)
     {
-        var body = source[bodyStart..bodyEnd];
-        var trimmed = body.TrimStart();
+        var trimmed = source[bodyStart..bodyEnd].TrimStart();
         var length = trimmed.TrimEnd().Length;
         if (PlyCount == 0 || length == 0)
         {

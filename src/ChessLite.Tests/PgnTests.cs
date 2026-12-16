@@ -51,6 +51,23 @@ public class PgnTests
     }
 
     [Test]
+    public async Task Parse_GameOfOverAThousandPliesThenShortGame_KeepsEveryMoveAndComment()
+    {
+        var pgn = string.Concat(Enumerable.Range(0, 275).Select(i => $"{2 * i + 1}. Nf3 {{w{i}}} Nf6 {{b{i}}} {2 * i + 2}. Ng1 Ng8 ")) + "*";
+
+        var record = Pgn.Parse(pgn);
+        var next = Pgn.Parse("1. e4 {short} e5 *");
+
+        await Assert.That(record.Mainline.Count).IsEqualTo(1100);
+        await Assert.That(record.Comments[1096]).IsEqualTo("w274");
+        await Assert.That(record.Comments[1097]).IsEqualTo("b274");
+        await Assert.That(record.Comments[1098]).IsNull();
+        await Assert.That(Fen.Format(record.FinalPosition))
+            .IsEqualTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 1100 551");
+        await Assert.That(next.Comments).IsEquivalentTo(new string?[] { "short", null }, CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task Parse_IgnoresAnnotationsAndComments()
     {
         const string pgn = "1. e4! {comment} (1. d4 d5) e5 $1 2. Nf3?! Nc6 1/2-1/2";
