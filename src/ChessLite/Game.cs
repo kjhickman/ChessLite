@@ -262,6 +262,14 @@ public class Game
         return _history.GetMoves();
     }
 
+    internal Move[] GetMoveArray() => _history.ToMoves();
+
+    internal void CopyInitialPositionTo(Position destination)
+    {
+        destination.CopyFrom(Position);
+        _history.Rewind(destination);
+    }
+
     /// <summary>
     /// Validates and makes a move on the board.
     /// </summary>

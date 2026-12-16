@@ -52,6 +52,25 @@ internal sealed class GameHistory
         }
     }
 
+    internal Move[] ToMoves()
+    {
+        var moves = new Move[_count];
+        for (var ply = 0; ply < moves.Length; ply++)
+        {
+            moves[ply] = _records[ply].Move;
+        }
+
+        return moves;
+    }
+
+    internal void Rewind(Position position)
+    {
+        for (var ply = _count - 1; ply >= 0; ply--)
+        {
+            MoveExecutor.UndoMove(position, in _records[ply], _hashesBeforeMove[ply]);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void MakeMove(Position position, Move move)
     {
