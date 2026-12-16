@@ -6,15 +6,27 @@ internal static class QuotedString
 {
     internal static bool TryRead(ReadOnlySpan<char> text, ref int index, [NotNullWhen(true)] out string? value)
     {
-        value = null;
+        if (!TryRead(text, ref index, out var escaped, out var escapes))
+        {
+            value = null;
+            return false;
+        }
+
+        value = escapes == 0 ? new string(escaped) : Unescape(escaped, escapes);
+        return true;
+    }
+
+    internal static bool TryRead(ReadOnlySpan<char> text, ref int index, out ReadOnlySpan<char> escaped, out int escapes)
+    {
+        escaped = default;
+        escapes = 0;
         var start = index + 1;
-        var escapes = 0;
         for (var i = start; i < text.Length; i++)
         {
             switch (text[i])
             {
                 case '"':
-                    value = escapes == 0 ? new string(text[start..i]) : Unescape(text[start..i], escapes);
+                    escaped = text[start..i];
                     index = i + 1;
                     return true;
                 case '\\' when IsEscape(text, i):
@@ -29,6 +41,20 @@ internal static class QuotedString
         return false;
     }
 
+    internal static int Unescape(ReadOnlySpan<char> escaped, Span<char> destination)
+    {
+        var written = 0;
+        for (var i = 0; i < escaped.Length; i++)
+        {
+            if (escaped[i] == '\\' && IsEscape(escaped, i))
+            {
+                i++;
+            }
+            destination[written++] = escaped[i];
+        }
+        return written;
+    }
+
     private static bool IsEscape(ReadOnlySpan<char> text, int backslash) =>
         backslash + 1 < text.Length && text[backslash + 1] is '\\' or '"';
 
@@ -37,15 +63,7 @@ internal static class QuotedString
         Span<char> buffer = escaped.Length - escapes <= 256
             ? stackalloc char[escaped.Length - escapes]
             : new char[escaped.Length - escapes];
-        var written = 0;
-        for (var i = 0; i < escaped.Length; i++)
-        {
-            if (escaped[i] == '\\' && IsEscape(escaped, i))
-            {
-                i++;
-            }
-            buffer[written++] = escaped[i];
-        }
+        Unescape(escaped, buffer);
         return new string(buffer);
     }
 }

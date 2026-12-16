@@ -59,6 +59,19 @@ public class EpdTests
     }
 
     [Test]
+    public async Task Parse_OperationsLongerThan256Characters_ReturnsEveryOperand()
+    {
+        var comment = string.Join(' ', Enumerable.Repeat("long", 80));
+        var principalVariation = string.Join(' ', Enumerable.Repeat("Nf6 Nf3", 40));
+
+        var record = Epd.Parse($"{AfterE4} c0 \"{comment}\"; pv {principalVariation}; id \"x\";");
+
+        await Assert.That(record.Operations["c0"]).IsEqualTo(comment);
+        await Assert.That(record.Operations["pv"]).IsEqualTo(principalVariation);
+        await Assert.That(record.Operations["id"]).IsEqualTo("x");
+    }
+
+    [Test]
     public async Task Parse_OperationWithoutOperands_MapsToEmptyString()
     {
         var record = Epd.Parse($"{AfterE4} noop; id \"a\";");
