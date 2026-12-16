@@ -41,12 +41,12 @@ public sealed class SyzygyTablebases : IDisposable
         var tablesByKey = new Dictionary<ulong, SyzygyTableSet>();
         foreach (var material in SyzygyMaterial.AllTables())
         {
-            if (FindCompleteFile(directories, material.Name + WdlSuffix) is not { } wdlPath)
+            if (FindCompleteFile(directories, material.Name, WdlSuffix) is not { } wdlPath)
             {
                 continue;
             }
 
-            var tables = new SyzygyTableSet(material, wdlPath, FindCompleteFile(directories, material.Name + DtzSuffix), clock);
+            var tables = new SyzygyTableSet(material, wdlPath, FindCompleteFile(directories, material.Name, DtzSuffix), clock);
             _tableSets.Add(tables);
             tablesByKey[material.Key] = tables;
             tablesByKey[material.MirroredKey] = tables;
@@ -238,13 +238,16 @@ public sealed class SyzygyTablebases : IDisposable
         return game;
     }
 
-    private static string? FindCompleteFile(SyzygyDirectory[] directories, string fileName)
+    private static string? FindCompleteFile(SyzygyDirectory[] directories, string tableName, string suffix)
     {
+        Span<char> fileName = stackalloc char[tableName.Length + suffix.Length];
+        tableName.CopyTo(fileName);
+        suffix.CopyTo(fileName[tableName.Length..]);
         foreach (var directory in directories)
         {
-            if (directory.Find(fileName) is { } file)
+            if (directory.TryFind(fileName, out var fullName, out var length))
             {
-                return file.Length % FileSizeAlignment == CompleteFileSizeRemainder ? file.FullName : null;
+                return length % FileSizeAlignment == CompleteFileSizeRemainder ? fullName : null;
             }
         }
 

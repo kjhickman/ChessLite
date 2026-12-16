@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.IO.Enumeration;
+
 namespace ChessLite.Syzygy;
 
 internal sealed class SyzygyDirectory(string path)
@@ -11,21 +14,39 @@ internal sealed class SyzygyDirectory(string path)
         IgnoreInaccessible = false,
     };
 
-    private readonly HashSet<string>? _listedNames = TryListTableFiles(path);
+    private readonly Dictionary<string, long>? _listedLengths = TryListTableFiles(path);
 
-    public FileInfo? Find(string fileName)
+    public bool TryFind(ReadOnlySpan<char> fileName, [NotNullWhen(true)] out string? fullName, out long length)
     {
-        var couldExist = _listedNames is null || _listedNames.Contains(fileName);
-        if (!couldExist)
+        if (_listedLengths is not null)
         {
-            return null;
+            if (!_listedLengths.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(fileName, out var listedName, out length))
+            {
+                fullName = null;
+                return false;
+            }
+
+            if (fileName.SequenceEqual(listedName))
+            {
+                fullName = Path.GetFullPath(Path.Join(path, fileName));
+                return true;
+            }
         }
 
-        var file = new FileInfo(Path.Combine(path, fileName));
-        return file.Exists ? file : null;
+        var file = new FileInfo(Path.Join(path, fileName));
+        if (!file.Exists)
+        {
+            fullName = null;
+            length = 0;
+            return false;
+        }
+
+        fullName = file.FullName;
+        length = file.Length;
+        return true;
     }
 
-    private static HashSet<string>? TryListTableFiles(string path)
+    private static Dictionary<string, long>? TryListTableFiles(string path)
     {
         if (!Directory.Exists(path))
         {
@@ -34,9 +55,22 @@ internal sealed class SyzygyDirectory(string path)
 
         try
         {
-            return Directory.EnumerateFiles(path, TableFilePattern, EveryMatchingFile)
-                .Select(file => Path.GetFileName(file))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var files = new FileSystemEnumerable<(string Name, long Length)>(
+                path,
+                static (ref FileSystemEntry entry) => (entry.FileName.ToString(), entry.Length),
+                EveryMatchingFile)
+            {
+                ShouldIncludePredicate = static (ref FileSystemEntry entry) =>
+                    !entry.IsDirectory && FileSystemName.MatchesSimpleExpression(TableFilePattern, entry.FileName, ignoreCase: true),
+            };
+
+            var lengths = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, length) in files)
+            {
+                lengths.TryAdd(name, length);
+            }
+
+            return lengths;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
