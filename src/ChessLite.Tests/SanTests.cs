@@ -2,11 +2,15 @@ using ChessLite.Movement;
 using ChessLite.Parsing;
 using ChessLite.Primitives;
 using ChessLite.State;
+using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;
 
 public class SanTests
 {
+    private const string QueenTakesF7GivesCheckFen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3";
+    private const string QueenTakesF7GivesMateFen = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
+
     [Test]
     public async Task Format_SimplePawnMove_ReturnsSan()
     {
@@ -41,6 +45,47 @@ public class SanTests
         var san = San.Format(position, move);
 
         await Assert.That(san).IsEqualTo("Qh4#");
+    }
+
+    [Test]
+    public async Task Format_CheckThenMateFromAnotherPosition_AppendsEachMovesSuffix()
+    {
+        var check = Fen.Parse(QueenTakesF7GivesCheckFen);
+        var mate = Fen.Parse("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2");
+        var checkMove = GetLegalMove(check, Square.h5, Square.f7);
+        var mateMove = GetLegalMove(mate, Square.d8, Square.h4);
+
+        string[] sans = [San.Format(check, checkMove), San.Format(mate, mateMove)];
+
+        await Assert.That(sans).IsEquivalentTo(["Qxf7+", "Qh4#"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Format_CheckingMove_LeavesPositionUnchanged()
+    {
+        var position = Fen.Parse(QueenTakesF7GivesMateFen);
+        var before = position.Clone();
+        var move = GetLegalMove(position, Square.h5, Square.f7);
+
+        _ = San.Format(position, move);
+
+        await Assert.That(position).IsEqualTo(before);
+        await Assert.That(position.ZobristHash).IsEqualTo(before.ZobristHash);
+    }
+
+    [Test]
+    [Arguments(QueenTakesF7GivesCheckFen)]
+    [Arguments(QueenTakesF7GivesMateFen)]
+    public async Task Format_CheckingMoveAfterWarmup_AllocatesOnlyTheResult(string fen)
+    {
+        var position = Fen.Parse(fen);
+        var move = GetLegalMove(position, Square.h5, Square.f7);
+        var resultLength = San.Format(position, move).Length;
+
+        var formatBytes = Allocations.FewestBytesPerRun(callsPerRun: 100, () => _ = San.Format(position, move));
+        var expectedBytes = Allocations.FewestBytesPerRun(callsPerRun: 100, () => _ = new string('x', resultLength));
+
+        await Assert.That(formatBytes).IsEqualTo(expectedBytes);
     }
 
     [Test]
@@ -213,18 +258,14 @@ public class SanTests
     [Test]
     [Arguments(5)]
     [Arguments(24)]
-    public async Task FormatLine_AfterWarmup_AllocatesOnlyTheClonedPositionAndTheResult(int fullMoves)
+    public async Task FormatLine_AfterWarmup_AllocatesOnlyTheResult(int fullMoves)
     {
         var from = new Game().Position;
         var moves = ParseLine(from, KnightShuffle(fullMoves));
         var resultLength = San.FormatLine(from, moves).Length;
 
         var formatBytes = Allocations.FewestBytesPerRun(callsPerRun: 100, () => _ = San.FormatLine(from, moves));
-        var expectedBytes = Allocations.FewestBytesPerRun(callsPerRun: 100, () =>
-        {
-            _ = from.Clone();
-            _ = new string('x', resultLength);
-        });
+        var expectedBytes = Allocations.FewestBytesPerRun(callsPerRun: 100, () => _ = new string('x', resultLength));
 
         await Assert.That(formatBytes).IsEqualTo(expectedBytes);
     }
