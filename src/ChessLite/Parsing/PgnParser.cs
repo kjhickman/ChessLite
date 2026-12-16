@@ -104,12 +104,12 @@ internal static class PgnParser
             fenPosition = null;
             if (_headers is not null && _headers.TryGetValue("FEN", out var fen))
             {
-                if (!FenParser.TryParse(fen, out var positionBuilder))
+                if (!FenParser.TryParseSetup(fen, out var setup))
                 {
                     return Fail(_describeErrors ? PgnError.Syntax($"Invalid PGN FEN tag '{fen}'.") : PgnError.Undescribed);
                 }
 
-                if (!positionBuilder.TryBuild(out fenPosition, out var positionErrors))
+                if (!setup.TryBuild(out fenPosition, out var positionErrors))
                 {
                     return Fail(PgnError.InvalidPosition(positionErrors));
                 }
