@@ -25,7 +25,7 @@ release tag:
     echo "BenchmarkDotNet artifacts: $artifacts"
 
     dotnet run --project "$project" --configuration Release -- --filter '*' --stopOnFirstError --job dry --artifacts "$artifacts/dry"
-    dotnet run --project "$project" --configuration Release -- --filter '*' --stopOnFirstError --exporters github --artifacts "$artifacts/full"
+    dotnet run --project "$project" --configuration Release -- --filter '*' --stopOnFirstError --iterationTime 250 --maxIterationCount 30 --exporters github --artifacts "$artifacts/full"
 
     shopt -s nullglob
     reports=("$artifacts"/full/results/ChessLite.Benchmarks.*-report-github.md)
