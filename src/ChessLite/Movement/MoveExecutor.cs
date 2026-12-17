@@ -31,19 +31,7 @@ internal static class MoveExecutor
             }
         }
 
-        var fromMask = Bitboard.Mask(from);
-        var toMask = Bitboard.Mask(to);
-        var own = fromMask ^ toMask;
-        if (placed == piece)
-        {
-            position.GetMutablePieceBitboard(piece) ^= own;
-        }
-        else
-        {
-            position.GetMutablePieceBitboard(piece) ^= fromMask;
-            position.GetMutablePieceBitboard(placed) ^= toMask;
-        }
-
+        var own = TogglePiece(position, piece, placed, from, to);
         position.SetPieceOn(from, PieceType.None);
         var fromKey = Zobrist.GetPieceKey(piece, from);
         var toKey = Zobrist.GetPieceKey(placed, to);
@@ -59,9 +47,7 @@ internal static class MoveExecutor
         {
             var rook = PieceType.Of(mover, PieceKind.Rook);
             var (rookFrom, rookTo) = move.GetCastlingRookSquares();
-            var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
-            position.GetMutablePieceBitboard(rook) ^= rookMask;
-            own ^= rookMask;
+            own ^= TogglePiece(position, rook, rook, rookFrom, rookTo);
             position.SetPieceOn(rookFrom, PieceType.None);
             position.SetPieceOn(rookTo, rook);
             hash ^= Zobrist.GetPieceKey(rook, rookFrom) ^ Zobrist.GetPieceKey(rook, rookTo);
@@ -124,26 +110,15 @@ internal static class MoveExecutor
 
     internal static void MakeNullMove(Position position)
     {
-        var previousHash = position.ZobristHash;
-        var previousLegalEnPassantTarget = position.LegalEnPassantTarget;
-
-        position.SetEnPassantState(Square.None, hasLegalEnPassant: false);
-        position.SideToMove = position.SideToMove.Opponent();
-        position.ZobristHash = UpdateNullMoveZobristHash(previousHash, previousLegalEnPassantTarget);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong UpdateNullMoveZobristHash(ulong previousHash, Square previousLegalEnPassantTarget)
-    {
-        var hash = previousHash;
-
-        if (previousLegalEnPassantTarget != Square.None)
+        var hash = position.ZobristHash ^ Zobrist.SideToMoveKey;
+        if (position.HasLegalEnPassant)
         {
-            hash ^= Zobrist.GetEnPassantKey(previousLegalEnPassantTarget);
+            hash ^= Zobrist.GetEnPassantKey(position.LegalEnPassantTarget);
         }
 
-        hash ^= Zobrist.SideToMoveKey;
-        return hash;
+        position.SetEnPassantState((int)Square.None);
+        position.SideToMove = position.SideToMove.Opponent();
+        position.ZobristHash = hash;
     }
 
     internal static void UndoMove(Position position, in MoveRecord record, ulong previousHash)
@@ -168,19 +143,7 @@ internal static class MoveExecutor
         var mover = position.SideToMove.Opponent();
         Bitboard enemy = 0;
 
-        var fromMask = Bitboard.Mask(from);
-        var toMask = Bitboard.Mask(to);
-        var own = fromMask ^ toMask;
-        if (placed == piece)
-        {
-            position.GetMutablePieceBitboard(piece) ^= own;
-        }
-        else
-        {
-            position.GetMutablePieceBitboard(piece) ^= fromMask;
-            position.GetMutablePieceBitboard(placed) ^= toMask;
-        }
-
+        var own = TogglePiece(position, piece, placed, from, to);
         position.SetPieceOn(to, PieceType.None);
 
         if (piece is PieceType.WhitePawn or PieceType.BlackPawn)
@@ -206,9 +169,7 @@ internal static class MoveExecutor
         {
             var rook = PieceType.Of(mover, PieceKind.Rook);
             var (rookFrom, rookTo) = previousMove.GetCastlingRookSquares();
-            var rookMask = Bitboard.Mask(rookFrom) ^ Bitboard.Mask(rookTo);
-            position.GetMutablePieceBitboard(rook) ^= rookMask;
-            own ^= rookMask;
+            own ^= TogglePiece(position, rook, rook, rookFrom, rookTo);
             position.SetPieceOn(rookTo, PieceType.None);
             position.SetPieceOn(rookFrom, rook);
         }
@@ -223,5 +184,23 @@ internal static class MoveExecutor
         position.FullmoveNumber = record.PreviousFullmoveNumber;
         position.SideToMove = mover;
         position.ZobristHash = previousHash;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Bitboard TogglePiece(Position position, PieceType piece, PieceType placed, Square from, Square to)
+    {
+        var fromMask = Bitboard.Mask(from);
+        var toMask = Bitboard.Mask(to);
+        if (placed == piece)
+        {
+            position.GetMutablePieceBitboard(piece) ^= fromMask ^ toMask;
+        }
+        else
+        {
+            position.GetMutablePieceBitboard(piece) ^= fromMask;
+            position.GetMutablePieceBitboard(placed) ^= toMask;
+        }
+
+        return fromMask ^ toMask;
     }
 }
