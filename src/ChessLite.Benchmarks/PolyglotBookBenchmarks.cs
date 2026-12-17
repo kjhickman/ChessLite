@@ -4,7 +4,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class PolyglotBookBenchmarks
 {
     private const int EntrySize = 16;

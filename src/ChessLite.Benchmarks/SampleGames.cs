@@ -2,6 +2,8 @@ namespace ChessLite.Benchmarks;
 
 internal static class SampleGames
 {
+    internal const string KnightsFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
+
     internal static readonly string[] LongGame =
     [
         "e2e4", "d7d6", "d2d4", "g8f6", "b1c3", "g7g6", "c1e3", "f8g7", "d1d2", "c7c6", "f2f3", "b7b5",
@@ -13,4 +15,13 @@ internal static class SampleGames
         "b7d7", "d2d7", "f1c4", "b5c4", "b2h8", "d7d3", "h8a8", "c4c3", "a8a4", "d1e1", "f3f4", "f7f5",
         "b1c1", "d3d2", "a4a7",
     ];
+
+    internal static void ShuffleKnights(Game game, int plies)
+    {
+        string[] cycle = ["b1d2", "g8f6", "d2b1", "f6g8"];
+        for (var ply = 0; ply < plies; ply++)
+        {
+            game.MakeUciMove(cycle[ply % cycle.Length]);
+        }
+    }
 }

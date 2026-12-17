@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class PgnReadingBenchmarks
 {
     private const int GameCount = 1_000;

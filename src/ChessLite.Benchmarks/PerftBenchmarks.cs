@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class PerftBenchmarks
 {
     public static IEnumerable<PositionParam> PositionSource =>

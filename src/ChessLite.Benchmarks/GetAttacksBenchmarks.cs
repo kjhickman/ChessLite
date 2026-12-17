@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class GetAttacksBenchmarks
 {
     public static IEnumerable<FenScenario> GetAttacksScenarios =>

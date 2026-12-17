@@ -1,9 +1,12 @@
 using System.Globalization;
+using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Diagnosers;
 using BenchmarkDotNet.Running;
 using ChessLite.Benchmarks;
 
 var effectiveArgs = ApplyDefaultAffinity(args);
-var summaries = BenchmarkSwitcher.FromAssembly(typeof(PerftBenchmarks).Assembly).Run(effectiveArgs);
+var config = DefaultConfig.Instance.AddDiagnoser(MemoryDiagnoser.Default);
+var summaries = BenchmarkSwitcher.FromAssembly(typeof(PerftBenchmarks).Assembly).Run(effectiveArgs, config);
 
 var failed = summaries.Any(summary => summary.HasCriticalValidationErrors || summary.Reports.Any(report => !report.Success));
 
@@ -21,19 +24,7 @@ static string[] ApplyDefaultAffinity(string[] args)
 
 static bool HasAffinityOrInfoOption(string[] args)
 {
-    foreach (var arg in args)
-    {
-        if (arg.Equals("--affinity", StringComparison.OrdinalIgnoreCase)
-            || arg.StartsWith("--affinity=", StringComparison.OrdinalIgnoreCase)
-            || arg.Equals("--help", StringComparison.OrdinalIgnoreCase)
-            || arg.Equals("-?", StringComparison.Ordinal)
-            || arg.Equals("--version", StringComparison.OrdinalIgnoreCase)
-            || arg.Equals("--info", StringComparison.OrdinalIgnoreCase)
-            || arg.Equals("--list", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    string[] options = ["--affinity", "--help", "-?", "--version", "--info", "--list"];
+    return args.Any(arg => options.Contains(arg, StringComparer.OrdinalIgnoreCase)
+        || arg.StartsWith("--affinity=", StringComparison.OrdinalIgnoreCase));
 }

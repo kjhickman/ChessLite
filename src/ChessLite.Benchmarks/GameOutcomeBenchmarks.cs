@@ -3,11 +3,8 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class GameOutcomeBenchmarks
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
     public static IEnumerable<GameOutcomeScenario> GetOutcomeScenarios =>
     [
         new GameOutcomeScenario(
@@ -34,7 +31,7 @@ public class GameOutcomeBenchmarks
             ExpectedTermination: GameTermination.SeventyFiveMoveRule),
         new GameOutcomeScenario(
             "FivefoldRepetition",
-            RepetitionFen,
+            SampleGames.KnightsFen,
             RepetitionCycles: 4,
             ExpectedTermination: GameTermination.FivefoldRepetition),
     ];
@@ -49,13 +46,7 @@ public class GameOutcomeBenchmarks
     {
         _game = new Game(Fen.Parse(OutcomeScenario.Fen));
 
-        for (var cycle = 0; cycle < OutcomeScenario.RepetitionCycles; cycle++)
-        {
-            _game.MakeUciMove("b1d2");
-            _game.MakeUciMove("g8f6");
-            _game.MakeUciMove("d2b1");
-            _game.MakeUciMove("f6g8");
-        }
+        SampleGames.ShuffleKnights(_game, 4 * OutcomeScenario.RepetitionCycles);
 
         var outcome = _game.GetOutcome();
         if (outcome?.Termination != OutcomeScenario.ExpectedTermination)
