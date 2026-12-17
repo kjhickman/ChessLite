@@ -7,7 +7,7 @@ internal static class Zobrist
     private static readonly ulong[] PieceKeys = new ulong[12 * 64];
     private static readonly ulong[] CastlingKeys = new ulong[16];
     private static readonly ulong[] EnPassantKeys = new ulong[64];
-    private static readonly ulong SideKey;
+    internal static readonly ulong SideToMoveKey;
     private static readonly ulong[] CastlingRookFileKeys = new ulong[4 * 8];
 
     private const ulong DeterministicSeed = 0x1F2E3D4C5B6A7988UL;
@@ -29,7 +29,7 @@ internal static class Zobrist
         for (var square = 0; square < 64; square++)
             EnPassantKeys[square] = SplitMix64(ref rng);
 
-        SideKey = SplitMix64(ref rng);
+        SideToMoveKey = SplitMix64(ref rng);
 
         for (var i = 0; i < CastlingRookFileKeys.Length; i++)
             CastlingRookFileKeys[i] = SplitMix64(ref rng);
@@ -55,7 +55,7 @@ internal static class Zobrist
         if (pos.EnPassantTarget != Square.None && LegalityChecker.HasLegalEnPassant(pos))
             hash ^= EnPassantKeys[(int)pos.EnPassantTarget];
         if (pos.SideToMove == PlayerColor.Black)
-            hash ^= SideKey;
+            hash ^= SideToMoveKey;
         return hash;
     }
 
@@ -89,8 +89,6 @@ internal static class Zobrist
     {
         return EnPassantKeys[(int)square];
     }
-
-    internal static ulong SideToMoveKey => SideKey;
 
     private static void AddPieceHash(ref ulong hash, Bitboard board, PieceType pieceType)
     {
