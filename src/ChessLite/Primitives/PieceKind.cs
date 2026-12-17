@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace ChessLite.Primitives;
+namespace ChessLite;
 
 internal enum PieceKind
 {

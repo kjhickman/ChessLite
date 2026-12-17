@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using ChessLite.Primitives;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 internal static class MagicBitboards
 {

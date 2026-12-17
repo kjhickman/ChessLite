@@ -1,8 +1,6 @@
 using System.Runtime.CompilerServices;
-using ChessLite.Primitives;
-using ChessLite.State;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 internal static class LegalityChecker
 {

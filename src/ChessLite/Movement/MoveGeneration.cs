@@ -1,9 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using ChessLite.Primitives;
-using ChessLite.State;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 internal static class MoveGeneration
 {

@@ -1,6 +1,6 @@
 using ChessLite.Parsing;
 using TUnit.Assertions.Enums;
-using static ChessLite.Movement.PerftCounter;
+using static ChessLite.PerftCounter;
 
 namespace ChessLite.Tests;
 

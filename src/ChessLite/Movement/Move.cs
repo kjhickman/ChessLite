@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
-using ChessLite.Primitives;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 /// <summary>
 /// Represents a chess move with all associated metadata packed into a single integer for efficiency.
@@ -47,7 +46,7 @@ public readonly struct Move : IEquatable<Move>
     public Square To => (Square)((_packed >> TargetSquareOffset) & 0x3F);
 
     /// <summary>
-    /// Gets the piece type that a pawn promotes to. Returns <see cref="Primitives.PromotedPieceType.None"/> if not a promotion.
+    /// Gets the piece type that a pawn promotes to. Returns <see cref="ChessLite.PromotedPieceType.None"/> if not a promotion.
     /// </summary>
     public PromotedPieceType PromotedPieceType
     {
@@ -59,7 +58,7 @@ public readonly struct Move : IEquatable<Move>
     }
 
     /// <summary>
-    /// Gets the colored piece type a pawn promotes to, or <see cref="Primitives.PieceType.None"/> if not a promotion.
+    /// Gets the colored piece type a pawn promotes to, or <see cref="ChessLite.PieceType.None"/> if not a promotion.
     /// </summary>
     internal PieceType PromotionPieceType => (PieceType)((_packed >> PromotedPieceTypeOffset) & 0xF);
 
@@ -69,13 +68,13 @@ public readonly struct Move : IEquatable<Move>
     public PieceType PieceType => (PieceType)((_packed >> PieceTypeOffset) & 0xF);
 
     /// <summary>
-    /// Gets the type of piece being captured. Returns <see cref="Primitives.PieceType.None"/> if not a capture.
+    /// Gets the type of piece being captured. Returns <see cref="ChessLite.PieceType.None"/> if not a capture.
     /// </summary>
     public PieceType CapturedPieceType => (PieceType)((_packed >> CapturedPieceTypeOffset) & 0xF);
 
     /// <summary>
     /// Gets a value indicating whether this move captures an opponent's piece,
-    /// which holds exactly when <see cref="CapturedPieceType"/> is not <see cref="Primitives.PieceType.None"/>.
+    /// which holds exactly when <see cref="CapturedPieceType"/> is not <see cref="ChessLite.PieceType.None"/>.
     /// </summary>
     public bool IsCapture => (_packed & CapturedPieceTypeMask) != 0;
 

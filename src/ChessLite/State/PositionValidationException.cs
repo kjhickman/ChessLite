@@ -1,4 +1,4 @@
-namespace ChessLite.State;
+namespace ChessLite;
 
 /// <summary>
 /// The exception thrown when a <see cref="PositionBuilder"/> cannot build a playable position.

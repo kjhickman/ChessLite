@@ -1,4 +1,4 @@
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 internal static class PerftCounter
 {

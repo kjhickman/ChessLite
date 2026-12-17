@@ -1,5 +1,3 @@
-using ChessLite.State;
-
 namespace ChessLite.Parsing;
 
 internal readonly struct PgnError

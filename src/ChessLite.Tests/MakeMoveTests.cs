@@ -1,7 +1,4 @@
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
-using ChessLite.Movement;
 
 namespace ChessLite.Tests;
 

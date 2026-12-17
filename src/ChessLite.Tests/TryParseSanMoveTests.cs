@@ -1,4 +1,3 @@
-using ChessLite.Movement;
 using ChessLite.Parsing;
 
 namespace ChessLite.Tests;

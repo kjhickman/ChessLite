@@ -1,6 +1,5 @@
 using System.Runtime.ExceptionServices;
 using ChessLite.Parsing;
-using ChessLite.State;
 using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;

@@ -1,7 +1,3 @@
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
-
 namespace ChessLite.Syzygy;
 
 internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)

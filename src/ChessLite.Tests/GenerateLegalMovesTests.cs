@@ -1,7 +1,4 @@
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 using TUnit.Assertions.Enums;
 
 namespace ChessLite.Tests;

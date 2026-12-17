@@ -1,4 +1,4 @@
-namespace ChessLite.Primitives;
+namespace ChessLite;
 
 /// <summary>
 /// Represents the piece type a pawn can be promoted to.

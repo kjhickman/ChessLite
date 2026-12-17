@@ -1,8 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 [InlineArray(Length)]
 internal struct PieceBitboards

@@ -12,7 +12,6 @@ This library just provides some core chess logic that may be suitable for writin
 
 ```csharp
 using ChessLite;
-using ChessLite.Movement;
 using ChessLite.Parsing;
 
 // Create a new game

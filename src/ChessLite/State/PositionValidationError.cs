@@ -1,4 +1,4 @@
-namespace ChessLite.State;
+namespace ChessLite;
 
 /// <summary>
 /// Specifies structural problems that prevent a <see cref="PositionBuilder"/> from building a playable position.

@@ -1,7 +1,5 @@
 using System.Buffers.Binary;
 using System.Numerics;
-using ChessLite.Primitives;
-using ChessLite.State;
 
 namespace ChessLite.Syzygy;
 

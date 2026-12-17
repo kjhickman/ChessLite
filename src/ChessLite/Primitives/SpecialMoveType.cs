@@ -1,4 +1,4 @@
-namespace ChessLite.Primitives;
+namespace ChessLite;
 
 /// <summary>
 /// Represents special move types in chess that require additional handling.

@@ -1,7 +1,5 @@
 using BenchmarkDotNet.Attributes;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 using ChessLite.Syzygy;
 
 namespace ChessLite.Benchmarks;

@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using ChessLite;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
 using ChessLite.Syzygy;
 
 namespace ChessLite.Tests;
