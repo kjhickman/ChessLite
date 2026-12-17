@@ -138,16 +138,14 @@ def playout_positions(engine, rng, count, plies):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", default="stockfish")
-    parser.add_argument("--seed", type=int, default=960)
-    parser.add_argument("--playouts", type=int, default=24)
     args = parser.parse_args()
 
     engine = Engine(args.engine)
-    rng = random.Random(args.seed)
+    rng = random.Random(960)
     cases = list(EDGE_CASES)
     cases += [(f"FRC start {sp}", start_fen(sp, sp), 5) for sp in FRC_STARTS]
     cases += [(f"DFRC start {w}/{b}", start_fen(w, b), 5) for w, b in DFRC_STARTS]
-    cases += playout_positions(engine, rng, args.playouts, (8, 40))
+    cases += playout_positions(engine, rng, 24, (8, 40))
 
     for label, fen, depth in cases:
         counts = [engine.perft(fen, d)[0] for d in range(1, depth + 1)]

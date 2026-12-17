@@ -183,22 +183,7 @@ def kokopu_observations(corpus: list[Draft]) -> dict[str, dict]:
         module = Path(prefix, 'node_modules', 'kokopu')
         response = subprocess.run(['node', str(helper), str(module)], input=json.dumps(request).encode('utf-8'),
                                   stdout=subprocess.PIPE, check=True, timeout=60)
-    batch = json.loads(response.stdout)
-    if not isinstance(batch, list):
-        raise ValueError('Kokopu did not return a batch array')
-    remaining = {draft.id for draft in corpus}
-    by_id = {}
-    for item in batch:
-        if not isinstance(item, dict) or not isinstance(item.get('id'), str):
-            raise ValueError(f'invalid Kokopu response {item!r}')
-        game_id = item['id']
-        if game_id not in remaining:
-            raise ValueError(f'unexpected or duplicate Kokopu response for {game_id}')
-        remaining.remove(game_id)
-        by_id[game_id] = item
-    if remaining:
-        raise ValueError(f'missing Kokopu responses for {", ".join(sorted(remaining))}')
-    return by_id
+    return {item['id']: item for item in json.loads(response.stdout)}
 
 
 def differences(left: object, right: object, field: str = ''):
@@ -308,25 +293,13 @@ def fixture_row(draft: Draft, observed: Observation) -> bytes:
     return (json.dumps(row, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
 
 
-def replace_fixture(destination: Path, rows: list[bytes]) -> None:
-    with tempfile.TemporaryDirectory(prefix='.notation-reference-', dir=destination.parent) as directory:
-        temporary = Path(directory, destination.name)
-        temporary.write_bytes(b''.join(rows))
-        temporary.replace(destination)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--seed', type=int, default=960)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
 
-    corpus = drafts(args.seed)
-    try:
-        kokopu = kokopu_observations(corpus)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f'Could not read Kokopu batch: {error}', file=sys.stderr)
-        return 1
+    corpus = drafts(seed=960)
+    kokopu = kokopu_observations(corpus)
     games = [(draft, observed) for draft in corpus if (observed := vote(draft, kokopu[draft.id])) is not None]
     accepted_plies = sum(len(observed['plies']) for _, observed in games)
     print(f'{len(games)}/{len(corpus)} games and {accepted_plies} plies agreed', file=sys.stderr)
@@ -334,7 +307,7 @@ def main() -> int:
     if len(games) != len(corpus) or not coverage_met:
         return 1
     rows = [fixture_row(draft, observed) for draft, observed in games]
-    replace_fixture(args.output, rows)
+    args.output.write_bytes(b''.join(rows))
     print(f'Wrote {sum(map(len, rows))} bytes to {args.output}', file=sys.stderr)
     return 0
 
