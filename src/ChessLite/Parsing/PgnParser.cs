@@ -307,29 +307,8 @@ internal static class PgnParser
 
         private static ReadOnlySpan<char> StripMoveNumber(ReadOnlySpan<char> token)
         {
-            var index = 0;
-            while (index < token.Length && char.IsAsciiDigit(token[index]))
-            {
-                index++;
-            }
-
-            if (index == 0)
-            {
-                return token;
-            }
-
-            var dotIndex = index;
-            while (dotIndex < token.Length && token[dotIndex] == '.')
-            {
-                dotIndex++;
-            }
-
-            if (dotIndex == index)
-            {
-                return token;
-            }
-
-            return token[dotIndex..];
+            var digits = token.IndexOfAnyExceptInRange('0', '9');
+            return digits <= 0 || token[digits] != '.' ? token : token[digits..].TrimStart('.');
         }
 
     }

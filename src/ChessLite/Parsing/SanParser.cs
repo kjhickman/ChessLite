@@ -234,20 +234,13 @@ internal static class SanParser
 
     private static bool TryParseCastle(ReadOnlySpan<char> san, out SpecialMoveType castleType)
     {
-        if (san.Equals("O-O", StringComparison.Ordinal) || san.Equals("0-0", StringComparison.Ordinal))
+        castleType = san switch
         {
-            castleType = SpecialMoveType.ShortCastle;
-            return true;
-        }
-
-        if (san.Equals("O-O-O", StringComparison.Ordinal) || san.Equals("0-0-0", StringComparison.Ordinal))
-        {
-            castleType = SpecialMoveType.LongCastle;
-            return true;
-        }
-
-        castleType = SpecialMoveType.None;
-        return false;
+            "O-O" or "0-0" => SpecialMoveType.ShortCastle,
+            "O-O-O" or "0-0-0" => SpecialMoveType.LongCastle,
+            _ => SpecialMoveType.None,
+        };
+        return castleType != SpecialMoveType.None;
     }
 
     private static bool TryMatchCastle(Position position, SpecialMoveType castleType, out Move move, out SanError error)
