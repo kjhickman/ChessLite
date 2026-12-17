@@ -22,29 +22,14 @@ internal static class PgnResultCodec
 {
     internal static bool TryParse(ReadOnlySpan<char> token, out PgnResult result)
     {
-        if (token.Equals("1-0", StringComparison.Ordinal))
+        result = token switch
         {
-            result = PgnResult.WhiteWins;
-            return true;
-        }
-        if (token.Equals("0-1", StringComparison.Ordinal))
-        {
-            result = PgnResult.BlackWins;
-            return true;
-        }
-        if (token.Equals("1/2-1/2", StringComparison.Ordinal))
-        {
-            result = PgnResult.Draw;
-            return true;
-        }
-        if (token.Equals("*", StringComparison.Ordinal))
-        {
-            result = PgnResult.Unknown;
-            return true;
-        }
-
-        result = default;
-        return false;
+            "1-0" => PgnResult.WhiteWins,
+            "0-1" => PgnResult.BlackWins,
+            "1/2-1/2" => PgnResult.Draw,
+            _ => PgnResult.Unknown,
+        };
+        return result != PgnResult.Unknown || token is "*";
     }
 
     internal static string Format(PgnResult result)
