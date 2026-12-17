@@ -149,27 +149,22 @@ internal sealed unsafe class PairsData
             return false;
         }
 
-        if (literalIndex < 0)
+        while (literalIndex < 0)
         {
-            while (literalIndex < 0)
+            if (--block < 0)
             {
-                if (--block < 0)
-                {
-                    return false;
-                }
-
-                literalIndex += BlockLength(block) + 1;
+                return false;
             }
+
+            literalIndex += BlockLength(block) + 1;
         }
-        else
+
+        while (literalIndex > BlockLength(block))
         {
-            while (literalIndex > BlockLength(block))
+            literalIndex -= BlockLength(block) + 1;
+            if (++block >= _sizeEntryCount)
             {
-                literalIndex -= BlockLength(block) + 1;
-                if (++block >= _sizeEntryCount)
-                {
-                    return false;
-                }
+                return false;
             }
         }
 

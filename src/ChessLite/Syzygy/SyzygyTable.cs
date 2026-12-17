@@ -247,8 +247,7 @@ internal enum DtzLookup
 {
     Found,
     OtherSideToMove,
-    Corrupt,
-    Missing,
+    Failed,
 }
 
 internal sealed unsafe class DtzTable : SyzygyTable
@@ -349,7 +348,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
         FillRemainingSquares(position, encoding, flip, squares, filled);
         if (!_pairs[index].TryDecompress(encoding.NormalizeAndEncode(squares, Material), out dtz))
         {
-            return DtzLookup.Corrupt;
+            return DtzLookup.Failed;
         }
 
         if ((flags & MappedFlag) != 0)
@@ -358,7 +357,7 @@ internal sealed unsafe class DtzTable : SyzygyTable
             if (dtz >= map.Length)
             {
                 dtz = 0;
-                return DtzLookup.Corrupt;
+                return DtzLookup.Failed;
             }
 
             var entries = _map + map.FirstEntryOffset;
