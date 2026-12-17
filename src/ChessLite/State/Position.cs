@@ -456,6 +456,16 @@ public sealed class Position : IEquatable<Position>
         return AttackGeneration.GetAttackersTo(this, square, occupancy);
     }
 
+    /// <summary>Gets the pieces of the side to move that are absolutely pinned to their own king.</summary>
+    /// <returns>A bitboard of the squares occupied by the pinned pieces, empty when no piece is pinned.</returns>
+    /// <remarks>
+    /// A piece is pinned when it is the only piece between its king and an enemy bishop, rook or queen that would attack
+    /// the king along their shared diagonal or line. Two pieces between them, of either color, pin neither. A pinned
+    /// piece may still move along that line. A pawn that may not capture en passant only because the capture would
+    /// remove two pieces from a rank is not counted. Computed on each call, and does not allocate.
+    /// </remarks>
+    public Bitboard GetPinnedPieces() => MoveGeneration.GetPinnedPieces(this);
+
     /// <summary>Determines whether the opposing king would be in check after a move without changing this position.</summary>
     /// <param name="move">A trusted legal move for the current side to move.</param>
     /// <returns><see langword="true"/> if the moving side would attack the opposing king after the move. Otherwise, <see langword="false"/>.</returns>

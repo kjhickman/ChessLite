@@ -37,9 +37,10 @@ foreach (var move in game.Position.GetLegalMoves())
 Span<Move> movesBuffer = stackalloc Move[Move.MaxLegalMoves];
 var moveCount = game.Position.WriteLegalMoves(movesBuffer);
 
-// Ask the position itself: whose turn it is, and whether that side is in check
+// Ask the position itself: whose turn it is, whether that side is in check, and which of its pieces are pinned
 PlayerColor sideToMove = game.Position.SideToMove;
 bool inCheck = game.Position.IsInCheck();
+Bitboard pinned = game.Position.GetPinnedPieces();
 
 // Resolve a UCI move to a legal move without playing it
 if (game.Position.TryParseUciMove("e2e4", out var parsedMove))

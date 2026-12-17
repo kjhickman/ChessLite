@@ -851,6 +851,13 @@ internal static class MoveGeneration
         return shieldedFrom.IsNotEmpty() && position.OrthogonalSliders(us.Opponent()).Intersects(shieldedFrom);
     }
 
+    internal static Bitboard GetPinnedPieces(Position position)
+    {
+        var us = position.SideToMove;
+        ComputeCheckersAndPins(position, position.KingSquare(us), us, out var pinned);
+        return pinned;
+    }
+
     /// <summary>
     /// Returns the pieces giving check and sets <paramref name="pinned"/> to the friendly pieces
     /// that are the only blocker between the king and an enemy slider.
