@@ -4,7 +4,6 @@ namespace ChessLite.Tests;
 
 public class HasRepeatedPositionTests
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
     private const int RandomGameCount = 50;
     private const int RandomGameMinPlies = 60;
     private const int RandomGameMaxPlies = 120;
@@ -12,7 +11,7 @@ public class HasRepeatedPositionTests
     [Test]
     public async Task HasRepeatedPosition_WhenGameHasNoMoves_ReturnsFalse()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
         await Assert.That(game.HasRepeatedPosition()).IsFalse();
     }
@@ -44,14 +43,14 @@ public class HasRepeatedPositionTests
     [Test]
     public async Task HasRepeatedPosition_WhenOccurrencesStraddleNullMove_ReturnsFalse()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
         game.MakeNullMove();
         foreach (var uciMove in new[] { "g8f6", "e1d1", "f6g8", "d1d2", "g8f6", "d2e1", "f6g8" })
         {
             game.MakeUciMove(uciMove);
         }
 
-        await Assert.That(game.Position.ZobristHash).IsEqualTo(Fen.Parse(RepetitionFen).ZobristHash);
+        await Assert.That(game.Position.ZobristHash).IsEqualTo(Fen.Parse(KnightShuffle.Fen).ZobristHash);
         await Assert.That(game.HasRepeatedPosition()).IsFalse();
     }
 

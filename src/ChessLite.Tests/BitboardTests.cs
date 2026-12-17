@@ -66,14 +66,6 @@ public class BitboardTests
         await Assert.That(written).IsEqualTo(expected);
     }
 
-    private static Bitboard Squares(params Square[] squares)
-    {
-        Bitboard board = 0;
-        foreach (var square in squares)
-        {
-            board |= Bitboard.Mask(square);
-        }
-
-        return board;
-    }
+    private static Bitboard Squares(params Square[] squares) =>
+        squares.Aggregate((Bitboard)0, (board, square) => board | Bitboard.Mask(square));
 }

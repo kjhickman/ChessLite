@@ -4,16 +4,6 @@ namespace ChessLite.Tests;
 
 public class GameStatusTests
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
-    private static readonly Move[] RepetitionCycle =
-    [
-        Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-        Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-    ];
-
     [Test]
     public async Task GetPositionStatus_WhenStartingPosition_ReturnsOngoingPositionFacts()
     {
@@ -185,8 +175,8 @@ public class GameStatusTests
     [Test]
     public async Task GetCurrentDrawClaims_WhenPositionRepeatsThreeTimes_ReturnsThreefoldClaim()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 2);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 8);
 
         var claims = game.GetCurrentDrawClaims();
 
@@ -199,7 +189,7 @@ public class GameStatusTests
     public async Task GetCurrentDrawClaims_WhenBothConditionsAreMet_ReturnsBothClaims()
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/1N2K3 w - - 92 1"));
-        MakeCycles(game, cycleCount: 2);
+        KnightShuffle.Play(game, plies: 8);
 
         var claims = game.GetCurrentDrawClaims();
 
@@ -210,8 +200,8 @@ public class GameStatusTests
     [Test]
     public async Task GetOutcome_WhenPositionRepeatsFiveTimes_ReturnsAutomaticDraw()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 4);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 16);
 
         var outcome = game.GetOutcome();
 
@@ -225,17 +215,17 @@ public class GameStatusTests
     public async Task GetProspectiveDrawClaims_WhenMoveCreatesBothClaims_ReturnsBothAndRestoresGame()
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/1N2K3 w - - 92 1"), historyCapacity: 8);
-        MakeCycles(game, cycleCount: 1);
+        KnightShuffle.Play(game, plies: 4);
         for (var i = 0; i < 3; i++)
         {
-            game.MakeMoveUnchecked(RepetitionCycle[i]);
+            game.MakeMoveUnchecked(KnightShuffle.Cycle[i]);
         }
         var fenBefore = Fen.Format(game);
         var hashBefore = game.Position.ZobristHash;
         var historyCountBefore = game.GetMoveHistory().Count();
         var repetitionCountBefore = game.GetRepetitionCount();
 
-        var claims = game.GetProspectiveDrawClaims(RepetitionCycle[3]);
+        var claims = game.GetProspectiveDrawClaims(KnightShuffle.Cycle[3]);
 
         await Assert.That(claims).IsEqualTo(DrawClaim.ThreefoldRepetition | DrawClaim.FiftyMoveRule);
         await Assert.That(Fen.Format(game)).IsEqualTo(fenBefore);
@@ -294,10 +284,10 @@ public class GameStatusTests
     public async Task StatusQueries_WhenWarmedAndCapacityReserved_DoesNotAllocate()
     {
         var game = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/1N2K3 w - - 92 1"), historyCapacity: 8);
-        MakeCycles(game, cycleCount: 1);
+        KnightShuffle.Play(game, plies: 4);
         for (var i = 0; i < 3; i++)
         {
-            game.MakeMoveUnchecked(RepetitionCycle[i]);
+            game.MakeMoveUnchecked(KnightShuffle.Cycle[i]);
         }
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () =>
@@ -305,21 +295,10 @@ public class GameStatusTests
             _ = game.Position.GetPositionStatus();
             _ = game.GetRepetitionCount();
             _ = game.GetCurrentDrawClaims();
-            _ = game.GetProspectiveDrawClaims(RepetitionCycle[3]);
+            _ = game.GetProspectiveDrawClaims(KnightShuffle.Cycle[3]);
             _ = game.GetOutcome();
         });
 
         await Assert.That(allocated).IsEqualTo(0);
-    }
-
-    private static void MakeCycles(Game game, int cycleCount)
-    {
-        for (var cycle = 0; cycle < cycleCount; cycle++)
-        {
-            foreach (var move in RepetitionCycle)
-            {
-                game.MakeMoveUnchecked(move);
-            }
-        }
     }
 }

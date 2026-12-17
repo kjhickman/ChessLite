@@ -93,14 +93,6 @@ public class GetPinnedPiecesTests
         return pinned;
     }
 
-    private static Bitboard Squares(string squares)
-    {
-        Bitboard board = 0;
-        foreach (var square in squares.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            board |= Bitboard.Mask(Enum.Parse<Square>(square));
-        }
-
-        return board;
-    }
+    private static Bitboard Squares(string squares) =>
+        Chess960.Squares(squares).Aggregate((Bitboard)0, (board, square) => board | Bitboard.Mask(square));
 }
