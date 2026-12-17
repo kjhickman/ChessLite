@@ -91,7 +91,7 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 
 - **Chess-specific constants**: 218 max legal moves (`Move.MaxLegalMoves` in `src/ChessLite/Movement/Move.cs`)
 - **Bitboard operations**: See `src/ChessLite/Primitives/Bitboard.cs` for common patterns
-- **Move construction**: Use static factory methods (e.g., `Move.CreateQuiet`, `Move.CreateCapture`) - see `src/ChessLite/Movement/Move.cs:200-314`
+- **Move construction**: The `Move` constructor and `Move.Create*` factories are internal. Callers outside the library get moves from a position (`TryGetLegalMove`, `TryParseUciMove`, `TryParseSanMove`, `WriteLegal*`), `Move.NullMove` or `default`. Inside the library and tests, use the factories (e.g., `Move.CreateQuiet`, `Move.CreateCapture`) in `src/ChessLite/Movement/Move.cs`
 
 ### Finding Information
 

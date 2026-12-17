@@ -114,17 +114,8 @@ public readonly struct Move : IEquatable<Move>
             : ((Square)(rank | (encodedRookFile ^ LongCastleStandardRookFile)), (Square)(rank | LongCastleRookFile));
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Move"/> struct with all move details.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="promotedPieceType">The piece type to promote to, or <see cref="PromotedPieceType.None"/>.</param>
-    /// <param name="pieceType">The type of piece being moved.</param>
-    /// <param name="capturedPieceType">The type of piece being captured, or <see cref="PieceType.None"/> for a move that captures nothing.</param>
-    /// <param name="moveType">The special move type, if any.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Move(Square from, Square to, PromotedPieceType promotedPieceType, PieceType pieceType,
+    internal Move(Square from, Square to, PromotedPieceType promotedPieceType, PieceType pieceType,
         PieceType capturedPieceType, SpecialMoveType moveType)
     {
         var promotion = promotedPieceType == PromotedPieceType.None
@@ -177,66 +168,27 @@ public readonly struct Move : IEquatable<Move>
         _packed = packed;
     }
 
-    /// <summary>
-    /// Creates a quiet (non-capturing) move.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="pieceType">The type of piece being moved.</param>
-    /// <returns>A new quiet move.</returns>
-    public static Move CreateQuiet(Square from, Square to, PieceType pieceType)
+    internal static Move CreateQuiet(Square from, Square to, PieceType pieceType)
     {
         return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.None);
     }
 
-    /// <summary>
-    /// Creates a capturing move.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="pieceType">The type of piece being moved.</param>
-    /// <param name="capturedPieceType">The type of piece being captured.</param>
-    /// <returns>A new capture move.</returns>
-    public static Move CreateCapture(Square from, Square to, PieceType pieceType, PieceType capturedPieceType)
+    internal static Move CreateCapture(Square from, Square to, PieceType pieceType, PieceType capturedPieceType)
     {
         return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, SpecialMoveType.None);
     }
 
-    /// <summary>
-    /// Creates a pawn promotion move without capture.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="pieceType">The type of pawn being promoted.</param>
-    /// <param name="promotedPieceType">The piece type to promote to.</param>
-    /// <returns>A new promotion move.</returns>
-    public static Move CreatePromotion(Square from, Square to, PieceType pieceType, PromotedPieceType promotedPieceType)
+    internal static Move CreatePromotion(Square from, Square to, PieceType pieceType, PromotedPieceType promotedPieceType)
     {
         return new Move(from, to, promotedPieceType, pieceType, PieceType.None, SpecialMoveType.None);
     }
 
-    /// <summary>
-    /// Creates a pawn promotion move with capture.
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="pieceType">The type of pawn being promoted.</param>
-    /// <param name="capturedPieceType">The type of piece being captured.</param>
-    /// <param name="promotedPieceType">The piece type to promote to.</param>
-    /// <returns>A new promotion capture move.</returns>
-    public static Move CreatePromotion(Square from, Square to, PieceType pieceType, PieceType capturedPieceType, PromotedPieceType promotedPieceType)
+    internal static Move CreatePromotion(Square from, Square to, PieceType pieceType, PieceType capturedPieceType, PromotedPieceType promotedPieceType)
     {
         return new Move(from, to, promotedPieceType, pieceType, capturedPieceType, SpecialMoveType.None);
     }
 
-    /// <summary>
-    /// Creates an en passant capture move.
-    /// </summary>
-    /// <param name="from">The source square of the capturing pawn.</param>
-    /// <param name="to">The target square (where the pawn lands).</param>
-    /// <param name="color">The color of the capturing pawn.</param>
-    /// <returns>A new en passant move.</returns>
-    public static Move CreateEnPassant(Square from, Square to, PlayerColor color)
+    internal static Move CreateEnPassant(Square from, Square to, PlayerColor color)
     {
         var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhitePawn : PieceType.BlackPawn;
@@ -244,12 +196,7 @@ public readonly struct Move : IEquatable<Move>
         return new Move(from, to, PromotedPieceType.None, pieceType, capturedPieceType, SpecialMoveType.EnPassant);
     }
 
-    /// <summary>
-    /// Creates a kingside (short) castling move.
-    /// </summary>
-    /// <param name="color">The color of the castling side.</param>
-    /// <returns>A new short castle move.</returns>
-    public static Move CreateShortCastle(PlayerColor color)
+    internal static Move CreateShortCastle(PlayerColor color)
     {
         var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
@@ -258,12 +205,7 @@ public readonly struct Move : IEquatable<Move>
         return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.ShortCastle);
     }
 
-    /// <summary>
-    /// Creates a queenside (long) castling move.
-    /// </summary>
-    /// <param name="color">The color of the castling side.</param>
-    /// <returns>A new long castle move.</returns>
-    public static Move CreateLongCastle(PlayerColor color)
+    internal static Move CreateLongCastle(PlayerColor color)
     {
         var isWhite = color == PlayerColor.White;
         var pieceType = isWhite ? PieceType.WhiteKing : PieceType.BlackKing;
@@ -284,14 +226,7 @@ public readonly struct Move : IEquatable<Move>
         return new Move(castle._packed | (encodedRookFile << CastlingRookFileOffset));
     }
 
-    /// <summary>
-    /// Creates a double pawn push move (pawn moving two squares from starting position).
-    /// </summary>
-    /// <param name="from">The source square.</param>
-    /// <param name="to">The target square.</param>
-    /// <param name="pieceType">The type of pawn being moved.</param>
-    /// <returns>A new double pawn push move.</returns>
-    public static Move CreateDoublePawnPush(Square from, Square to, PieceType pieceType)
+    internal static Move CreateDoublePawnPush(Square from, Square to, PieceType pieceType)
     {
         return new Move(from, to, PromotedPieceType.None, pieceType, PieceType.None, SpecialMoveType.DoublePawnPush);
     }
