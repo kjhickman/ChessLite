@@ -835,14 +835,14 @@ internal static class MoveGeneration
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsCastlePathOpen(Position position, CastlingRights right, Bitboard occupied)
     {
-        return position.CastlingRights.Contains(right)
+        return position.CastlingRights.ContainsAny(right)
             && occupied.DoesNotIntersect(position.CastlingLayout.GetCastlePath(right).MustBeEmpty);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool HoldsCastlingRight(Position position, PlayerColor us)
     {
-        return position.CastlingRights.Contains(CastlingLayout.RightsOf(us));
+        return position.CastlingRights.ContainsAny(CastlingLayout.RightsOf(us));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

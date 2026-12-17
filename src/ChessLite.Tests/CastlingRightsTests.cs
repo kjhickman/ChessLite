@@ -18,4 +18,15 @@ public class CastlingRightsTests
     {
         await Assert.That(rights.Remove(removed)).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments(CastlingRights.WhiteKingside, CastlingRights.WhiteKingside | CastlingRights.BlackKingside, true)]
+    [Arguments(CastlingRights.BlackQueenside, CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside, false)]
+    [Arguments(AllRights, CastlingRights.BlackKingside, true)]
+    [Arguments(CastlingRights.None, AllRights, false)]
+    [Arguments(AllRights, CastlingRights.None, false)]
+    public async Task ContainsAny_SomeRights_IsTrueWhenAtLeastOneIsPresent(CastlingRights rights, CastlingRights other, bool expected)
+    {
+        await Assert.That(rights.ContainsAny(other)).IsEqualTo(expected);
+    }
 }

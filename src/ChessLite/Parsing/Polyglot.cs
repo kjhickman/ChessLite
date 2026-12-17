@@ -63,7 +63,7 @@ public static partial class Polyglot
         var castlingOrder = CastlingOrder;
         for (var i = 0; i < castlingOrder.Length; i++)
         {
-            if (position.CastlingRights.Contains(castlingOrder[i]))
+            if (position.CastlingRights.ContainsAny(castlingOrder[i]))
             {
                 key ^= random64[CastlingOffset + i];
             }

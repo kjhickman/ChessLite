@@ -179,7 +179,7 @@ internal static class FenParser
 
         foreach (var letter in value)
         {
-            if (!TryResolveCastlingRook(letter, in setup.Pieces, out var right, out var rook) || setup.CastlingRights.Contains(right))
+            if (!TryResolveCastlingRook(letter, in setup.Pieces, out var right, out var rook) || setup.CastlingRights.ContainsAny(right))
             {
                 return false;
             }

@@ -143,6 +143,10 @@ public readonly struct Bitboard : IEquatable<Bitboard>
     /// Gets the index of the first (least significant) set bit as a square.
     /// </summary>
     /// <returns>The square corresponding to the first set bit.</returns>
+    /// <remarks>
+    /// The result is undefined for an empty bitboard and is not <see cref="Square.None"/>. Check
+    /// <see cref="IsNotEmpty"/> first. The method does not branch on emptiness, so loops over set bits stay fast.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Square GetFirstSquare()
     {

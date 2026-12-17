@@ -255,7 +255,7 @@ internal static class SanParser
         var right = castleType == SpecialMoveType.ShortCastle
             ? (position.SideToMove == PlayerColor.White ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside)
             : (position.SideToMove == PlayerColor.White ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside);
-        if (position.CastlingRights.Contains(right)
+        if (position.CastlingRights.ContainsAny(right)
             && MoveGeneration.TryGetLegalCastle(position, position.CastlingLayout.GetCastlePath(right).Castle, out move))
         {
             error = SanError.None;

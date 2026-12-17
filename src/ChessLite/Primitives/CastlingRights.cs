@@ -32,12 +32,16 @@ public static class CastlingRightsExtensions
     extension(CastlingRights rights)
     {
         /// <summary>
-        /// Determines whether the current castling rights include the specified rights.
+        /// Determines whether the current castling rights include any of the specified rights.
         /// </summary>
         /// <param name="other">The castling rights to check for.</param>
-        /// <returns><c>true</c> if the specified rights are present; otherwise, <c>false</c>.</returns>
+        /// <returns>
+        /// <c>true</c> if at least one of the specified rights is present; otherwise, <c>false</c>. For example,
+        /// <c>ContainsAny(CastlingRights.WhiteKingside | CastlingRights.WhiteQueenside)</c> is <c>true</c> when White
+        /// can castle on either side. Use <see cref="Enum.HasFlag(Enum)"/> to require every specified right.
+        /// </returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool Contains(CastlingRights other) => (rights & other) != CastlingRights.None;
+        public bool ContainsAny(CastlingRights other) => (rights & other) != CastlingRights.None;
 
         /// <summary>
         /// Returns a new <see cref="CastlingRights"/> value with the specified rights removed.
