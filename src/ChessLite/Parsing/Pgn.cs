@@ -249,23 +249,13 @@ public static class Pgn
         return writable;
     }
 
-    private static PgnResult InferResult(Game game)
+    private static PgnResult InferResult(Game game) => game.GetOutcome() switch
     {
-        var outcome = game.GetOutcome();
-        if (outcome is null)
-        {
-            return PgnResult.Unknown;
-        }
-
-        if (outcome.Value.IsDraw)
-        {
-            return PgnResult.Draw;
-        }
-
-        return outcome.Value.Winner == PlayerColor.White
-            ? PgnResult.WhiteWins
-            : PgnResult.BlackWins;
-    }
+        null => PgnResult.Unknown,
+        { IsDraw: true } => PgnResult.Draw,
+        { Winner: PlayerColor.White } => PgnResult.WhiteWins,
+        _ => PgnResult.BlackWins,
+    };
 }
 
 internal static class PgnHeader
