@@ -1,6 +1,3 @@
-using ChessLite.Movement;
-using ChessLite.Primitives;
-
 namespace ChessLite.Tests;
 
 public class MagicBitboardTests

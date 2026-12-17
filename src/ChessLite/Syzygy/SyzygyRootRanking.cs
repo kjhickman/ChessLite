@@ -1,5 +1,3 @@
-using ChessLite.Movement;
-
 namespace ChessLite.Syzygy;
 
 internal static class SyzygyRootRanking

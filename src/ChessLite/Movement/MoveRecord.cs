@@ -1,8 +1,6 @@
 using System.Runtime.InteropServices;
-using ChessLite.Primitives;
-using ChessLite.State;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 [StructLayout(LayoutKind.Auto)]
 internal readonly struct MoveRecord

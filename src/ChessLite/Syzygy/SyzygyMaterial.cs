@@ -1,5 +1,3 @@
-using ChessLite.State;
-
 namespace ChessLite.Syzygy;
 
 internal sealed class SyzygyMaterial

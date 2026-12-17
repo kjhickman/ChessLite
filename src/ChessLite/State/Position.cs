@@ -1,11 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 /// <summary>
 /// Represents a chess position, including piece placement, side to move, castling rights, and other state.

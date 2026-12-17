@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace ChessLite.Primitives;
+namespace ChessLite;
 
 /// <summary>
 /// Represents a square on the chess board, indexed 0-63 from a1 to h8.

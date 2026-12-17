@@ -1,6 +1,4 @@
 using System.Globalization;
-using ChessLite.Movement;
-using ChessLite.State;
 
 namespace ChessLite.Parsing;
 

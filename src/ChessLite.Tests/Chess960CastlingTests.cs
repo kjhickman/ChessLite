@@ -1,7 +1,3 @@
-using ChessLite.Movement;
-using ChessLite.Primitives;
-using ChessLite.State;
-
 namespace ChessLite.Tests;
 
 public class Chess960CastlingTests

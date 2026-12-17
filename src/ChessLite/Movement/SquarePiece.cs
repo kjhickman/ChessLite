@@ -1,9 +1,7 @@
-using ChessLite.Primitives;
-
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 /// <summary>Represents a colored piece on a board square.</summary>
-/// <remarks>The default value has <see cref="Primitives.Square.None"/> and <see cref="Primitives.PieceType.None"/>.</remarks>
+/// <remarks>The default value has <see cref="ChessLite.Square.None"/> and <see cref="ChessLite.PieceType.None"/>.</remarks>
 public readonly struct SquarePiece : IEquatable<SquarePiece>
 {
     private const int SquareBitWidth = 7;

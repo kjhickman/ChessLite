@@ -1,7 +1,6 @@
 using System.Numerics;
-using ChessLite.Primitives;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 /// <summary>Describes the piece changes caused by making or undoing a move.</summary>
 /// <remarks>

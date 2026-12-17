@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
 
 namespace ChessLite.Tests;
 

@@ -1,5 +1,3 @@
-using ChessLite.Primitives;
-
 namespace ChessLite.Tests;
 
 public class SquareTests

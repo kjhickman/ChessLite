@@ -1,7 +1,4 @@
-using ChessLite.Movement;
-using ChessLite.Primitives;
-
-namespace ChessLite.State;
+namespace ChessLite;
 
 internal readonly struct CastlePath
 {

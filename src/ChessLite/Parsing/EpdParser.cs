@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.State;
 
 namespace ChessLite.Parsing;
 

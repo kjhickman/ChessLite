@@ -1,8 +1,5 @@
-using ChessLite.Movement;
 using ChessLite.Parsing;
-using ChessLite.Primitives;
-using ChessLite.State;
-using static ChessLite.Primitives.Square;
+using static ChessLite.Square;
 
 namespace ChessLite.Tests;
 

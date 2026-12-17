@@ -1,6 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.Movement;
-using ChessLite.State;
 
 namespace ChessLite.Parsing;
 

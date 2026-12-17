@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 /// <summary>
 /// Builds a playable <see cref="Position"/> from editable source data.
@@ -79,25 +78,25 @@ public sealed class PositionBuilder
 
     /// <summary>
     /// Gets the square of the rook White castles kingside with. Defaults to <see cref="Square.h1"/>.
-    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteKingside"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="ChessLite.CastlingRights.WhiteKingside"/>.
     /// </summary>
     public Square WhiteKingsideRook => _setup.WhiteKingsideRook;
 
     /// <summary>
     /// Gets the square of the rook White castles queenside with. Defaults to <see cref="Square.a1"/>.
-    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.WhiteQueenside"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="ChessLite.CastlingRights.WhiteQueenside"/>.
     /// </summary>
     public Square WhiteQueensideRook => _setup.WhiteQueensideRook;
 
     /// <summary>
     /// Gets the square of the rook Black castles kingside with. Defaults to <see cref="Square.h8"/>.
-    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackKingside"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="ChessLite.CastlingRights.BlackKingside"/>.
     /// </summary>
     public Square BlackKingsideRook => _setup.BlackKingsideRook;
 
     /// <summary>
     /// Gets the square of the rook Black castles queenside with. Defaults to <see cref="Square.a8"/>.
-    /// Used only while <see cref="CastlingRights"/> contains <see cref="Primitives.CastlingRights.BlackQueenside"/>.
+    /// Used only while <see cref="CastlingRights"/> contains <see cref="ChessLite.CastlingRights.BlackQueenside"/>.
     /// </summary>
     public Square BlackQueensideRook => _setup.BlackQueensideRook;
 
@@ -222,9 +221,9 @@ public sealed class PositionBuilder
 
     /// <summary>Sets the square of the rook that castles with the specified right.</summary>
     /// <param name="right">
-    /// Exactly one of <see cref="Primitives.CastlingRights.WhiteKingside"/>,
-    /// <see cref="Primitives.CastlingRights.WhiteQueenside"/>, <see cref="Primitives.CastlingRights.BlackKingside"/>,
-    /// or <see cref="Primitives.CastlingRights.BlackQueenside"/>.
+    /// Exactly one of <see cref="ChessLite.CastlingRights.WhiteKingside"/>,
+    /// <see cref="ChessLite.CastlingRights.WhiteQueenside"/>, <see cref="ChessLite.CastlingRights.BlackKingside"/>,
+    /// or <see cref="ChessLite.CastlingRights.BlackQueenside"/>.
     /// </param>
     /// <param name="rook">The rook's square. Used only while <see cref="CastlingRights"/> contains <paramref name="right"/>.</param>
     /// <returns>This builder.</returns>

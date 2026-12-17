@@ -1,8 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using ChessLite.State;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 internal sealed class GameHistory
 {

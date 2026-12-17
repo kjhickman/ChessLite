@@ -1,8 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
-using ChessLite.Movement;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 internal struct PositionSetup
 {

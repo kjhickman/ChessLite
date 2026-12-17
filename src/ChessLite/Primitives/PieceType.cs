@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace ChessLite.Primitives;
+namespace ChessLite;
 
 /// <summary>
 /// Represents the type of a chess piece, including its color.

@@ -1,5 +1,3 @@
-using ChessLite.Movement;
-
 namespace ChessLite.Syzygy;
 
 /// <summary>

@@ -1,8 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 internal sealed class CastlingLayout
 {

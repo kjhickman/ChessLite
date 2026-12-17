@@ -1,8 +1,6 @@
 using System.Runtime.CompilerServices;
-using ChessLite.Movement;
-using ChessLite.Primitives;
 
-namespace ChessLite.State;
+namespace ChessLite;
 
 internal static class Zobrist
 {

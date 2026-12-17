@@ -1,8 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using ChessLite.Primitives;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 /// <summary>Gets attacked squares for pieces without checking move legality.</summary>
 public static class Attacks

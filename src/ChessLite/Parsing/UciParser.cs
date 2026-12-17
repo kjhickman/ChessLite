@@ -1,5 +1,3 @@
-using ChessLite.Primitives;
-
 namespace ChessLite.Parsing;
 
 internal static class UciParser

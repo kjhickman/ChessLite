@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace ChessLite.Movement;
+namespace ChessLite;
 
 /// <summary>Represents an ordered list of up to two pieces on board squares.</summary>
 /// <remarks>Supports indexed access, list patterns, and allocation-free <c>foreach</c> iteration.</remarks>
