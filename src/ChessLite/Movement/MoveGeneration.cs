@@ -3,19 +3,19 @@ using System.Runtime.InteropServices;
 
 namespace ChessLite;
 
+[Flags]
+internal enum MoveSelection : byte
+{
+    Captures = 1,
+    QuietPromotions = 2,
+    Quiets = 4,
+    Tactical = Captures | QuietPromotions,
+    All = Captures | QuietPromotions | Quiets,
+}
+
 internal static class MoveGeneration
 {
     internal const int MaxPseudoLegalMoves = 256;
-
-    [Flags]
-    private enum MoveSelection : byte
-    {
-        Captures = 1,
-        QuietPromotions = 2,
-        Quiets = 4,
-        Tactical = Captures | QuietPromotions,
-        All = Captures | QuietPromotions | Quiets,
-    }
 
     /// <summary>
     /// Writes the legal moves of the side to move straight into <paramref name="moves"/>.
@@ -27,26 +27,7 @@ internal static class MoveGeneration
         return Generate(position, moves, MoveSelection.All);
     }
 
-    /// <summary>
-    /// Writes only the legal captures of the side to move, including en passant and capturing promotions.
-    /// Every destination is masked to enemy pieces, so pushes, quiet promotions and castling never appear.
-    /// </summary>
-    internal static int GenerateLegalCaptures(Position position, Span<Move> moves)
-    {
-        return Generate(position, moves, MoveSelection.Captures);
-    }
-
-    internal static int GenerateLegalTacticalMoves(Position position, Span<Move> moves)
-    {
-        return Generate(position, moves, MoveSelection.Tactical);
-    }
-
-    internal static int GenerateLegalQuietMoves(Position position, Span<Move> moves)
-    {
-        return Generate(position, moves, MoveSelection.Quiets);
-    }
-
-    private static int Generate(Position position, Span<Move> moves, MoveSelection selection)
+    internal static int Generate(Position position, Span<Move> moves, MoveSelection selection)
     {
         var us = position.SideToMove;
         var opponent = us.Opponent();
@@ -207,9 +188,8 @@ internal static class MoveGeneration
         var queens = position.Pieces(us, PieceKind.Queen);
 
         var unpinnedDestinations = AttackGeneration.CalculateKnightAttacks(knights & unpinned)
-            | AttackGeneration.CalculateBishopAttacks(bishops & unpinned, occupied)
-            | AttackGeneration.CalculateRookAttacks(rooks & unpinned, occupied)
-            | AttackGeneration.CalculateQueenAttacks(queens & unpinned, occupied);
+            | AttackGeneration.CalculateBishopAttacks((bishops | queens) & unpinned, occupied)
+            | AttackGeneration.CalculateRookAttacks((rooks | queens) & unpinned, occupied);
         if ((unpinnedDestinations & targets).IsNotEmpty())
         {
             return true;

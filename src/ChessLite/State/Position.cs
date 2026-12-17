@@ -503,7 +503,7 @@ public sealed class Position : IEquatable<Position>
     /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
     /// covers every legal move exactly once.
     /// </remarks>
-    public int WriteLegalTacticalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalTacticalMoves(this, moves);
+    public int WriteLegalTacticalMoves(Span<Move> moves) => MoveGeneration.Generate(this, moves, MoveSelection.Tactical);
 
     /// <summary>Writes the legal quiet moves of the side to move to the specified span.</summary>
     /// <param name="moves">
@@ -517,7 +517,7 @@ public sealed class Position : IEquatable<Position>
     /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
     /// covers every legal move exactly once.
     /// </remarks>
-    public int WriteLegalQuietMoves(Span<Move> moves) => MoveGeneration.GenerateLegalQuietMoves(this, moves);
+    public int WriteLegalQuietMoves(Span<Move> moves) => MoveGeneration.Generate(this, moves, MoveSelection.Quiets);
 
     /// <summary>Writes all legal moves of the side to move to the specified span.</summary>
     /// <param name="moves">
@@ -539,7 +539,7 @@ public sealed class Position : IEquatable<Position>
     /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
     /// Intended for quiescence search.
     /// </remarks>
-    public int WriteLegalCaptures(Span<Move> moves) => MoveGeneration.GenerateLegalCaptures(this, moves);
+    public int WriteLegalCaptures(Span<Move> moves) => MoveGeneration.Generate(this, moves, MoveSelection.Captures);
 
     /// <summary>Writes the legal moves that start on the specified square to the specified span.</summary>
     /// <param name="from">The source square to filter by.</param>

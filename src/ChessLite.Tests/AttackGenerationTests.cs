@@ -82,27 +82,31 @@ public class AttackGenerationTests
     [Test]
     [Arguments("8/8/8/3Q4/8/8/8/8 w - - 0 1", 27)]
     [Arguments("8/1k6/3qB3/3Q4/8/8/3K4/8 w - - 0 1", 21)]
-    public async Task CalculateQueenAttacks_ForWhite_ReturnsCorrectAttacks(string fen, int expected)
+    public async Task CalculateBishopAndRookAttacks_WhiteQueen_ReturnsCorrectAttacks(string fen, int expected)
     {
         var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
+        var queens = position.WhiteQueens;
 
-        var whiteQueenAttackCount = AttackGeneration.CalculateQueenAttacks(position.WhiteQueens, allPieces).Count();
+        var queenAttackCount = (AttackGeneration.CalculateBishopAttacks(queens, allPieces)
+            | AttackGeneration.CalculateRookAttacks(queens, allPieces)).Count();
 
-        await Assert.That(whiteQueenAttackCount).IsEqualTo(expected);
+        await Assert.That(queenAttackCount).IsEqualTo(expected);
     }
 
     [Test]
     [Arguments("8/8/8/3q4/8/8/8/8 w - - 0 1", 27)]
     [Arguments("8/1k6/3qB3/3Q4/8/8/3K4/8 w - - 0 1", 18)]
-    public async Task CalculateQueenAttacks_ForBlack_ReturnsCorrectAttacks(string fen, int expected)
+    public async Task CalculateBishopAndRookAttacks_BlackQueen_ReturnsCorrectAttacks(string fen, int expected)
     {
         var position = ParseUnchecked(fen);
         var allPieces = position.AllPieces;
+        var queens = position.BlackQueens;
 
-        var whiteQueenAttackCount = AttackGeneration.CalculateQueenAttacks(position.BlackQueens, allPieces).Count();
+        var queenAttackCount = (AttackGeneration.CalculateBishopAttacks(queens, allPieces)
+            | AttackGeneration.CalculateRookAttacks(queens, allPieces)).Count();
 
-        await Assert.That(whiteQueenAttackCount).IsEqualTo(expected);
+        await Assert.That(queenAttackCount).IsEqualTo(expected);
     }
 
     private static Position ParseUnchecked(string fen)
