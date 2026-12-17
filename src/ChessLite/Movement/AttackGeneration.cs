@@ -19,9 +19,8 @@ internal static class AttackGeneration
         Bitboard attacks = 0;
         attacks |= CalculatePawnAttacks(position.Pieces(color, PieceKind.Pawn), color);
         attacks |= CalculateKnightAttacks(position.Pieces(color, PieceKind.Knight));
-        attacks |= CalculateBishopAttacks(position.Pieces(color, PieceKind.Bishop), occupancy);
-        attacks |= CalculateRookAttacks(position.Pieces(color, PieceKind.Rook), occupancy);
-        attacks |= CalculateQueenAttacks(position.Pieces(color, PieceKind.Queen), occupancy);
+        attacks |= CalculateBishopAttacks(position.DiagonalSliders(color), occupancy);
+        attacks |= CalculateRookAttacks(position.OrthogonalSliders(color), occupancy);
         attacks |= CalculateKingAttacks(position.Pieces(color, PieceKind.King));
         return attacks;
     }
@@ -190,22 +189,6 @@ internal static class AttackGeneration
             var square = currentRooks.GetFirstSquare();
             attacks |= MagicBitboards.GetRookAttacks(square, allPieces);
             currentRooks &= currentRooks - 1;
-        }
-
-        return attacks;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Bitboard CalculateQueenAttacks(Bitboard queens, Bitboard allPieces)
-    {
-        Bitboard attacks = 0;
-        var currentQueens = queens;
-
-        while (currentQueens.IsNotEmpty())
-        {
-            var square = currentQueens.GetFirstSquare();
-            attacks |= MagicBitboards.GetQueenAttacks(square, allPieces);
-            currentQueens &= currentQueens - 1;
         }
 
         return attacks;
