@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Include="..\ChessLite.Tests\TestData\Syzygy\*.rtb?" Link="TestData\Syzygy\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\ChessLite.Tests\TestData\Polyglot\reference.bin" Link="TestData\Polyglot\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

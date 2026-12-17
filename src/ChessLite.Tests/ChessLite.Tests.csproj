@@ -20,6 +20,7 @@
     <None Update="*.perft" CopyToOutputDirectory="PreserveNewest" />
     <None Update="notation-reference.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Update="TestData/Syzygy/*.rtb?" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="TestData/Polyglot/reference.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

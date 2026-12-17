@@ -103,6 +103,25 @@ if (tables.TryProbeRoot(game, useRule50: true, rootMoves, out var rootMoveCount,
 }
 ```
 
+## Polyglot Opening Books
+
+`PolyglotBook` reads the moves a Polyglot opening book (`.bin`) stores for a position.
+
+```csharp
+using ChessLite;
+using ChessLite.Parsing;
+
+using var book = PolyglotBook.Open("/path/to/book.bin");
+
+// Every legal book move for the position, in file order, with its weight; choosing among them is up to you
+Span<PolyglotEntry> entries = stackalloc PolyglotEntry[Move.MaxLegalMoves];
+var entryCount = book.WriteEntries(new Game().Position, entries);
+foreach (var entry in entries[..entryCount])
+{
+    Console.WriteLine($"{entry.Move} {entry.Weight}");
+}
+```
+
 ## Acknowledgments
 
 - For the inspiration to start this project, [this video](https://youtu.be/w4FFX_otR-4?si=gOWyYTxIoEBOXrBn) by [Bartek Spitza](https://github.com/bartekspitza)
