@@ -46,7 +46,7 @@ public class PgnParsingBenchmarks
         {
             Pgn.Parse(Scenario.Pgn);
         }
-        catch (ArgumentException exception)
+        catch (FormatException exception)
         {
             error = exception.Message;
         }
