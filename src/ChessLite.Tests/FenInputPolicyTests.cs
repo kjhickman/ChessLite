@@ -22,22 +22,22 @@ public class FenInputPolicyTests
     }
 
     [Test]
-    [Arguments("+3 1")]
-    [Arguments("-5 1")]
-    [Arguments("3 +12")]
-    [Arguments("3 -1")]
-    [Arguments("\u0663 1")]
-    [Arguments("3 1,000")]
-    public async Task TryParseBuilder_SignedOrNonAsciiClocks_AreRejected(string clocks)
+    [Arguments("+3 1", "halfmove clock")]
+    [Arguments("-5 1", "halfmove clock")]
+    [Arguments("3 +12", "fullmove number")]
+    [Arguments("3 -1", "fullmove number")]
+    [Arguments("\u0663 1", "halfmove clock")]
+    [Arguments("3 1,000", "fullmove number")]
+    public async Task TryParseBuilder_SignedOrNonAsciiClocks_AreRejected(string clocks, string field)
     {
         var fen = $"{Board} b KQkq - {clocks}";
 
         var parsed = Fen.TryParseBuilder(fen, out var builder);
-        var exception = Assert.Throws<ArgumentException>(() => Fen.ParseBuilder(fen));
+        var exception = Assert.Throws<FormatException>(() => Fen.ParseBuilder(fen));
 
         await Assert.That(parsed).IsFalse();
         await Assert.That(builder).IsNull();
-        await Assert.That(exception.ParamName).IsEqualTo("fen");
+        await Assert.That(exception.Message).Contains(field);
     }
 
     [Test]

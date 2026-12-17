@@ -17,24 +17,20 @@ internal readonly struct PgnError
     {
         None,
         Syntax,
-        NotSupported,
         InvalidPosition,
     }
 
     internal bool IsNone => _kind == Kind.None;
 
+    internal string? Message => _message;
+
     internal static PgnError Undescribed => new(Kind.Syntax, null, PositionValidationError.None);
 
     internal static PgnError Syntax(string message) => new(Kind.Syntax, message, PositionValidationError.None);
 
-    internal static PgnError NotSupported(string message) => new(Kind.NotSupported, message, PositionValidationError.None);
-
     internal static PgnError InvalidPosition(PositionValidationError errors) => new(Kind.InvalidPosition, null, errors);
 
-    internal Exception ToException(string? paramName) => _kind switch
-    {
-        Kind.NotSupported => new NotSupportedException(_message),
-        Kind.InvalidPosition => new PositionValidationException(_positionErrors),
-        _ => new ArgumentException(_message, paramName),
-    };
+    internal Exception ToException() => _kind == Kind.InvalidPosition
+        ? new PositionValidationException(_positionErrors)
+        : new FormatException(_message);
 }

@@ -53,7 +53,7 @@ public class ReferenceNotationTests
             await Assert.That(entries.Length).IsEqualTo(1).Because(reference.Label);
             await AssertRecord(entries[0].Parse(), reference);
         }
-        catch (Exception error) when (error is ArgumentException or PositionValidationException or NotSupportedException)
+        catch (Exception error) when (error is FormatException or PositionValidationException)
         {
             throw new InvalidOperationException($"{reference.Label}: {error.Message}", error);
         }
@@ -65,7 +65,7 @@ public class ReferenceNotationTests
         {
             return Fen.Parse(fen);
         }
-        catch (Exception error) when (error is ArgumentException or PositionValidationException)
+        catch (Exception error) when (error is FormatException or PositionValidationException)
         {
             throw new InvalidOperationException($"{label}: cannot parse '{fen}': {error.Message}", error);
         }

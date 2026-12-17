@@ -40,17 +40,16 @@ public sealed class PgnEntry
     /// Matches the game's moves and creates its record, with the same rules as <see cref="Pgn.Parse"/>.
     /// </summary>
     /// <returns>The game's record, whose <see cref="PgnRecord.Headers"/> are normalized.</returns>
-    /// <exception cref="ArgumentException">
-    /// Thrown when the game's tags, movetext, or SAN moves are invalid, with a message as <see cref="Pgn.Parse"/> gives
-    /// and no <see cref="ArgumentException.ParamName"/>.
+    /// <exception cref="FormatException">
+    /// Thrown when the game's tags, movetext, or SAN moves are invalid, or the tags specify an unsupported chess
+    /// variant, with a message as <see cref="Pgn.Parse"/> gives.
     /// </exception>
-    /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     public PgnRecord Parse()
     {
         if (!TryBuild(describeErrors: true, out var record, out var error))
         {
-            throw error.ToException(paramName: null);
+            throw error.ToException();
         }
 
         return record;

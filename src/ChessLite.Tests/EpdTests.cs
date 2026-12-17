@@ -88,36 +88,46 @@ public class EpdTests
     }
 
     [Test]
+    [Arguments("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR x KQkq - id \"a\";", "has an invalid side to move")]
+    [Arguments("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e9 id \"a\";", "has an invalid en passant target")]
+    public async Task Parse_InvalidBoardField_ThrowsFormatExceptionNamingTheField(string epd, string reason)
+    {
+        var exception = Assert.Throws<FormatException>(() => Epd.Parse(epd));
+
+        await Assert.That(exception.Message).IsEqualTo($"EPD '{epd}' {reason}.");
+    }
+
+    [Test]
     public async Task Parse_RepeatedOpcode_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => Epd.Parse($"{AfterE4} id \"a\"; id \"b\";"));
+        var exception = Assert.Throws<FormatException>(() => Epd.Parse($"{AfterE4} id \"a\"; id \"b\";"));
 
-        await Assert.That(exception?.ParamName).IsEqualTo("epd");
+        await Assert.That(exception.Message).Contains("repeats an opcode");
     }
 
     [Test]
-    [Arguments("hmvc x;")]
-    [Arguments("hmvc 1 2;")]
-    [Arguments("hmvc;")]
-    [Arguments("fmvn 1.5;")]
-    public async Task Parse_NonIntegerHmvc_Throws(string operations)
+    [Arguments("hmvc x;", "halfmove clock")]
+    [Arguments("hmvc 1 2;", "halfmove clock")]
+    [Arguments("hmvc;", "halfmove clock")]
+    [Arguments("fmvn 1.5;", "fullmove number")]
+    public async Task Parse_NonIntegerHmvc_Throws(string operations, string field)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Epd.Parse($"{AfterE4} {operations}"));
+        var exception = Assert.Throws<FormatException>(() => Epd.Parse($"{AfterE4} {operations}"));
 
-        await Assert.That(exception?.ParamName).IsEqualTo("epd");
+        await Assert.That(exception.Message).Contains(field);
     }
 
     [Test]
-    [Arguments("c-0 \"a\";")]
-    [Arguments("id; ; c0 \"a\";")]
-    [Arguments("id \"a\"x;")]
-    [Arguments("hmvc 0; 0 1")]
-    [Arguments("0 1 hmvc 0;")]
-    public async Task Parse_InvalidOpcode_Throws(string operations)
+    [Arguments("c-0 \"a\";", "invalid operation")]
+    [Arguments("id; ; c0 \"a\";", "invalid operation")]
+    [Arguments("id \"a\"x;", "invalid operation")]
+    [Arguments("hmvc 0; 0 1", "invalid operation")]
+    [Arguments("0 1 hmvc 0;", "text after the fullmove number")]
+    public async Task Parse_InvalidOpcode_Throws(string operations, string reason)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Epd.Parse($"{AfterE4} {operations}"));
+        var exception = Assert.Throws<FormatException>(() => Epd.Parse($"{AfterE4} {operations}"));
 
-        await Assert.That(exception?.ParamName).IsEqualTo("epd");
+        await Assert.That(exception.Message).Contains(reason);
     }
 
     [Test]

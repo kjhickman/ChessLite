@@ -18,10 +18,11 @@ internal static class EpdParser
     internal static bool TryParse(
         ReadOnlySpan<char> epd,
         out PositionSetup setup,
-        out Dictionary<string, string>? operations)
+        out Dictionary<string, string>? operations,
+        out FenError error)
     {
         operations = null;
-        if (!FenParser.TryParseBoard(epd.Trim(), out setup, out var rest))
+        if (!FenParser.TryParseBoard(epd.Trim(), out setup, out var rest, out error))
         {
             return false;
         }
@@ -34,16 +35,17 @@ internal static class EpdParser
 
         if (!char.IsAsciiLetter(afterBoard[0]))
         {
-            return FenParser.TryParseClockFields(rest, ref setup);
+            return FenParser.TryParseClockFields(rest, ref setup, out error);
         }
 
-        return TryParseOperations(afterBoard, ref setup, out operations);
+        return TryParseOperations(afterBoard, ref setup, out operations, out error);
     }
 
     private static bool TryParseOperations(
         ReadOnlySpan<char> text,
         ref PositionSetup setup,
-        [NotNullWhen(true)] out Dictionary<string, string>? operations)
+        [NotNullWhen(true)] out Dictionary<string, string>? operations,
+        out FenError error)
     {
         operations = null;
         char[]? rented = null;
@@ -52,7 +54,7 @@ internal static class EpdParser
             : rented = ArrayPool<char>.Shared.Rent(text.Length);
         try
         {
-            if (!TryScanOperations(text, operands, ref setup, out var count))
+            if (!TryScanOperations(text, operands, ref setup, out var count, out error))
             {
                 return false;
             }
@@ -64,6 +66,7 @@ internal static class EpdParser
                 if (!operations.TryAdd(GetOpcodeString(opcode), new string(operands[..length])))
                 {
                     operations = null;
+                    error = FenError.DuplicateOpcode;
                     return false;
                 }
             }
@@ -79,28 +82,35 @@ internal static class EpdParser
         }
     }
 
-    private static bool TryScanOperations(ReadOnlySpan<char> text, Span<char> operands, ref PositionSetup setup, out int count)
+    private static bool TryScanOperations(
+        ReadOnlySpan<char> text,
+        Span<char> operands,
+        ref PositionSetup setup,
+        out int count,
+        out FenError error)
     {
         count = 0;
         for (var index = 0; HasNextOperation(text, ref index); count++)
         {
             if (!TryReadOperation(text, ref index, operands, out var opcode, out var length))
             {
+                error = FenError.Operation;
                 return false;
             }
 
-            var clockRead = opcode switch
+            error = opcode switch
             {
-                "hmvc" => FenParser.TryParseClock(operands[..length], out setup.HalfmoveClock),
-                "fmvn" => FenParser.TryParseClock(operands[..length], out setup.FullmoveNumber),
-                _ => true,
+                "hmvc" when !FenParser.TryParseClock(operands[..length], out setup.HalfmoveClock) => FenError.HalfmoveClock,
+                "fmvn" when !FenParser.TryParseClock(operands[..length], out setup.FullmoveNumber) => FenError.FullmoveNumber,
+                _ => FenError.None,
             };
-            if (!clockRead)
+            if (error != FenError.None)
             {
                 return false;
             }
         }
 
+        error = FenError.None;
         return true;
     }
 

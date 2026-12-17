@@ -482,8 +482,12 @@ public sealed class Position : IEquatable<Position>
     public bool HasAnyLegalMove() => MoveGeneration.HasLegalMove(this);
 
     /// <summary>Writes the legal tactical moves of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal tactical moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <param name="moves">
+    /// The span to write the legal tactical moves to. It needs room for every move written, and
+    /// <see cref="Move.MaxLegalMoves"/> moves always suffice.
+    /// </param>
     /// <returns>The number of legal tactical moves written to the span.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="moves"/> has no room for every move written.</exception>
     /// <remarks>
     /// Includes captures, en passant, and every promotion, whether or not it captures.
     /// Omits quiet moves, double pawn pushes and castling. Together with <see cref="WriteLegalQuietMoves(Span{Move})"/>,
@@ -492,8 +496,12 @@ public sealed class Position : IEquatable<Position>
     public int WriteLegalTacticalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalTacticalMoves(this, moves);
 
     /// <summary>Writes the legal quiet moves of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal quiet moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <param name="moves">
+    /// The span to write the legal quiet moves to. It needs room for every move written, and
+    /// <see cref="Move.MaxLegalMoves"/> moves always suffice.
+    /// </param>
     /// <returns>The number of legal quiet moves written to the span.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="moves"/> has no room for every move written.</exception>
     /// <remarks>
     /// Includes non-capturing moves that are not promotions, such as pawn pushes, double pawn pushes, piece moves and castling.
     /// Omits captures, en passant and every promotion. Together with <see cref="WriteLegalTacticalMoves(Span{Move})"/>,
@@ -502,13 +510,21 @@ public sealed class Position : IEquatable<Position>
     public int WriteLegalQuietMoves(Span<Move> moves) => MoveGeneration.GenerateLegalQuietMoves(this, moves);
 
     /// <summary>Writes all legal moves of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal moves to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <param name="moves">
+    /// The span to write the legal moves to. It needs room for every move written, and
+    /// <see cref="Move.MaxLegalMoves"/> moves always suffice.
+    /// </param>
     /// <returns>The number of legal moves written to the span.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="moves"/> has no room for every move written.</exception>
     public int WriteLegalMoves(Span<Move> moves) => MoveGeneration.GenerateLegalMoves(this, moves);
 
     /// <summary>Writes the legal captures of the side to move to the specified span.</summary>
-    /// <param name="moves">The span to write the legal captures to. Should hold at least <see cref="Move.MaxLegalMoves"/> moves.</param>
+    /// <param name="moves">
+    /// The span to write the legal captures to. It needs room for every move written, and
+    /// <see cref="Move.MaxLegalMoves"/> moves always suffice.
+    /// </param>
     /// <returns>The number of legal captures written to the span.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="moves"/> has no room for every move written.</exception>
     /// <remarks>
     /// Includes en passant and capturing promotions. Omits quiet moves, castling and non-capturing promotions.
     /// Intended for quiescence search.
@@ -517,8 +533,12 @@ public sealed class Position : IEquatable<Position>
 
     /// <summary>Writes the legal moves that start on the specified square to the specified span.</summary>
     /// <param name="from">The source square to filter by.</param>
-    /// <param name="moves">The span to write the matching legal moves to.</param>
+    /// <param name="moves">
+    /// The span to write the matching legal moves to. It needs room for every move written, and
+    /// <see cref="Move.MaxLegalMoves"/> moves always suffice.
+    /// </param>
     /// <returns>The number of matching legal moves written to the span.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="moves"/> has no room for every move written.</exception>
     public int WriteLegalMovesFrom(Square from, Span<Move> moves)
     {
         Span<Move> legalMoves = stackalloc Move[Move.MaxLegalMoves];
@@ -530,6 +550,11 @@ public sealed class Position : IEquatable<Position>
             var move = legalMoves[i];
             if (move.From == from)
             {
+                if (written == moves.Length)
+                {
+                    throw MoveGeneration.CreateSpanTooShortException();
+                }
+
                 moves[written++] = move;
             }
         }

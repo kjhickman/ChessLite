@@ -888,6 +888,10 @@ internal static class MoveGeneration
         return checkers;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static ArgumentException CreateSpanTooShortException() =>
+        new("The span has no room for every move written. A span of Move.MaxLegalMoves moves always suffices.", "moves");
+
     private ref struct MoveBatch
     {
         private const int MaxBitsPerBitboard = 64;
@@ -917,7 +921,7 @@ internal static class MoveGeneration
             var remaining = moves.Length - count;
             if (remaining < MaxBitsPerBitboard && destinations.Count() > remaining)
             {
-                throw CreateIndexOutOfRangeException();
+                throw CreateSpanTooShortException();
             }
 
             return new MoveBatch(ref MemoryMarshal.GetReference(moves), count);
@@ -928,7 +932,7 @@ internal static class MoveGeneration
         {
             if (exactCount > moves.Length - count)
             {
-                throw CreateIndexOutOfRangeException();
+                throw CreateSpanTooShortException();
             }
 
             return new MoveBatch(ref MemoryMarshal.GetReference(moves), count);
@@ -939,14 +943,11 @@ internal static class MoveGeneration
         {
             if ((uint)count >= (uint)moves.Length)
             {
-                throw CreateIndexOutOfRangeException();
+                throw CreateSpanTooShortException();
             }
 
             Unsafe.Add(ref MemoryMarshal.GetReference(moves), (nint)(uint)count) = move;
             return count + 1;
         }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static IndexOutOfRangeException CreateIndexOutOfRangeException() => new();
     }
 }

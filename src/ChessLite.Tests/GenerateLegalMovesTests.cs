@@ -113,10 +113,10 @@ public class GenerateLegalMovesTests
         var buffer = new Move[MoveGeneration.MaxPseudoLegalMoves + 16];
         Array.Fill(buffer, Sentinel);
 
-        var exception = Assert.Throws<IndexOutOfRangeException>(
+        var exception = Assert.Throws<ArgumentException>(
             () => MoveGeneration.GenerateLegalMoves(position, buffer.AsSpan(0, Move.MaxLegalMoves)));
 
-        await Assert.That(exception).IsNotNull();
+        await Assert.That(exception.ParamName).IsEqualTo("moves");
         await AssertUntouchedFrom(buffer, Move.MaxLegalMoves);
     }
 
@@ -138,6 +138,7 @@ public class GenerateLegalMovesTests
         await AssertTooShortSpanThrows(game.Position.WriteLegalCaptures);
         await AssertTooShortSpanThrows(game.Position.WriteLegalTacticalMoves);
         await AssertTooShortSpanThrows(game.Position.WriteLegalQuietMoves);
+        await AssertTooShortSpanThrows(moves => game.Position.WriteLegalMovesFrom(Square.e5, moves));
     }
 
     private delegate int MoveWriterAction(Span<Move> moves);
@@ -151,9 +152,9 @@ public class GenerateLegalMovesTests
         for (var sliceLength = 0; sliceLength < fullCount; sliceLength++)
         {
             Array.Fill(buffer, Sentinel);
-            var exception = Assert.Throws<IndexOutOfRangeException>(() => writeMoves(buffer.AsSpan(0, sliceLength)));
+            var exception = Assert.Throws<ArgumentException>(() => writeMoves(buffer.AsSpan(0, sliceLength)));
 
-            await Assert.That(exception).IsNotNull();
+            await Assert.That(exception.ParamName).IsEqualTo("moves");
             await AssertUntouchedFrom(buffer, sliceLength);
         }
     }

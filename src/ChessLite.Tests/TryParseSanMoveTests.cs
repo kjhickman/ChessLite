@@ -132,11 +132,10 @@ public class TryParseSanMoveTests
     {
         var game = new Game(Fen.Parse(fen));
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeSanMove(san));
-        var withDelta = Assert.Throws<ArgumentException>(() => game.MakeSanMove(san));
+        var exception = Assert.Throws<FormatException>(() => game.MakeSanMove(san));
+        var withDelta = Assert.Throws<FormatException>(() => game.MakeSanMove(san));
 
-        await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'sanMove')");
-        await Assert.That(exception.ParamName).IsEqualTo("sanMove");
+        await Assert.That(exception.Message).IsEqualTo(message);
         await Assert.That(withDelta.Message).IsEqualTo(exception.Message);
     }
 }

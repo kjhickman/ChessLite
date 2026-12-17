@@ -109,11 +109,11 @@ public class MoveDeltaTests
 
         if (isUci)
         {
-            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeUciMove(notation))).IsNotNull();
+            await Assert.That(Assert.Throws<FormatException>(() => game.MakeUciMove(notation))).IsNotNull();
         }
         else
         {
-            await Assert.That(Assert.Throws<ArgumentException>(() => game.MakeSanMove(notation))).IsNotNull();
+            await Assert.That(Assert.Throws<FormatException>(() => game.MakeSanMove(notation))).IsNotNull();
         }
 
         await Assert.That(Fen.Format(game)).IsEqualTo(before);

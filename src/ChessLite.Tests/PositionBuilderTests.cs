@@ -416,7 +416,7 @@ public class PositionBuilderTests
     private static void AddIfUndercounted(Position position, List<string> undercounted)
     {
         var fen = Fen.Format(position);
-        FenParser.TryParseSetup(fen, out var setup);
+        FenParser.TryParseSetup(fen, out var setup, out _);
         var legalMoves = new Move[MoveGeneration.MaxPseudoLegalMoves];
         if (position.WriteLegalMoves(legalMoves) > setup.LegalMoveUpperBound())
         {

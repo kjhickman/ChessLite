@@ -15,11 +15,10 @@ public static class Pgn
     /// </summary>
     /// <param name="pgn">The PGN string representing the game.</param>
     /// <returns>A new <see cref="PgnRecord"/> containing the parsed mainline and the comment after each move.</returns>
-    /// <exception cref="ArgumentException">
-    /// Thrown when a tag, the movetext, or a SAN move is invalid. The message names the offending tag or token, and for
-    /// the movetext says where it is, such as the ply of a bad move.
+    /// <exception cref="FormatException">
+    /// Thrown when a tag, the movetext, or a SAN move is invalid, or the tags specify an unsupported chess variant. The
+    /// message names the offending tag or token, and for the movetext says where it is, such as the ply of a bad move.
     /// </exception>
-    /// <exception cref="NotSupportedException">Thrown when the tags specify an unsupported chess variant.</exception>
     /// <exception cref="PositionValidationException">Thrown when the <c>FEN</c> tag is not a playable position.</exception>
     /// <remarks>
     /// Moves are read as <see cref="Position.TryParseSanMove(ReadOnlySpan{char}, out Move)"/> describes. Move numbers use
@@ -33,7 +32,7 @@ public static class Pgn
     {
         if (!PgnParser.TryParse(pgn, describeErrors: true, out var record, out var error))
         {
-            throw error.ToException(nameof(pgn));
+            throw error.ToException();
         }
 
         return record;
@@ -115,11 +114,11 @@ public static class Pgn
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when the game contains a null move or duplicate header, or when <paramref name="comments"/> does not
-    /// have exactly one entry per move.
+    /// Thrown when the game contains a null move, when <paramref name="headers"/> has an invalid or duplicate header or
+    /// specifies an unsupported chess variant, or when <paramref name="comments"/> does not have exactly one entry per
+    /// move.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="result"/> is undefined.</exception>
-    /// <exception cref="NotSupportedException">Thrown when the headers specify an unsupported chess variant.</exception>
     public static PgnRecord FromGame(
         Game game,
         PgnResult? result = null,
@@ -147,7 +146,7 @@ public static class Pgn
                 var error = PgnHeader.Check(header.Key, header.Value);
                 if (!error.IsNone)
                 {
-                    throw error.ToException(nameof(headers));
+                    throw new ArgumentException(error.Message, nameof(headers));
                 }
 
                 if (!normalizedHeaders.TryAdd(header.Key, header.Value))
@@ -366,7 +365,7 @@ internal static class PgnHeader
         if (name.Equals("Variant", StringComparison.Ordinal)
             && !SupportedVariants.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
-            return PgnError.NotSupported($"PGN variant '{value}' is not supported.");
+            return PgnError.Syntax($"PGN variant '{value}' is not supported.");
         }
 
         return default;
