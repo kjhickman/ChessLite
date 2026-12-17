@@ -151,9 +151,14 @@ public readonly struct Move : IEquatable<Move>
     public override int GetHashCode() => _packed;
 
     /// <summary>
-    /// Returns the move in UCI (Universal Chess Interface) notation.
+    /// Returns the move in standard UCI (Universal Chess Interface) notation.
     /// </summary>
     /// <returns>UCI text such as <c>e2e4</c>, <c>e7e8q</c> for a promotion, or <c>0000</c> for a null move.</returns>
+    /// <remarks>
+    /// Writes a castle as the king's square followed by its destination, such as <c>e1g1</c>, even in a Chess960 game.
+    /// An engine with the <c>UCI_Chess960</c> option on expects the castling rook's square instead, which
+    /// <see cref="Parsing.Uci.Format(Move, bool)"/> writes when <c>chess960</c> is <see langword="true"/>.
+    /// </remarks>
     public override string ToString() => Parsing.Uci.Format(this, chess960: false);
 
     /// <summary>

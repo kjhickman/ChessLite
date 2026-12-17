@@ -146,10 +146,10 @@ public sealed class Position : IEquatable<Position>
     public Square BlackQueensideRook => GetCastlingRook(CastlingRights.BlackQueenside);
 
     private Square GetCastlingRook(CastlingRights right) =>
-        CastlingRights.Contains(right) ? CastlingLayout.GetRookSquare(right) : Square.None;
+        CastlingRights.ContainsAny(right) ? CastlingLayout.GetRookSquare(right) : Square.None;
 
     private Square GetBuilderCastlingRook(CastlingRights right) =>
-        (CastlingRights.Contains(right) ? CastlingLayout : CastlingLayout.Standard).GetRookSquare(right);
+        (CastlingRights.ContainsAny(right) ? CastlingLayout : CastlingLayout.Standard).GetRookSquare(right);
 
     private const int LegalEnPassantFlag = 64;
     private int _enPassantState = (int)Square.None;

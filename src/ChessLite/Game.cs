@@ -98,7 +98,7 @@ public class Game
     /// </summary>
     /// <value>
     /// The move as the game played it, or <see cref="Move.NullMove"/> when the last move was a null move
-    /// or the game has no move to undo.
+    /// or the game has no move to undo. Check <see cref="MoveCount"/> to tell the two apart.
     /// </value>
     /// <remarks>
     /// <see cref="MakeMove(Move)"/>, <see cref="TryMakeMove(Move)"/> and the UCI and SAN methods match their input
@@ -109,6 +109,15 @@ public class Game
     /// to <see cref="MoveDelta.From(Move)"/> is faster than reading it back here.
     /// </remarks>
     public Move LastMove => _history.LastMove;
+
+    /// <summary>
+    /// Gets the number of moves made and not yet undone, counting null moves.
+    /// </summary>
+    /// <value>
+    /// The number of times <see cref="UndoMove()"/> can be called before it throws. Zero for a new game and after
+    /// a reset.
+    /// </value>
+    public int MoveCount => _history.Count;
 
     /// <summary>
     /// Gets an enumerable collection of all moves made in the game. Ordered from first to last.

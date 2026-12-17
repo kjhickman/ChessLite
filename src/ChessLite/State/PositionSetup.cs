@@ -192,12 +192,12 @@ internal struct PositionSetup
 
     private readonly bool HasValidCastlingRook(CastlingRights right, Square rook)
     {
-        if (!CastlingRights.Contains(right))
+        if (!CastlingRights.ContainsAny(right))
         {
             return true;
         }
 
-        var color = PlayerColor.FromIsWhite(CastlingLayout.WhiteRights.Contains(right));
+        var color = PlayerColor.FromIsWhite(CastlingLayout.WhiteRights.ContainsAny(right));
         Bitboard backRank = color == PlayerColor.White ? Constants.Rank1 : Constants.Rank8;
         if (!rook.IsValid() || !(Pieces[color, PieceKind.Rook] & backRank).Intersects(rook))
         {

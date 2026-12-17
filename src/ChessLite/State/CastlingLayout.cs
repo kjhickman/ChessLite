@@ -34,7 +34,7 @@ internal sealed class CastlingLayout
         _rightsKept[(int)blackKing] &= ~BlackRights;
         for (var right = 0; right < RightCount; right++)
         {
-            var king = WhiteRights.Contains(FlagOf(right)) ? whiteKing : blackKing;
+            var king = WhiteRights.ContainsAny(FlagOf(right)) ? whiteKing : blackKing;
             _castlePaths[right] = new CastlePath(king, rookSquares[right]);
             _rightsKept[(int)rookSquares[right]] &= ~FlagOf(right);
         }
@@ -45,7 +45,7 @@ internal sealed class CastlingLayout
             for (var right = 0; right < RightCount; right++)
             {
                 var rookFile = rookSquares[right].GetFile();
-                if (((CastlingRights)subset).Contains(FlagOf(right)) && rookFile != StandardRookSquares[right].GetFile())
+                if (((CastlingRights)subset).ContainsAny(FlagOf(right)) && rookFile != StandardRookSquares[right].GetFile())
                 {
                     key ^= Zobrist.GetCastlingRookFileKey(right, rookFile);
                 }
@@ -58,8 +58,8 @@ internal sealed class CastlingLayout
     internal static CastlingLayout Create(in PositionSetup setup)
     {
         var rights = setup.CastlingRights;
-        var whiteKing = rights.Contains(WhiteRights) ? setup.Pieces[PlayerColor.White, PieceKind.King].GetFirstSquare() : StandardWhiteKing;
-        var blackKing = rights.Contains(BlackRights) ? setup.Pieces[PlayerColor.Black, PieceKind.King].GetFirstSquare() : StandardBlackKing;
+        var whiteKing = rights.ContainsAny(WhiteRights) ? setup.Pieces[PlayerColor.White, PieceKind.King].GetFirstSquare() : StandardWhiteKing;
+        var blackKing = rights.ContainsAny(BlackRights) ? setup.Pieces[PlayerColor.Black, PieceKind.King].GetFirstSquare() : StandardBlackKing;
         Span<Square> rookSquares =
         [
             setup.WhiteKingsideRook, setup.WhiteQueensideRook, setup.BlackKingsideRook, setup.BlackQueensideRook,
@@ -68,7 +68,7 @@ internal sealed class CastlingLayout
         var isStandard = whiteKing == StandardWhiteKing && blackKing == StandardBlackKing;
         for (var right = 0; right < RightCount; right++)
         {
-            if (!rights.Contains(FlagOf(right)))
+            if (!rights.ContainsAny(FlagOf(right)))
             {
                 rookSquares[right] = StandardRookSquares[right];
             }

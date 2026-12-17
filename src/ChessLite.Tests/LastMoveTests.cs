@@ -95,6 +95,39 @@ public class LastMoveTests
     }
 
     [Test]
+    public async Task MoveCount_NullMoveAndEmptyHistory_TellsApartWhatLastMoveCannot()
+    {
+        var game = new Game();
+        var newGameCount = game.MoveCount;
+
+        game.MakeNullMove();
+
+        await Assert.That(game.LastMove).IsEqualTo(Move.NullMove);
+        await Assert.That(newGameCount).IsEqualTo(0);
+        await Assert.That(game.MoveCount).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task MoveCount_MovesUndoAndReset_CountsTheMovesUndoMoveCanUndo()
+    {
+        var game = new Game();
+        game.MakeUciMove("e2e4");
+        game.MakeSanMove("e5");
+        game.MakeNullMove();
+        var afterMoves = game.MoveCount;
+
+        game.UndoMove();
+        var afterUndo = game.MoveCount;
+        var clone = game.Clone();
+        game.ResetPosition(Fen.Parse(CastlingFen));
+
+        await Assert.That(afterMoves).IsEqualTo(3);
+        await Assert.That(afterUndo).IsEqualTo(2);
+        await Assert.That(clone.MoveCount).IsEqualTo(2);
+        await Assert.That(game.MoveCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task From_LastMoveOfChess960Castle_ReportsTheRealRookSquares()
     {
         var game = new Game(Fen.Parse("rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1"));
