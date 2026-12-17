@@ -15,6 +15,9 @@ public class MakeMoveBenchmarks
         new MakeMoveScenario("Castle", Kiwipete, "e1g1", MoveKind.Castle),
         new MakeMoveScenario("EnPassant", "8/8/8/3pP3/8/8/8/4K2k w - d6 0 1", "e5d6", MoveKind.EnPassant),
         new MakeMoveScenario("Promotion", "8/P6k/8/8/8/8/6Kp/8 w - - 0 1", "a7a8q", MoveKind.Promotion),
+        new MakeMoveScenario("DoublePushNoCandidatePawn", "7k/3p4/8/8/8/8/8/7K b - - 0 1", "d7d5", MoveKind.DoublePawnPush),
+        new MakeMoveScenario("DoublePushLegalCandidate", "7k/3p4/8/4P3/8/8/8/7K b - - 0 1", "d7d5", MoveKind.DoublePawnPush),
+        new MakeMoveScenario("DoublePushPinnedCandidate", "7k/5p2/8/r5PK/8/8/8/8 b - - 0 1", "f7f5", MoveKind.DoublePawnPush),
     ];
 
     [ParamsSource(nameof(MakeMoveScenarios))]
@@ -75,6 +78,7 @@ public class MakeMoveBenchmarks
     {
         { SpecialMoveType: SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle } => MoveKind.Castle,
         { SpecialMoveType: SpecialMoveType.EnPassant } => MoveKind.EnPassant,
+        { SpecialMoveType: SpecialMoveType.DoublePawnPush } => MoveKind.DoublePawnPush,
         { PromotedPieceType: not PromotedPieceType.None } => MoveKind.Promotion,
         { IsCapture: true } => MoveKind.Capture,
         _ => MoveKind.Quiet,
@@ -87,6 +91,7 @@ public class MakeMoveBenchmarks
         Castle,
         EnPassant,
         Promotion,
+        DoublePawnPush,
     }
 
     public sealed record MakeMoveScenario(string Label, string Fen, string UciMove, MoveKind Kind) : Scenario(Label);
