@@ -7,14 +7,6 @@ public class SearchDrawTests
     private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 10 1";
     private const string CheckAtFiftyMoveThresholdFen = "Q6k/8/8/8/8/8/8/K7 b - - 100 76";
 
-    private static readonly Move[] RepetitionCycle =
-    [
-        Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-        Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-    ];
-
     [Test]
     public async Task IsSearchDraw_WhenStartingPosition_ReturnsFalse()
     {
@@ -28,11 +20,11 @@ public class SearchDrawTests
     {
         var game = new Game(Fen.Parse(RepetitionFen));
 
-        foreach (var move in RepetitionCycle)
+        foreach (var move in KnightShuffle.Cycle)
         {
             game.MakeMoveUnchecked(move);
         }
-        game.MakeMoveUnchecked(RepetitionCycle[0]);
+        game.MakeMoveUnchecked(KnightShuffle.Cycle[0]);
 
         await Assert.That(game.IsSearchDraw(plyFromRoot: 5)).IsTrue();
     }
@@ -85,7 +77,7 @@ public class SearchDrawTests
     public async Task IsSearchDraw_WhenMatchingPositionPrecedesNullMove_ReturnsFalse()
     {
         var game = new Game(Fen.Parse(RepetitionFen));
-        game.MakeMoveUnchecked(RepetitionCycle[0]);
+        game.MakeMoveUnchecked(KnightShuffle.Cycle[0]);
 
         game.MakeNullMove();
         game.MakeNullMove();

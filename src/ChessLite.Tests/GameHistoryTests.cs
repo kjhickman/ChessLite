@@ -4,44 +4,34 @@ namespace ChessLite.Tests;
 
 public class GameHistoryTests
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
-    private static readonly Move[] RepetitionCycle =
-    [
-        Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-        Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-    ];
-
     [Test]
     public async Task ResetPosition_AfterMoves_ClearsAllHistory()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeMoves(game, 8);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, 8);
         await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
 
-        game.ResetPosition(Fen.Parse(RepetitionFen));
+        game.ResetPosition(Fen.Parse(KnightShuffle.Fen));
 
         await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(0);
         await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.None);
 
         var exception = Assert.Throws<InvalidOperationException>(game.UndoMove);
         await Assert.That(exception).IsNotNull();
-        await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnightShuffle.Fen);
 
-        game.MakeMoveUnchecked(RepetitionCycle[0]);
+        game.MakeMoveUnchecked(KnightShuffle.Cycle[0]);
         game.UndoMove();
-        await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnightShuffle.Fen);
     }
 
     [Test]
     public async Task MakeMove_WhenHistoryExceedsInitialCapacity_CanUndoAllMoves()
     {
         const int plyCount = 516;
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
-        MakeMoves(game, plyCount);
+        KnightShuffle.Play(game, plyCount);
 
         await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(plyCount);
 
@@ -51,14 +41,14 @@ public class GameHistoryTests
         }
 
         await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(0);
-        await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnightShuffle.Fen);
     }
 
     [Test]
     public async Task MakeNullMove_WhenHistoryExceedsInitialCapacity_CanUndoAllMoves()
     {
         const int plyCount = 516;
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
         for (var i = 0; i < plyCount; i++)
         {
@@ -73,18 +63,18 @@ public class GameHistoryTests
         }
 
         await Assert.That(game.GetMoveHistory().Count()).IsEqualTo(0);
-        await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnightShuffle.Fen);
     }
 
     [Test]
     public async Task MakeAndUndo_WithReservedHistoryCapacity_DoesNotAllocate()
     {
         const int plyCount = 600;
-        var game = new Game(Fen.Parse(RepetitionFen), plyCount);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen), plyCount);
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () =>
         {
-            MakeMoves(game, plyCount);
+            KnightShuffle.Play(game, plyCount);
             for (var i = 0; i < plyCount; i++)
             {
                 game.UndoMove();
@@ -98,7 +88,7 @@ public class GameHistoryTests
     public async Task MakeNullMoveAndUndo_WithReservedHistoryCapacity_DoesNotAllocate()
     {
         const int plyCount = 600;
-        var game = new Game(Fen.Parse(RepetitionFen), plyCount);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen), plyCount);
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1, () =>
         {
@@ -175,13 +165,5 @@ public class GameHistoryTests
         game.UndoMove();
 
         await Assert.That(Fen.Format(game)).IsEqualTo(initialFen);
-    }
-
-    private static void MakeMoves(Game game, int plyCount)
-    {
-        for (var i = 0; i < plyCount; i++)
-        {
-            game.MakeMoveUnchecked(RepetitionCycle[i % RepetitionCycle.Length]);
-        }
     }
 }

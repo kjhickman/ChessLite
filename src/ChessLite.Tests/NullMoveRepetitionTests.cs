@@ -4,16 +4,6 @@ namespace ChessLite.Tests;
 
 public class NullMoveRepetitionTests
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
-    private static readonly Move[] RepetitionCycle =
-    [
-        Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-        Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-    ];
-
     private static readonly Move[] BlackToMoveRepetitionCycle =
     [
         Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
@@ -25,7 +15,7 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task GetCurrentDrawClaims_WhenNullMovesRepeatPosition_DoesNotReportRepetition()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
         for (var i = 0; i < 4; i++)
         {
@@ -38,8 +28,8 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task GetCurrentDrawClaims_WhenNullMoveIsUndone_RestoresGameRepetition()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 2);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 8);
         await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
 
         game.MakeNullMove();
@@ -66,9 +56,9 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenPositionRepeatsAtRootOnce_ReturnsFalse()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
-        MakeCycles(game, cycleCount: 1);
+        KnightShuffle.Play(game, plies: 4);
 
         await Assert.That(game.IsSearchRepetition(plyFromRoot: 4)).IsFalse();
     }
@@ -76,9 +66,9 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenPositionRepeatsStrictlyAfterRoot_ReturnsTrue()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
-        MakeCycles(game, cycleCount: 2);
+        KnightShuffle.Play(game, plies: 8);
 
         await Assert.That(game.IsSearchRepetition(plyFromRoot: 8)).IsTrue();
     }
@@ -86,10 +76,10 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenPositionRepeatsTwiceAtOrBeforeRoot_ReturnsTrue()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 1);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 4);
 
-        MakeCycles(game, cycleCount: 1);
+        KnightShuffle.Play(game, plies: 4);
 
         await Assert.That(game.IsSearchRepetition(plyFromRoot: 4)).IsTrue();
     }
@@ -97,7 +87,7 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenMatchingPositionPrecedesNullMove_ReturnsFalse()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
 
         game.MakeNullMove();
         game.MakeNullMove();
@@ -108,8 +98,8 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenNestedNullMovesAreUndone_RestoresBoundary()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 2);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 8);
 
         game.MakeNullMove();
         game.MakeNullMove();
@@ -122,7 +112,7 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_WhenGameIsCloned_PreservesNullBoundary()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
         game.MakeNullMove();
         MakeCycles(game, BlackToMoveRepetitionCycle, cycleCount: 2);
 
@@ -134,11 +124,11 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task ResetPosition_AfterNullMove_ClearsNullBoundary()
     {
-        var game = new Game(Fen.Parse(RepetitionFen));
+        var game = new Game(Fen.Parse(KnightShuffle.Fen));
         game.MakeNullMove();
 
-        game.ResetPosition(Fen.Parse(RepetitionFen));
-        MakeCycles(game, cycleCount: 2);
+        game.ResetPosition(Fen.Parse(KnightShuffle.Fen));
+        KnightShuffle.Play(game, plies: 8);
 
         await Assert.That(game.GetCurrentDrawClaims()).IsEqualTo(DrawClaim.ThreefoldRepetition);
     }
@@ -160,17 +150,12 @@ public class NullMoveRepetitionTests
     [Test]
     public async Task IsSearchRepetition_RepeatedQueries_DoesNotAllocate()
     {
-        var game = new Game(Fen.Parse(RepetitionFen), historyCapacity: 8);
-        MakeCycles(game, cycleCount: 2);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen), historyCapacity: 8);
+        KnightShuffle.Play(game, plies: 8);
 
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => _ = game.IsSearchRepetition(plyFromRoot: 8));
 
         await Assert.That(allocated).IsEqualTo(0);
-    }
-
-    private static void MakeCycles(Game game, int cycleCount)
-    {
-        MakeCycles(game, RepetitionCycle, cycleCount);
     }
 
     private static void MakeCycles(Game game, Move[] repetitionCycle, int cycleCount)

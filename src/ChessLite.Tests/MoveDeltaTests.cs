@@ -9,15 +9,6 @@ public class MoveDeltaTests
     private const string WhiteCastlingFen = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
     private const string BlackCastlingFen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
     private const string CaptureFen = "4k3/8/8/4n3/3B4/8/8/4K3 w - - 0 1";
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
-    private static readonly Move[] RepetitionCycle =
-    [
-        Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-        Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-        Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-    ];
 
     [Test]
     [Arguments(KnownFens.Initial, "g1f3", "g1 WhiteKnight", "f3 WhiteKnight")]
@@ -325,16 +316,16 @@ public class MoveDeltaTests
     public async Task MoveDelta_MakeConsumeAndUndoWithReservedHistory_DoesNotAllocate(bool nullMoves)
     {
         const int plyCount = 600;
-        var game = new Game(Fen.Parse(RepetitionFen), historyCapacity: plyCount);
-        var cycleChecksum = MakeConsumeAndUndo(game, RepetitionCycle.Length, nullMoves);
+        var game = new Game(Fen.Parse(KnightShuffle.Fen), historyCapacity: plyCount);
+        var cycleChecksum = MakeConsumeAndUndo(game, KnightShuffle.Cycle.Length, nullMoves);
         var checksum = 0;
 
         var bytes = Allocations.FewestBytesPerRun(callsPerRun: 1, () => checksum = MakeConsumeAndUndo(game, plyCount, nullMoves));
 
         await Assert.That(bytes).IsEqualTo(0);
-        await Assert.That(checksum).IsEqualTo(cycleChecksum * (plyCount / RepetitionCycle.Length));
+        await Assert.That(checksum).IsEqualTo(cycleChecksum * (plyCount / KnightShuffle.Cycle.Length));
         await Assert.That(checksum == 0).IsEqualTo(nullMoves);
-        await Assert.That(Fen.Format(game)).IsEqualTo(RepetitionFen);
+        await Assert.That(Fen.Format(game)).IsEqualTo(KnightShuffle.Fen);
         await Assert.That(game.GetMoveHistory()).IsEmpty();
     }
 
@@ -381,7 +372,7 @@ public class MoveDeltaTests
             }
             else
             {
-                game.MakeMoveUnchecked(RepetitionCycle[i % RepetitionCycle.Length]);
+                game.MakeMoveUnchecked(KnightShuffle.Cycle[i % KnightShuffle.Cycle.Length]);
                 delta = MoveDelta.From(game.LastMove);
             }
 

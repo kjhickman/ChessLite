@@ -71,7 +71,7 @@ public class GameCloneTests
     [Test]
     public async Task Clone_WhenPositionRepeated_PreservesRepetitionState()
     {
-        var original = new Game(Fen.Parse("4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1"));
+        var original = new Game(Fen.Parse(KnightShuffle.Fen));
         original.MakeUciMove("b1d2");
         original.MakeUciMove("g8f6");
         original.MakeUciMove("d2b1");

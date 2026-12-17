@@ -54,10 +54,10 @@ public class SyzygyTablebasesTests
     private static readonly string[] ConcurrentProbeFens =
     [
         KingAndPawnWin,
-        MirroredFen.Of(KingAndPawnWin),
+        Mirror(KingAndPawnWin),
         PawnPushOrKingMoveWinsAtClock98,
         QueenWin,
-        MirroredFen.Of(QueenWin),
+        Mirror(QueenWin),
         "8/8/8/3k4/8/8/8/R3K3 b - - 0 1",
         "8/4P3/8/8/8/8/k7/4K3 w - - 0 1",
         "8/8/8/8/8/4k3/8/3BK3 w - - 0 1",
@@ -1046,7 +1046,7 @@ public class SyzygyTablebasesTests
     private static async Task AssertProbe(string fen, SyzygyWdl expectedWdl, int expectedDtz)
     {
         using var tables = SyzygyTablebases.Load(ThreePieceTables);
-        foreach (var position in (string[])[fen, MirroredFen.Of(fen)])
+        foreach (var position in (string[])[fen, Mirror(fen)])
         {
             var parsed = Fen.Parse(position);
 
@@ -1160,4 +1160,21 @@ public class SyzygyTablebasesTests
             throw new AggregateException(failures);
         }
     }
+
+    private static string Mirror(string fen)
+    {
+        var fields = fen.Split(' ');
+        fields[0] = SwapCase(string.Join('/', fields[0].Split('/').Reverse()));
+        fields[1] = fields[1] == "w" ? "b" : "w";
+        fields[2] = SwapCase(fields[2]);
+        if (fields[3] != "-")
+        {
+            fields[3] = $"{fields[3][0]}{(fields[3][1] == '3' ? '6' : '3')}";
+        }
+
+        return string.Join(' ', fields);
+    }
+
+    private static string SwapCase(string text) =>
+        new(text.Select(c => char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)).ToArray());
 }
