@@ -25,7 +25,7 @@ public class PerftBenchmarks
     {
         _game = new Game(Fen.Parse(Position.Fen));
 
-        var nodes = PerftCounter.CountNodes(_game, Position.Depth);
+        var nodes = ChessLite.Perft.Count(_game, Position.Depth);
         if (nodes != Position.ExpectedNodes)
         {
             throw new InvalidOperationException(
@@ -36,7 +36,7 @@ public class PerftBenchmarks
     [Benchmark]
     public long Perft()
     {
-        return PerftCounter.CountNodes(_game, Position.Depth);
+        return ChessLite.Perft.Count(_game, Position.Depth);
     }
 
     public sealed record PositionParam(string Label, string Fen, int Depth, long ExpectedNodes) : Scenario(Label);
