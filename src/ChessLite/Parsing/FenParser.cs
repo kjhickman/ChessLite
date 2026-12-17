@@ -153,17 +153,8 @@ internal static class FenParser
 
     private static bool TryParseActiveColor(ReadOnlySpan<char> activeColor, ref PositionSetup setup)
     {
-        if (activeColor.Length != 1)
-        {
-            return false;
-        }
-
-        switch (activeColor[0])
-        {
-            case 'w': setup.SideToMove = PlayerColor.White; return true;
-            case 'b': setup.SideToMove = PlayerColor.Black; return true;
-            default: return false;
-        }
+        setup.SideToMove = activeColor is "b" ? PlayerColor.Black : PlayerColor.White;
+        return activeColor is "w" or "b";
     }
 
     private static bool TryParseCastlingRights(ReadOnlySpan<char> value, ref PositionSetup setup)
