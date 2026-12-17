@@ -11,7 +11,7 @@
 
       <Authors>Kyle Hickman</Authors>
       <Description>Lightweight and high-performance core chess logic and types.</Description>
-      <PackageTags>chess</PackageTags>
+      <PackageTags>chess;chess-engine;bitboard;move-generation;fen;pgn;epd;san;uci;chess960;syzygy;polyglot;perft</PackageTags>
       <Copyright>Copyright © Kyle Hickman</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
       <PackageProjectUrl>https://github.com/kjhickman/ChessLite</PackageProjectUrl>

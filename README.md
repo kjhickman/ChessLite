@@ -1,5 +1,8 @@
 # ChessLite
 
+[![NuGet](https://img.shields.io/nuget/vpre/ChessLite)](https://www.nuget.org/packages/ChessLite)
+[![Build and Test](https://github.com/kjhickman/ChessLite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kjhickman/ChessLite/actions/workflows/ci.yml)
+
 A lightweight, high-performance chess library for .NET. ChessLite provides fast move generation, legal move validation, and game state management using modern chess engine data structures and methods.
 
 This library just provides some core chess logic that may be suitable for writing a high-performance chess engine, creating a chess GUI, or even a chess game.
@@ -7,6 +10,12 @@ This library just provides some core chess logic that may be suitable for writin
 ## Requirements
 
 - .NET 10.0 or later
+
+## Installation
+
+```sh
+dotnet add package ChessLite --prerelease
+```
 
 ## Example Usage
 
@@ -77,7 +86,7 @@ foreach (var move in chess960Game.Position.GetLegalMoves())
 
 ## Syzygy Tablebases
 
-`ChessLite.Syzygy` probes Syzygy endgame tablebases (`.rtbw` and `.rtbz` files). It is a C# port of [Fathom](https://github.com/jdart1/Fathom), whose MIT notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+`ChessLite.Syzygy` probes Syzygy endgame tablebases (`.rtbw` and `.rtbz` files). It is a C# port of [Fathom](https://github.com/jdart1/Fathom), whose MIT notice is in [THIRD-PARTY-NOTICES.md](https://github.com/kjhickman/ChessLite/blob/main/THIRD-PARTY-NOTICES.md).
 
 ```csharp
 using ChessLite;
