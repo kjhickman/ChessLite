@@ -193,11 +193,6 @@ internal static class EpdParser
         return index == text.Length || text[index] == ';' || char.IsWhiteSpace(text[index]);
     }
 
-    private static void SkipWhitespace(ReadOnlySpan<char> text, ref int index)
-    {
-        while (index < text.Length && char.IsWhiteSpace(text[index]))
-        {
-            index++;
-        }
-    }
+    private static void SkipWhitespace(ReadOnlySpan<char> text, ref int index) =>
+        index = text.Length - text[index..].TrimStart().Length;
 }
