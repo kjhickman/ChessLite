@@ -253,7 +253,7 @@ internal sealed class SyzygySearch(Dictionary<ulong, SyzygyTableSet> tables)
         }
 
         dtz = 0;
-        return DtzLookup.Missing;
+        return DtzLookup.Failed;
     }
 
     private static bool OnlyEnPassantIsLegal(Game game)
