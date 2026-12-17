@@ -3,15 +3,13 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SearchRepetitionBenchmarks
 {
-    private const string KnightsFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
     private const string OpenFen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w - - 0 1";
 
     public static IEnumerable<RepetitionScenario> RepetitionScenarios =>
     [
-        new RepetitionScenario("Hit", KnightsFen, ReversiblePlies: 8, PlyFromRoot: 8, IsRepetition: true),
+        new RepetitionScenario("Hit", SampleGames.KnightsFen, ReversiblePlies: 8, PlyFromRoot: 8, IsRepetition: true),
         new RepetitionScenario("Miss20", OpenFen, ReversiblePlies: 20, PlyFromRoot: 8, IsRepetition: false),
         new RepetitionScenario("Miss100", OpenFen, ReversiblePlies: 100, PlyFromRoot: 8, IsRepetition: false),
     ];
@@ -28,7 +26,7 @@ public class SearchRepetitionBenchmarks
 
         if (Scenario.IsRepetition)
         {
-            ShuffleKnights(_game, Scenario.ReversiblePlies);
+            SampleGames.ShuffleKnights(_game, Scenario.ReversiblePlies);
         }
         else
         {
@@ -51,22 +49,6 @@ public class SearchRepetitionBenchmarks
     public bool IsSearchRepetition()
     {
         return _game.IsSearchRepetition(Scenario.PlyFromRoot);
-    }
-
-    private static void ShuffleKnights(Game game, int plies)
-    {
-        var cycle = new[]
-        {
-            Move.CreateQuiet(Square.b1, Square.d2, PieceType.WhiteKnight),
-            Move.CreateQuiet(Square.g8, Square.f6, PieceType.BlackKnight),
-            Move.CreateQuiet(Square.d2, Square.b1, PieceType.WhiteKnight),
-            Move.CreateQuiet(Square.f6, Square.g8, PieceType.BlackKnight),
-        };
-
-        for (var ply = 0; ply < plies; ply++)
-        {
-            game.MakeMoveUnchecked(cycle[ply % cycle.Length]);
-        }
     }
 
     private static void PlayDistinctReversiblePlies(Game game, int plies)

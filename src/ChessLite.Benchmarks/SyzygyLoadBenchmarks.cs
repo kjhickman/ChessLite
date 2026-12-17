@@ -3,7 +3,6 @@ using ChessLite.Syzygy;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SyzygyLoadBenchmarks
 {
     private const int CompleteFileLength = 16;

@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class PolyglotDecodeMoveBenchmarks
 {
     private const string PromotionCodes = " nbrq";

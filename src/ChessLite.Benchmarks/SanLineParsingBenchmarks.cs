@@ -4,7 +4,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SanLineParsingBenchmarks
 {
     public static IEnumerable<SanLineWritingBenchmarks.SanLineScenario> SanLineScenarios =>

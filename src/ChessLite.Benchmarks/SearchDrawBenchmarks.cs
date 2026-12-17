@@ -3,11 +3,8 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SearchDrawBenchmarks
 {
-    private const string RepetitionFen = "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1";
-
     public static IEnumerable<SearchDrawScenario> DrawScenarios =>
     [
         new SearchDrawScenario(
@@ -24,7 +21,7 @@ public class SearchDrawBenchmarks
             IsDraw: true),
         new SearchDrawScenario(
             "ThreefoldRepetition",
-            RepetitionFen,
+            SampleGames.KnightsFen,
             IsDraw: true,
             RepetitionCycles: 2),
     ];
@@ -39,13 +36,7 @@ public class SearchDrawBenchmarks
     {
         _game = new Game(Fen.Parse(Scenario.Fen));
 
-        for (var cycle = 0; cycle < Scenario.RepetitionCycles; cycle++)
-        {
-            _game.MakeUciMove("b1d2");
-            _game.MakeUciMove("g8f6");
-            _game.MakeUciMove("d2b1");
-            _game.MakeUciMove("f6g8");
-        }
+        SampleGames.ShuffleKnights(_game, 4 * Scenario.RepetitionCycles);
 
         if (_game.IsSearchDraw(plyFromRoot: 0) != Scenario.IsDraw)
         {

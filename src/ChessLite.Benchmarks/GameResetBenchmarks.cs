@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class GameResetBenchmarks
 {
     public static IEnumerable<GameResetScenario> ResetScenarios =>

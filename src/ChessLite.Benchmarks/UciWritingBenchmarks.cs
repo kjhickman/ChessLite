@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class UciWritingBenchmarks
 {
     public static IEnumerable<UciWriteScenario> UciWriteScenarios =>

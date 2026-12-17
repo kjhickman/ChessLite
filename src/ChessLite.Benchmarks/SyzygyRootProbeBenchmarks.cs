@@ -4,7 +4,6 @@ using ChessLite.Syzygy;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SyzygyRootProbeBenchmarks
 {
     private const int GameCount = 8;

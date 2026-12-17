@@ -3,7 +3,6 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Benchmarks;
 
-[MemoryDiagnoser]
 public class SanParsingBenchmarks
 {
     private const string DisambiguationFen = "rnbqkbnr/1pppppp1/7p/pN6/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 4";

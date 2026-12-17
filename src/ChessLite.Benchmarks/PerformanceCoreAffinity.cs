@@ -28,52 +28,15 @@ internal static unsafe class PerformanceCoreAffinity
                 return null;
             }
 
-            if (!TryGetEfficiencyRange(start, length, out var minEfficiency, out var maxEfficiency)
-                || minEfficiency >= maxEfficiency)
-            {
-                return null;
-            }
-
-            var mask = CollectGroupZeroMask(start, length, maxEfficiency);
-            if (mask == 0 || mask > int.MaxValue)
-            {
-                return null;
-            }
-
-            return (int)mask;
+            var mask = CollectFastestCoreMask(start, length);
+            return mask is > 0 and <= int.MaxValue ? (int)mask : null;
         }
     }
 
-    private static bool TryGetEfficiencyRange(byte* start, int length, out byte minEfficiency, out byte maxEfficiency)
+    private static nuint CollectFastestCoreMask(byte* start, int length)
     {
-        minEfficiency = byte.MaxValue;
-        maxEfficiency = byte.MinValue;
-        var found = false;
-
-        var offset = 0;
-        while (offset + sizeof(ProcessorCoreRecordHeader) <= length)
-        {
-            var header = (ProcessorCoreRecordHeader*)(start + offset);
-            if (header->Size <= 0 || offset + header->Size > length)
-            {
-                break;
-            }
-
-            if (header->Relationship == RelationProcessorCore)
-            {
-                found = true;
-                minEfficiency = Math.Min(minEfficiency, header->EfficiencyClass);
-                maxEfficiency = Math.Max(maxEfficiency, header->EfficiencyClass);
-            }
-
-            offset += header->Size;
-        }
-
-        return found;
-    }
-
-    private static nuint CollectGroupZeroMask(byte* start, int length, byte targetEfficiency)
-    {
+        var minEfficiency = byte.MaxValue;
+        var maxEfficiency = byte.MinValue;
         nuint mask = 0;
         var offset = 0;
         while (offset + sizeof(ProcessorCoreRecordHeader) <= length)
@@ -84,7 +47,14 @@ internal static unsafe class PerformanceCoreAffinity
                 break;
             }
 
-            if (header->Relationship == RelationProcessorCore && header->EfficiencyClass == targetEfficiency)
+            minEfficiency = Math.Min(minEfficiency, header->EfficiencyClass);
+            if (header->EfficiencyClass > maxEfficiency)
+            {
+                maxEfficiency = header->EfficiencyClass;
+                mask = 0;
+            }
+
+            if (header->EfficiencyClass == maxEfficiency)
             {
                 var groups = (GroupAffinity*)(start + offset + sizeof(ProcessorCoreRecordHeader));
                 for (var i = 0; i < header->GroupCount; i++)
@@ -99,7 +69,7 @@ internal static unsafe class PerformanceCoreAffinity
             offset += header->Size;
         }
 
-        return mask;
+        return minEfficiency < maxEfficiency ? mask : 0;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
