@@ -16,11 +16,11 @@ internal enum SanError : byte
 
 internal static class SanParser
 {
-    internal static Move MatchMove(Position position, ReadOnlySpan<char> san, string? paramName = null)
+    internal static Move MatchMove(Position position, ReadOnlySpan<char> san)
     {
         if (!TryMatch(position, san, out var move, out var error))
         {
-            throw new ArgumentException($"SAN '{san}' {Describe(error)}.", paramName);
+            throw new FormatException($"SAN '{san}' {Describe(error)}.");
         }
 
         return move;

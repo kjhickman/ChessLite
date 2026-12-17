@@ -25,9 +25,9 @@ public class PgnInputPolicyTests
     {
         const string pgn = "[Site \"C:\\\"]\n\n*";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
-        await Assert.That(exception.Message).IsEqualTo("Invalid PGN tag '[Site \"C:\\\"]'. (Parameter 'pgn')");
+        await Assert.That(exception.Message).IsEqualTo("Invalid PGN tag '[Site \"C:\\\"]'.");
         await Assert.That(Pgn.ReadGames(new StringReader(pgn)).Single().TryParse(out _)).IsFalse();
     }
 
@@ -44,9 +44,9 @@ public class PgnInputPolicyTests
     [Test]
     public async Task Parse_LowercasePromotionWithoutEquals_ThrowsWithTheMove()
     {
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(Promotion + "1. a8q *"));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(Promotion + "1. a8q *"));
 
-        await Assert.That(exception.Message).IsEqualTo("SAN 'a8q' at ply 1 has an invalid promotion. (Parameter 'pgn')");
+        await Assert.That(exception.Message).IsEqualTo("SAN 'a8q' at ply 1 has an invalid promotion.");
     }
 
     [Test]
@@ -75,9 +75,9 @@ public class PgnInputPolicyTests
     [Arguments("1. e4 $e5 *", "Invalid PGN NAG '$e5' after ply 1.")]
     public async Task Parse_NonAsciiMoveNumbersAndMalformedNags_AreRejected(string pgn, string message)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
-        await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'pgn')");
+        await Assert.That(exception.Message).IsEqualTo(message);
     }
 
     [Test]

@@ -67,6 +67,27 @@ public class FenTests
     }
 
     [Test]
+    [Arguments("", "has an invalid piece placement")]
+    [Arguments("4k3/8/8/8/8/8/8 w - - 0 1", "has an invalid piece placement")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 x - - 0 1", "has an invalid side to move")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3", "has an invalid side to move")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w KX - 0 1", "has invalid castling rights")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w", "has invalid castling rights")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w - e9 0 1", "has an invalid en passant target")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w -", "has an invalid en passant target")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w - - x 1", "has an invalid halfmove clock")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w - - 0 0x", "has an invalid fullmove number")]
+    [Arguments("4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra", "has text after the fullmove number")]
+    public async Task Parse_WhenFenSyntaxIsInvalid_ThrowsFormatExceptionNamingTheField(string fen, string reason)
+    {
+        var exception = Assert.Throws<FormatException>(() => Fen.Parse(fen));
+        var builderException = Assert.Throws<FormatException>(() => Fen.ParseBuilder(fen));
+
+        await Assert.That(exception.Message).IsEqualTo($"FEN '{fen}' {reason}.");
+        await Assert.That(builderException.Message).IsEqualTo(exception.Message);
+    }
+
+    [Test]
     public async Task ParseBuilder_WhenPositionIsStructurallyInvalid_ReturnsDiagnosticBuilder()
     {
         const string fen = "8/8/8/8/8/8/8/8 w - - 0 1";

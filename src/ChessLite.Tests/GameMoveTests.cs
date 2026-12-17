@@ -33,21 +33,21 @@ public class GameMoveTests
     }
 
     [Test]
-    public async Task MakeSanMove_IllegalMove_ThrowsArgumentException()
+    public async Task MakeSanMove_IllegalMove_ThrowsFormatException()
     {
         var game = new Game();
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeSanMove("e5"));
+        var exception = Assert.Throws<FormatException>(() => game.MakeSanMove("e5"));
 
         await Assert.That(exception).IsNotNull();
     }
 
     [Test]
-    public async Task MakeSanMove_AmbiguousMove_ThrowsArgumentException()
+    public async Task MakeSanMove_AmbiguousMove_ThrowsFormatException()
     {
         var game = new Game(Fen.Parse("4k3/8/8/8/8/8/3N3N/4K3 w - - 0 1"));
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeSanMove("Nf3"));
+        var exception = Assert.Throws<FormatException>(() => game.MakeSanMove("Nf3"));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -76,21 +76,21 @@ public class GameMoveTests
     }
 
     [Test]
-    public async Task MakeUciMove_IllegalMove_ThrowsArgumentException()
+    public async Task MakeUciMove_IllegalMove_ThrowsFormatException()
     {
         var game = new Game();
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove("e2e5"));
+        var exception = Assert.Throws<FormatException>(() => game.MakeUciMove("e2e5"));
 
         await Assert.That(exception).IsNotNull();
     }
 
     [Test]
-    public async Task MakeUciMove_InvalidPromotionSuffix_ThrowsArgumentException()
+    public async Task MakeUciMove_InvalidPromotionSuffix_ThrowsFormatException()
     {
         var game = new Game();
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove("g1f3x"));
+        var exception = Assert.Throws<FormatException>(() => game.MakeUciMove("g1f3x"));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -100,13 +100,13 @@ public class GameMoveTests
     [Arguments("e2e9")]
     [Arguments("E2E4")]
     [Arguments("garbage")]
-    public async Task MakeUciMove_MalformedText_ThrowsArgumentException(string uci)
+    public async Task MakeUciMove_MalformedText_ThrowsFormatException(string uci)
     {
         var game = new Game();
 
-        var exception = Assert.Throws<ArgumentException>(() => game.MakeUciMove(uci));
+        var exception = Assert.Throws<FormatException>(() => game.MakeUciMove(uci));
 
-        await Assert.That(exception.ParamName).IsEqualTo("uciMove");
+        await Assert.That(exception.Message).IsEqualTo($"UCI move '{uci}' is malformed or not legal in the current position.");
     }
 
     [Test]

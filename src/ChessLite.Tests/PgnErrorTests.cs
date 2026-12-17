@@ -41,7 +41,7 @@ public class PgnErrorTests
     [Arguments("1. e4 * {unterminated", "Unterminated PGN comment '{' after ply 1.")]
     [Arguments("[Result \"2-0\"]\n\n1. e4 *", "Invalid PGN Result tag '2-0'.")]
     [Arguments("[Result \"1-0\"]\n\n1. e4 e5 0-1", "PGN Result tag '1-0' does not match the movetext result '0-1'.")]
-    [Arguments("[FEN \"not a fen\"]\n\n*", "Invalid PGN FEN tag 'not a fen'.")]
+    [Arguments("[FEN \"not a fen\"]\n\n*", "PGN FEN tag 'not a fen' has an invalid piece placement.")]
     [Arguments("[Site \"Here\" and more]\n\n1. e4 *", "Invalid PGN tag '[Site \"Here\" and more]'.")]
     [Arguments("[Event \"Cut off", "Invalid PGN tag '[Event \"Cut off'.")]
     [Arguments("[Event", "Invalid PGN tag '[Event'.")]
@@ -50,10 +50,9 @@ public class PgnErrorTests
     [Arguments("[Bad-Name \"value\"]\n\n*", "Invalid PGN header name 'Bad-Name'.")]
     public async Task Parse_MalformedPgn_ThrowsMessageNamingTheTokenAndItsPly(string pgn, string message)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
-        await Assert.That(exception.Message).IsEqualTo($"{message} (Parameter 'pgn')");
-        await Assert.That(exception.ParamName).IsEqualTo("pgn");
+        await Assert.That(exception.Message).IsEqualTo(message);
     }
 
     [Test]
@@ -66,18 +65,18 @@ public class PgnErrorTests
         var message = $"Invalid PGN NAG '{nag}' after ply 1.";
         var entry = Pgn.ReadGames(new StringReader(pgn)).Single();
 
-        var directException = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
-        var entryException = Assert.Throws<ArgumentException>(() => entry.Parse());
+        var directException = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
+        var entryException = Assert.Throws<FormatException>(() => entry.Parse());
 
-        await Assert.That(directException.Message).IsEqualTo($"{message} (Parameter 'pgn')");
+        await Assert.That(directException.Message).IsEqualTo(message);
         await Assert.That(entryException.Message).IsEqualTo(message);
         await Assert.That(entry.TryParse(out _)).IsFalse();
     }
 
     [Test]
-    public async Task Parse_UnsupportedVariant_ThrowsNotSupported()
+    public async Task Parse_UnsupportedVariant_ThrowsFormatException()
     {
-        var exception = Assert.Throws<NotSupportedException>(() => Pgn.Parse("[Variant \"Crazyhouse\"]\n\n1. e4 *"));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse("[Variant \"Crazyhouse\"]\n\n1. e4 *"));
 
         await Assert.That(exception.Message).IsEqualTo("PGN variant 'Crazyhouse' is not supported.");
     }
@@ -117,7 +116,7 @@ public class PgnErrorTests
             {
                 Pgn.Parse(MalformedGames[0]);
             }
-            catch (ArgumentException)
+            catch (FormatException)
             {
             }
         });
@@ -151,14 +150,13 @@ public class PgnErrorTests
     }
 
     [Test]
-    public async Task EntryParse_MalformedMove_ThrowsMessageWithPlyAndNoParamName()
+    public async Task EntryParse_MalformedMove_ThrowsMessageWithPly()
     {
         var entry = Pgn.ReadGames(new StringReader("[Event \"Bad\"]\n\n1. e4 e5 2. Nf9 *\n")).Single();
 
-        var exception = Assert.Throws<ArgumentException>(() => entry.Parse());
+        var exception = Assert.Throws<FormatException>(() => entry.Parse());
 
         await Assert.That(exception.Message).IsEqualTo("SAN 'Nf9' at ply 3 has no valid destination square.");
-        await Assert.That(exception.ParamName).IsNull();
     }
 
     [Test]
@@ -166,10 +164,9 @@ public class PgnErrorTests
     {
         var entry = Pgn.ReadGames(new StringReader("[Event \"Broken\" x]\n\n1. e4 *\n")).Single();
 
-        var exception = Assert.Throws<ArgumentException>(() => entry.Parse());
+        var exception = Assert.Throws<FormatException>(() => entry.Parse());
 
         await Assert.That(exception.Message).IsEqualTo("Invalid PGN tag '[Event \"Broken\" x]'.");
-        await Assert.That(exception.ParamName).IsNull();
     }
 
     [Test]
@@ -177,7 +174,7 @@ public class PgnErrorTests
     {
         var entries = Pgn.ReadGames(new StringReader("[Event \"No bracket\"\n\n[Event \"Next\"]\n\n1. e4 *\n")).ToList();
 
-        var exception = Assert.Throws<ArgumentException>(() => entries[0].Parse());
+        var exception = Assert.Throws<FormatException>(() => entries[0].Parse());
 
         await Assert.That(exception.Message).IsEqualTo("Invalid PGN tag '[Event \"No bracket\"'.");
         await Assert.That(entries[1].TryParse(out _)).IsTrue();

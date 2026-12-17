@@ -3,22 +3,54 @@ using System.Globalization;
 
 namespace ChessLite.Parsing;
 
+internal enum FenError : byte
+{
+    None,
+    PiecePlacement,
+    SideToMove,
+    CastlingRights,
+    EnPassantTarget,
+    HalfmoveClock,
+    FullmoveNumber,
+    TrailingText,
+    Operation,
+    DuplicateOpcode,
+}
+
 internal static class FenParser
 {
     private const int StandardKingFile = 4;
+
+    internal static string Describe(FenError error) => error switch
+    {
+        FenError.PiecePlacement => "has an invalid piece placement",
+        FenError.SideToMove => "has an invalid side to move",
+        FenError.CastlingRights => "has invalid castling rights",
+        FenError.EnPassantTarget => "has an invalid en passant target",
+        FenError.HalfmoveClock => "has an invalid halfmove clock",
+        FenError.FullmoveNumber => "has an invalid fullmove number",
+        FenError.TrailingText => "has text after the fullmove number",
+        FenError.Operation => "has an invalid operation",
+        FenError.DuplicateOpcode => "repeats an opcode",
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
 
     internal static bool TryParse(
         ReadOnlySpan<char> fen,
         [NotNullWhen(true)] out PositionBuilder? builder)
     {
-        builder = TryParseSetup(fen, out var setup) ? new PositionBuilder(in setup) : null;
+        builder = TryParseSetup(fen, out var setup, out _) ? new PositionBuilder(in setup) : null;
         return builder is not null;
     }
 
-    internal static bool TryParseSetup(ReadOnlySpan<char> fen, out PositionSetup setup) =>
-        TryParseBoard(fen.Trim(), out setup, out var rest) && TryParseClockFields(rest, ref setup);
+    internal static bool TryParseSetup(ReadOnlySpan<char> fen, out PositionSetup setup, out FenError error) =>
+        TryParseBoard(fen.Trim(), out setup, out var rest, out error) && TryParseClockFields(rest, ref setup, out error);
 
-    internal static bool TryParseBoard(ReadOnlySpan<char> text, out PositionSetup setup, out ReadOnlySpan<char> rest)
+    internal static bool TryParseBoard(
+        ReadOnlySpan<char> text,
+        out PositionSetup setup,
+        out ReadOnlySpan<char> rest,
+        out FenError error)
     {
         var placement = NextField(ref text);
         var activeColor = NextField(ref text);
@@ -27,29 +59,26 @@ internal static class FenParser
         rest = text;
 
         setup = new PositionSetup();
-        return !enPassantTarget.IsEmpty
-            && TryParsePiecePlacement(placement, ref setup)
-            && TryParseActiveColor(activeColor, ref setup)
-            && TryParseCastlingRights(castlingRights, ref setup)
-            && TryParseEnPassantTarget(enPassantTarget, ref setup);
+        error = !TryParsePiecePlacement(placement, ref setup) ? FenError.PiecePlacement
+            : !TryParseActiveColor(activeColor, ref setup) ? FenError.SideToMove
+            : !TryParseCastlingRights(castlingRights, ref setup) ? FenError.CastlingRights
+            : !TryParseEnPassantTarget(enPassantTarget, ref setup) ? FenError.EnPassantTarget
+            : FenError.None;
+        return error == FenError.None;
     }
 
-    internal static bool TryParseClockFields(ReadOnlySpan<char> text, ref PositionSetup setup)
+    internal static bool TryParseClockFields(ReadOnlySpan<char> text, ref PositionSetup setup, out FenError error)
     {
         var halfmoveField = NextField(ref text);
         var fullmoveField = NextField(ref text);
-        if (!text.TrimStart().IsEmpty)
-        {
-            return false;
-        }
 
         var halfmoveClock = 0;
-        if (!halfmoveField.IsEmpty && !TryParseClock(halfmoveField, out halfmoveClock))
-        {
-            return false;
-        }
         var fullmoveNumber = 1;
-        if (!fullmoveField.IsEmpty && !TryParseClock(fullmoveField, out fullmoveNumber))
+        error = !halfmoveField.IsEmpty && !TryParseClock(halfmoveField, out halfmoveClock) ? FenError.HalfmoveClock
+            : !fullmoveField.IsEmpty && !TryParseClock(fullmoveField, out fullmoveNumber) ? FenError.FullmoveNumber
+            : !text.TrimStart().IsEmpty ? FenError.TrailingText
+            : FenError.None;
+        if (error != FenError.None)
         {
             return false;
         }

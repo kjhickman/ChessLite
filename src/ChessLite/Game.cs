@@ -279,7 +279,7 @@ public class Game
     /// Parses a move in UCI notation and applies it if it is legal.
     /// </summary>
     /// <param name="uciMove">The UCI move string.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
+    /// <exception cref="FormatException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove)
     {
         MakeUciMove(uciMove, chess960: false);
@@ -293,29 +293,32 @@ public class Game
     /// <see langword="true"/> to read a castle as its king's square followed by its castling rook's square, for example
     /// <c>b1a1</c>, as <see cref="Position.TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/> describes.
     /// </param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
+    /// <exception cref="FormatException">Thrown when <paramref name="uciMove"/> is malformed or not legal in the current position.</exception>
     public void MakeUciMove(ReadOnlySpan<char> uciMove, bool chess960)
     {
         if (!Position.TryParseUciMove(uciMove, chess960, out var legalMove))
         {
-            ThrowInvalidUciMove(nameof(uciMove));
+            ThrowInvalidUciMove(uciMove);
         }
 
         MakeMoveUnchecked(legalMove);
     }
 
     [DoesNotReturn, MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ThrowInvalidUciMove(string paramName) =>
-        throw new ArgumentException("UCI move is malformed or not legal in the current position.", paramName);
+    private static void ThrowInvalidUciMove(ReadOnlySpan<char> uciMove) =>
+        throw new FormatException($"UCI move '{uciMove}' is malformed or not legal in the current position.");
 
     /// <summary>
     /// Parses a move in SAN notation and applies it if it is legal.
     /// </summary>
     /// <param name="sanMove">The SAN move string.</param>
-    /// <exception cref="ArgumentException">Thrown when the move is not legal for the current position.</exception>
+    /// <exception cref="FormatException">
+    /// Thrown when <paramref name="sanMove"/> is malformed or matches no legal move, or more than one, in the current
+    /// position. The message says which.
+    /// </exception>
     public void MakeSanMove(ReadOnlySpan<char> sanMove)
     {
-        var move = SanParser.MatchMove(Position, sanMove, nameof(sanMove));
+        var move = SanParser.MatchMove(Position, sanMove);
         MakeMoveUnchecked(move);
     }
 
@@ -355,7 +358,7 @@ public class Game
     /// </remarks>
     public bool TryResetPosition(ReadOnlySpan<char> fen)
     {
-        if (!FenParser.TryParseSetup(fen, out var setup) || !setup.TryInitialize(Position))
+        if (!FenParser.TryParseSetup(fen, out var setup, out _) || !setup.TryInitialize(Position))
         {
             return false;
         }

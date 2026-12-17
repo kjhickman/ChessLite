@@ -19,16 +19,17 @@ public static class Epd
     /// </summary>
     /// <param name="epd">One EPD line.</param>
     /// <returns>The line's position and operations.</returns>
-    /// <exception cref="ArgumentException">
+    /// <exception cref="FormatException">
     /// Thrown when the board fields or operations are invalid, an opcode repeats, or an <c>hmvc</c> or <c>fmvn</c>
-    /// operand is not an <see cref="int"/> written only with the ASCII digits <c>0</c> to <c>9</c>.
+    /// operand is not an <see cref="int"/> written only with the ASCII digits <c>0</c> to <c>9</c>. The message names
+    /// the board field, clock, or operation that failed.
     /// </exception>
     /// <exception cref="PositionValidationException">Thrown when the parsed position is not structurally playable.</exception>
     public static EpdRecord Parse(ReadOnlySpan<char> epd)
     {
-        if (!EpdParser.TryParse(epd, out var setup, out var operations))
+        if (!EpdParser.TryParse(epd, out var setup, out var operations, out var error))
         {
-            throw new ArgumentException("Invalid EPD string.", nameof(epd));
+            throw new FormatException($"EPD '{epd.Trim()}' {FenParser.Describe(error)}.");
         }
 
         return new EpdRecord(setup.Build(), operations);
@@ -42,7 +43,7 @@ public static class Epd
     /// <returns><see langword="true"/> if parsing succeeded; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> epd, [NotNullWhen(true)] out EpdRecord? record)
     {
-        if (!EpdParser.TryParse(epd, out var setup, out var operations) || !setup.TryBuild(out var position, out _))
+        if (!EpdParser.TryParse(epd, out var setup, out var operations, out _) || !setup.TryBuild(out var position, out _))
         {
             record = null;
             return false;

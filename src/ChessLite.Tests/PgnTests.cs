@@ -125,7 +125,7 @@ public class PgnTests
     {
         const string pgn = "[Variant \"Crazyhouse\"]\n\n1. e4 e5";
 
-        var exception = Assert.Throws<NotSupportedException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -172,7 +172,7 @@ public class PgnTests
     {
         const string pgn = "1. Qz4";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -182,7 +182,7 @@ public class PgnTests
     {
         const string pgn = "[Result \"1-0\"]\n\n1. e4 e5 0-1";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -192,7 +192,7 @@ public class PgnTests
     {
         const string pgn = "1. e4 1-0 1... e5";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -202,7 +202,7 @@ public class PgnTests
     {
         const string pgn = "1. e4 * {unterminated";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -340,7 +340,7 @@ public class PgnTests
     {
         const string pgn = "[Bad-Name \"value\"]\n\n*";
 
-        var exception = Assert.Throws<ArgumentException>(() => Pgn.Parse(pgn));
+        var exception = Assert.Throws<FormatException>(() => Pgn.Parse(pgn));
 
         await Assert.That(exception).IsNotNull();
     }
@@ -565,7 +565,7 @@ public class PgnTests
         var game = new Game();
         var headers = new[] { new KeyValuePair<string, string>("Variant", "Crazyhouse") };
 
-        var exception = Assert.Throws<NotSupportedException>(() => Pgn.FromGame(game, headers: headers));
+        var exception = Assert.Throws<ArgumentException>(() => Pgn.FromGame(game, headers: headers));
 
         await Assert.That(exception).IsNotNull();
     }

@@ -111,7 +111,7 @@ public class ReadGamesTests
             """;
 
         var entries = Read(pgn);
-        var exception = Assert.Throws<ArgumentException>(() => entries[0].Parse());
+        var exception = Assert.Throws<FormatException>(() => entries[0].Parse());
 
         await Assert.That(entries.Count).IsEqualTo(2);
         await Assert.That(exception).IsNotNull();
@@ -133,7 +133,7 @@ public class ReadGamesTests
             """;
 
         var entries = Read(pgn);
-        var exception = Assert.Throws<ArgumentException>(() => entries[0].Parse());
+        var exception = Assert.Throws<FormatException>(() => entries[0].Parse());
 
         await Assert.That(entries.Count).IsEqualTo(2);
         await Assert.That(exception).IsNotNull();
@@ -450,7 +450,7 @@ public class ReadGamesTests
             """;
 
         var entry = Read(pgn).Single();
-        var exception = Assert.Throws<ArgumentException>(() => entry.Parse());
+        var exception = Assert.Throws<FormatException>(() => entry.Parse());
 
         await Assert.That(entry.Headers["Event"]).IsEqualTo("First value");
         await Assert.That(exception).IsNotNull();
@@ -473,7 +473,7 @@ public class ReadGamesTests
             """;
 
         var entries = Read(pgn);
-        var exception = Assert.Throws<ArgumentException>(() => entries[0].Parse());
+        var exception = Assert.Throws<FormatException>(() => entries[0].Parse());
 
         await Assert.That(entries.Count).IsEqualTo(2);
         await Assert.That(entries[0].Headers["Event"]).IsEqualTo("Broken");
@@ -510,7 +510,7 @@ public class ReadGamesTests
             """;
 
         var entries = Read(pgn);
-        var exception = Assert.Throws<ArgumentException>(() => entries[0].Parse());
+        var exception = Assert.Throws<FormatException>(() => entries[0].Parse());
 
         await Assert.That(entries.Count).IsEqualTo(3);
         await Assert.That(exception).IsNotNull();
@@ -521,7 +521,7 @@ public class ReadGamesTests
     }
 
     [Test]
-    public async Task ReadGames_UnsupportedVariant_ListsHeaderAndParseThrowsNotSupported()
+    public async Task ReadGames_UnsupportedVariant_ListsHeaderAndParseThrowsFormatException()
     {
         const string pgn = """
             [Event "Crazyhouse"]
@@ -531,7 +531,7 @@ public class ReadGamesTests
             """;
 
         var entry = Read(pgn).Single();
-        var exception = Assert.Throws<NotSupportedException>(() => entry.Parse());
+        var exception = Assert.Throws<FormatException>(() => entry.Parse());
 
         await Assert.That(entry.Headers["Variant"]).IsEqualTo("Crazyhouse");
         await Assert.That(exception).IsNotNull();
