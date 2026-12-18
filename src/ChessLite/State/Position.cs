@@ -155,6 +155,8 @@ public sealed class Position : IEquatable<Position>
     /// while the Chess960 form always reads back as the castle. Pass it as the <c>chess960</c> argument of
     /// <see cref="Uci.Format(Move, bool)"/> and
     /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/>, or as <c>UCI_Chess960</c> to an engine.
+    /// <see cref="Pgn.FromGame"/> adds a <c>Variant "Chess960"</c> header by the same rule on the game's initial
+    /// position.
     /// </para>
     /// <para>
     /// Reads only the rights the position holds now. A side without rights counts as standard wherever its king

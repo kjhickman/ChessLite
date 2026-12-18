@@ -108,8 +108,9 @@ public static class Pgn
     /// <returns>An immutable snapshot of the game record.</returns>
     /// <remarks>
     /// When the game starts with a castling right that needs Chess960 geometry, a king off <c>e1</c> or
-    /// <c>e8</c> or a castling rook off its corner, the record gets a <c>Variant</c> header of <c>Chess960</c>
-    /// so that standard PGN readers do not misread its castles. A <c>Variant</c> header in
+    /// <c>e8</c> or a castling rook off its corner (<see cref="Position.HasChess960CastlingRights"/> of the initial
+    /// position), the record gets a <c>Variant</c> header of <c>Chess960</c> so that standard PGN readers do not
+    /// misread its castles. Rights the initial position no longer holds do not count. A <c>Variant</c> header in
     /// <paramref name="headers"/> is kept instead.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
@@ -159,7 +160,7 @@ public static class Pgn
         var recordedResult = result ?? InferResult(game);
         normalizedHeaders["Result"] = PgnResultCodec.Format(recordedResult);
 
-        if (initialPosition.CastlingLayout != CastlingLayout.Standard)
+        if (initialPosition.HasChess960CastlingRights)
         {
             normalizedHeaders.TryAdd("Variant", "Chess960");
         }
