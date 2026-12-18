@@ -34,9 +34,14 @@ internal sealed class CastlingLayout
         _rightsKept[(int)blackKing] &= ~BlackRights;
         for (var right = 0; right < RightCount; right++)
         {
-            var king = WhiteRights.ContainsAny(FlagOf(right)) ? whiteKing : blackKing;
+            var isWhite = WhiteRights.ContainsAny(FlagOf(right));
+            var king = isWhite ? whiteKing : blackKing;
             _castlePaths[right] = new CastlePath(king, rookSquares[right]);
             _rightsKept[(int)rookSquares[right]] &= ~FlagOf(right);
+            if (king != (isWhite ? StandardWhiteKing : StandardBlackKing) || rookSquares[right] != StandardRookSquares[right])
+            {
+                Chess960Rights |= FlagOf(right);
+            }
         }
 
         for (var subset = 0; subset < RightsSubsetCount; subset++)
@@ -78,6 +83,8 @@ internal sealed class CastlingLayout
 
         return isStandard ? Standard : new CastlingLayout(whiteKing, blackKing, rookSquares);
     }
+
+    internal CastlingRights Chess960Rights { get; }
 
     internal static Square FindOutermostRook(Bitboard rooks, Square king, bool kingside)
     {
