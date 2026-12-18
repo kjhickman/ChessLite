@@ -297,6 +297,17 @@ public class PgnTests
     }
 
     [Test]
+    public async Task FromGame_StartAfterEveryChess960RightWasLost_WritesNoVariant()
+    {
+        var played = new Game(Fen.Parse("r3k2r/8/8/8/8/8/8/R3K1R1 w GAha - 0 1"));
+        played.MakeUciMove("g1g2");
+
+        var record = Pgn.FromGame(new Game(played.Position));
+
+        await Assert.That(record.Headers.ContainsKey("Variant")).IsFalse();
+    }
+
+    [Test]
     public async Task Format_Chess960GameWithCastles_RoundTripsRecord()
     {
         const string input = """
