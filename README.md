@@ -147,6 +147,34 @@ using (var stream = File.OpenRead("/path/to/book.bin"))
 }
 ```
 
+`PolyglotBookBuilder` writes a book. You choose which moves go in and how much each weighs. The builder computes keys and move codes, merges transpositions, fits weights into 16 bits, and writes entries in key order.
+
+```csharp
+using ChessLite;
+using ChessLite.Parsing;
+
+var builder = new PolyglotBookBuilder();
+using var games = File.OpenText("/path/to/games.pgn");
+foreach (var entry in Pgn.ReadGames(games))
+{
+    if (!entry.TryParse(out var record))
+    {
+        continue;
+    }
+
+    // Each of the first 20 moves of each game adds 1 to that move's weight in its position
+    var game = new Game(record.InitialPosition);
+    foreach (var move in record.Mainline.Take(20))
+    {
+        builder.Add(game.Position, move);
+        game.MakeMove(move);
+    }
+}
+
+using var file = File.Create("/path/to/book.bin");
+builder.WriteTo(file);
+```
+
 ## Acknowledgments
 
 - For the inspiration to start this project, [this video](https://youtu.be/w4FFX_otR-4?si=gOWyYTxIoEBOXrBn) by [Bartek Spitza](https://github.com/bartekspitza)

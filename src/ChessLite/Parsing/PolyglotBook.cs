@@ -29,7 +29,11 @@ namespace ChessLite.Parsing;
 /// threads can look up the same object at once, but nothing may modify it during a call. Do not call
 /// <see cref="Dispose"/> while a lookup is running.
 /// </para>
+/// <para>
+/// <see cref="PolyglotBookBuilder"/> writes books.
+/// </para>
 /// </remarks>
+/// <seealso cref="PolyglotBookBuilder"/>
 public sealed unsafe class PolyglotBook : IDisposable
 {
     private const int EntrySize = Polyglot.EntrySize;

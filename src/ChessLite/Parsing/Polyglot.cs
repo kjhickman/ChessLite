@@ -124,6 +124,15 @@ public static partial class Polyglot
         return MoveGeneration.TryGetLegalMoveWithRookCastle(position, from, to, promotion, out move);
     }
 
+    internal static ushort EncodeMove(Move move)
+    {
+        var to = move.SpecialMoveType is SpecialMoveType.ShortCastle or SpecialMoveType.LongCastle
+            ? move.GetCastlingRookSquares().From
+            : move.To;
+        var promotionCode = move.PromotedPieceType == PromotedPieceType.None ? 0 : (int)move.PromotedPieceType - 1;
+        return (ushort)(promotionCode << PromotionShift | (int)move.From << FromShift | (int)to);
+    }
+
     private static int KindOf(PieceType piece) =>
         piece.IsWhite()
             ? 2 * (piece - PieceType.WhitePawn) + 1
