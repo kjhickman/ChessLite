@@ -7,8 +7,14 @@ namespace ChessLite;
 /// Creates the 960 start positions of Chess960, numbered 0 to 959 as Reinhard Scharnagl numbers their back ranks.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Number 518 is the standard back rank <c>RNBQKBNR</c>, so <c>Chess960.CreatePosition(518)</c> equals
 /// <c>new Position()</c>. Number 0 is <c>BBQNNRKR</c> and number 959 is <c>RKRNNQBB</c>.
+/// </para>
+/// <para>
+/// Whether a position castles by Chess960 rules is answered by <see cref="Position.HasChess960CastlingRights"/>, not
+/// by the number it started from: arrangement 518 castles exactly like standard chess.
+/// </para>
 /// </remarks>
 public static class Chess960
 {

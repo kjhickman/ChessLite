@@ -145,6 +145,27 @@ public sealed class Position : IEquatable<Position>
     /// </summary>
     public Square BlackQueensideRook => GetCastlingRook(CastlingRights.BlackQueenside);
 
+    /// <summary>
+    /// Gets a value indicating whether a castling right this position holds castles from Chess960 squares, with the
+    /// king of its side off <c>e1</c> or <c>e8</c> or its rook off its corner.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When <see langword="true"/>, a castle written in standard form can read back as a different move or not at all,
+    /// while the Chess960 form always reads back as the castle. Pass it as the <c>chess960</c> argument of
+    /// <see cref="Uci.Format(Move, bool)"/> and
+    /// <see cref="TryParseUciMove(ReadOnlySpan{char}, bool, out Move)"/>, or as <c>UCI_Chess960</c> to an engine.
+    /// </para>
+    /// <para>
+    /// Reads only the rights the position holds now. A side without rights counts as standard wherever its king
+    /// stands, Chess960 arrangement 518 is <see langword="false"/>, and a Chess960 game becomes
+    /// <see langword="false"/> once every right off the standard squares has been lost. Two positions that are
+    /// <see cref="Equals(Position)"/> always agree, and <see cref="Fen"/> round trips keep the answer.
+    /// </para>
+    /// <para>Does not allocate.</para>
+    /// </remarks>
+    public bool HasChess960CastlingRights => CastlingRights.ContainsAny(CastlingLayout.Chess960Rights);
+
     private Square GetCastlingRook(CastlingRights right) =>
         CastlingRights.ContainsAny(right) ? CastlingLayout.GetRookSquare(right) : Square.None;
 

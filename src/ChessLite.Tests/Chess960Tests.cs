@@ -84,6 +84,24 @@ public class Chess960Tests
         await Assert.That(mismatches).IsEmpty();
     }
 
+    [Test]
+    public async Task CreatePosition_EveryNumber_HasChess960CastlingRightsUnlessKingAndRooksStartOnStandardFiles()
+    {
+        var standardCastling = Enumerable.Range(0, Chess960.PositionCount)
+            .Where(number => !Chess960.CreatePosition(number).HasChess960CastlingRights)
+            .ToArray();
+        var kingOnEAndRooksInCorners = Enumerable.Range(0, Chess960.PositionCount)
+            .Where(number => ScharnaglRank(number) is ['R', _, _, _, 'K', _, _, 'R'])
+            .ToArray();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(standardCastling).IsEquivalentTo(kingOnEAndRooksInCorners);
+            await Assert.That(standardCastling.Length).IsEqualTo(18);
+            await Assert.That(standardCastling).Contains(414).And.Contains(518);
+        }
+    }
+
     private static string ScharnaglFen(int white, int black)
     {
         var whiteRank = ScharnaglRank(white);
