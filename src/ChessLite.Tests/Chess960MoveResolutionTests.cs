@@ -29,7 +29,7 @@ public class Chess960MoveResolutionTests
     [Arguments("4k3/8/8/8/8/8/8/R2K4 w - - 0 1", "a1")]
     public async Task TryGetLegalMove_EveryCandidateInChess960Position_MatchesTheLegalMoveItsSquaresName(string fen, string castlingRooks)
     {
-        var game = new Game(Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks)));
+        var game = new Game(Chess960Setup.BuildPosition(fen, Chess960Setup.Squares(castlingRooks)));
         var legalMoves = game.Position.GetLegalMoves().ToArray();
         var mismatches = new List<string>();
 
@@ -58,7 +58,7 @@ public class Chess960MoveResolutionTests
     [Test]
     public async Task MakeMove_PublicShortCastleWhenTheCastlingRookIsOffTheHFile_PlaysTheLegalCastle()
     {
-        var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1));
+        var game = new Game(Chess960Setup.BuildPosition("4k3/8/8/8/8/8/8/4K1R1 w - - 0 1", Square.g1));
 
         game.MakeMove(Move.CreateShortCastle(PlayerColor.White));
 
@@ -69,7 +69,7 @@ public class Chess960MoveResolutionTests
     [Test]
     public async Task MakeMove_Chess960CastleWithARookThatHasNoRight_ThrowsAndLeavesGameUnchanged()
     {
-        var game = new Game(Chess960.BuildPosition("4k3/8/8/8/8/8/8/RK5R w - - 0 1", Square.a1));
+        var game = new Game(Chess960Setup.BuildPosition("4k3/8/8/8/8/8/8/RK5R w - - 0 1", Square.a1));
         var before = Fen.Format(game.Position);
 
         var exception = Assert.Throws<ArgumentException>(() => game.MakeMove(Move.CreateCastle(Square.b1, Square.h1)));

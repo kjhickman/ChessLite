@@ -94,5 +94,5 @@ public class GetPinnedPiecesTests
     }
 
     private static Bitboard Squares(string squares) =>
-        Chess960.Squares(squares).Aggregate((Bitboard)0, (board, square) => board | Bitboard.Mask(square));
+        Chess960Setup.Squares(squares).Aggregate((Bitboard)0, (board, square) => board | Bitboard.Mask(square));
 }

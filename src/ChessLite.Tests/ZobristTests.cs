@@ -34,8 +34,8 @@ public class ZobristTests
     public async Task ZobristHash_SameRightsWithDifferentCastlingRook_Differs()
     {
         const string fen = "4k3/8/8/8/8/8/8/4K1RR w - - 0 1";
-        var outerRook = Chess960.BuildPosition(fen, Square.h1);
-        var innerRook = Chess960.BuildPosition(fen, Square.g1);
+        var outerRook = Chess960Setup.BuildPosition(fen, Square.h1);
+        var innerRook = Chess960Setup.BuildPosition(fen, Square.g1);
 
         await Assert.That(innerRook.CastlingRights).IsEqualTo(outerRook.CastlingRights);
         await Assert.That(innerRook.ZobristHash).IsNotEqualTo(outerRook.ZobristHash);
@@ -47,7 +47,7 @@ public class ZobristTests
         const string fen = "4k3/8/8/8/8/8/8/4K1RR w - - 0 1";
         var orthodox = Fen.Parse("4k3/8/8/8/8/8/8/4K1RR w K - 0 1");
 
-        var position = Chess960.BuildPosition(fen, Square.h1);
+        var position = Chess960Setup.BuildPosition(fen, Square.h1);
 
         await Assert.That(position.ZobristHash).IsEqualTo(orthodox.ZobristHash);
     }

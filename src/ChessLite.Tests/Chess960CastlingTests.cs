@@ -23,7 +23,7 @@ public class Chess960CastlingTests
         PieceType captured,
         CastlingRights expectedRights)
     {
-        var original = Chess960.BuildPosition(RightsFen, Square.b1, Square.g1, Square.b8, Square.g8);
+        var original = Chess960Setup.BuildPosition(RightsFen, Square.b1, Square.g1, Square.b8, Square.g8);
         var game = new Game(original);
         var move = captured == PieceType.None
             ? Move.CreateQuiet(from, to, piece)
@@ -42,7 +42,7 @@ public class Chess960CastlingTests
     [Test]
     public async Task CastlingRooks_AfterCastlingRookMoves_ReportOnlyTheRooksThatCanStillCastle()
     {
-        var game = new Game(Chess960.BuildPosition(RightsFen, Square.b1, Square.g1, Square.b8, Square.g8));
+        var game = new Game(Chess960Setup.BuildPosition(RightsFen, Square.b1, Square.g1, Square.b8, Square.g8));
 
         game.MakeMoveUnchecked(Move.CreateQuiet(Square.g1, Square.g4, PieceType.WhiteRook));
 
@@ -55,7 +55,7 @@ public class Chess960CastlingTests
     [Test]
     public async Task HasAnyLegalMove_WhenACastleIsTheOnlyLegalMove_ReturnsTrue()
     {
-        var game = new Game(Chess960.BuildPosition("k4r2/8/8/8/8/7p/7P/6KR w - - 0 1", Square.h1));
+        var game = new Game(Chess960Setup.BuildPosition("k4r2/8/8/8/8/7p/7P/6KR w - - 0 1", Square.h1));
 
         var legalMoves = game.Position.GetLegalMoves().ToArray();
 

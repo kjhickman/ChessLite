@@ -80,7 +80,7 @@ public class ReferenceNotationTests
 
     private static (string Pieces, string CastlingRooks, PlayerColor SideToMove, Square EnPassant,
         int HalfmoveClock, int FullmoveNumber) FenState(Position position) =>
-        (string.Join(' ', position.EnumeratePieces()), Chess960.CastlingRooks(position), position.SideToMove,
+        (string.Join(' ', position.EnumeratePieces()), Chess960Setup.CastlingRooks(position), position.SideToMove,
             position.EnPassantTarget, position.HalfmoveClock, position.FullmoveNumber);
 
     private static async Task AssertUci(Position position, Move move, NotationPly ply)

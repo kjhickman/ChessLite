@@ -22,7 +22,7 @@ public class Chess960FenTests
     {
         var position = Fen.Parse(fen);
 
-        await Assert.That(Chess960.CastlingRooks(position)).IsEqualTo(expectedRooks);
+        await Assert.That(Chess960Setup.CastlingRooks(position)).IsEqualTo(expectedRooks);
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class Chess960FenTests
         var fromXFen = Fen.Parse(xFen);
         var fromShredderFen = Fen.Parse(shredderFen);
 
-        await Assert.That(Chess960.CastlingRooks(fromXFen)).IsEqualTo(Chess960.CastlingRooks(fromShredderFen));
+        await Assert.That(Chess960Setup.CastlingRooks(fromXFen)).IsEqualTo(Chess960Setup.CastlingRooks(fromShredderFen));
         await Assert.That(fromXFen.ZobristHash).IsEqualTo(fromShredderFen.ZobristHash);
     }
 
@@ -52,7 +52,7 @@ public class Chess960FenTests
     {
         var position = Fen.Parse(fen);
 
-        await Assert.That(Chess960.CastlingRooks(position)).IsEqualTo(expectedRooks);
+        await Assert.That(Chess960Setup.CastlingRooks(position)).IsEqualTo(expectedRooks);
     }
 
     [Test]
@@ -107,7 +107,7 @@ public class Chess960FenTests
         var written = Fen.Format(game.Position);
 
         await Assert.That(CastlingField(written)).IsEqualTo(expectedRights);
-        await Assert.That(Chess960.StateOf(Fen.Parse(written))).IsEqualTo(Chess960.StateOf(game.Position));
+        await Assert.That(Chess960Setup.StateOf(Fen.Parse(written))).IsEqualTo(Chess960Setup.StateOf(game.Position));
     }
 
     [Test]
@@ -123,7 +123,7 @@ public class Chess960FenTests
         LegalMoveTree.VisitPositions(game, depth: 3, _ =>
         {
             var written = Fen.Format(game.Position);
-            if (Chess960.StateOf(Fen.Parse(written)) != Chess960.StateOf(game.Position))
+            if (Chess960Setup.StateOf(Fen.Parse(written)) != Chess960Setup.StateOf(game.Position))
             {
                 mismatches.Add(written);
             }

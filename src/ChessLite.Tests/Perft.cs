@@ -15,7 +15,7 @@ public class Perft
 
         var nodeCounts = reference.NodeCounts.Select(count => (count.Depth, ChessLite.Perft.Count(game, count.Depth))).ToArray();
 
-        await Assert.That(Chess960.StateOf(reparsed)).IsEqualTo(Chess960.StateOf(position));
+        await Assert.That(Chess960Setup.StateOf(reparsed)).IsEqualTo(Chess960Setup.StateOf(position));
         await Assert.That(nodeCounts).IsEquivalentTo(reference.NodeCounts, CollectionOrdering.Matching);
     }
 }

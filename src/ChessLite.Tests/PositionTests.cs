@@ -81,7 +81,7 @@ public class PositionTests
     [Test]
     public async Task CastlingRooks_Chess960Position_SurviveCloneAndToBuilder()
     {
-        var position = Chess960.BuildPosition("1r3kr1/8/8/8/8/8/8/R1K4R w - - 0 1", Square.a1, Square.h1, Square.b8, Square.g8);
+        var position = Chess960Setup.BuildPosition("1r3kr1/8/8/8/8/8/8/R1K4R w - - 0 1", Square.a1, Square.h1, Square.b8, Square.g8);
 
         var clone = position.Clone();
         var builder = position.ToBuilder();
