@@ -137,7 +137,7 @@ public class MoveDeltaTests
         string removed,
         string added)
     {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
+        var game = new Game(Chess960Setup.BuildPosition(fen, rook));
         var board = new IncrementalBoard(game.Position);
 
         game.MakeMoveUnchecked(Move.CreateCastle(king, rook));

@@ -22,7 +22,7 @@ public class Chess960InvariantTests
         string fen,
         string castlingRooks)
     {
-        var walk = new InvariantWalk(new Game(Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks))));
+        var walk = new InvariantWalk(new Game(Chess960Setup.BuildPosition(fen, Chess960Setup.Squares(castlingRooks))));
 
         walk.Walk(depth: 3);
 
@@ -33,7 +33,7 @@ public class Chess960InvariantTests
     [Test]
     public async Task EveryLegalMove_WhenChess960CastlesGiveCheck_KeepsThePositionConsistent()
     {
-        var position = Chess960.BuildPosition("r1k4r/8/8/8/8/8/8/R2K3R b - - 0 1", Square.a1, Square.h1, Square.a8, Square.h8);
+        var position = Chess960Setup.BuildPosition("r1k4r/8/8/8/8/8/8/R2K3R b - - 0 1", Square.a1, Square.h1, Square.a8, Square.h8);
         var walk = new InvariantWalk(new Game(position));
 
         walk.Walk(depth: 3);

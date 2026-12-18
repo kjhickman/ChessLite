@@ -18,7 +18,7 @@ public class Chess960SanTests
         string expectedKingStep,
         string expectedCastle)
     {
-        var position = Chess960.BuildPosition(fen, rook);
+        var position = Chess960Setup.BuildPosition(fen, rook);
 
         var kingStep = San.Format(position, Move.CreateQuiet(from, to, king));
         var castle = San.Format(position, Move.CreateCastle(from, rook));
@@ -41,7 +41,7 @@ public class Chess960SanTests
     [Arguments("4k3/8/8/8/8/8/8/5K1R w - - 0 1", "h1")]
     public async Task MakeSanMove_SanOfEveryLegalMoveInChess960Position_PlaysThatMove(string fen, string castlingRooks)
     {
-        var position = Chess960.BuildPosition(fen, Chess960.Squares(castlingRooks));
+        var position = Chess960Setup.BuildPosition(fen, Chess960Setup.Squares(castlingRooks));
         var legalMoves = position.GetLegalMoves().ToArray();
         var mismatches = new List<string>();
 

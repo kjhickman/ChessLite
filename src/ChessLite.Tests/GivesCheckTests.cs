@@ -76,7 +76,7 @@ public class GivesCheckTests
         Square rook,
         bool expected)
     {
-        var game = new Game(Chess960.BuildPosition(fen, rook));
+        var game = new Game(Chess960Setup.BuildPosition(fen, rook));
         var castle = Move.CreateCastle(king, rook);
 
         var givesCheck = game.Position.GivesCheck(castle);

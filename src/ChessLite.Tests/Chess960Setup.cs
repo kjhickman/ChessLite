@@ -2,7 +2,7 @@ using ChessLite.Parsing;
 
 namespace ChessLite.Tests;
 
-internal static class Chess960
+internal static class Chess960Setup
 {
     internal static Square[] Squares(string names)
     {

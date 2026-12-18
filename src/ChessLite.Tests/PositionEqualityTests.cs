@@ -81,14 +81,14 @@ public class PositionEqualityTests
         string expectedRooks)
     {
         var game = new Game(Fen.Parse(Chess960InnerRooks));
-        var startingRooks = Chess960.CastlingRooks(game.Position);
+        var startingRooks = Chess960Setup.CastlingRooks(game.Position);
         foreach (var move in moves.Split(' '))
         {
             game.MakeUciMove(move, chess960: true);
         }
 
         await Assert.That(startingRooks).IsEqualTo("g1 b1 g8 b8");
-        await Assert.That(Chess960.CastlingRooks(game.Position)).IsEqualTo(expectedRooks);
+        await Assert.That(Chess960Setup.CastlingRooks(game.Position)).IsEqualTo(expectedRooks);
         await Assert.That(game.Position.Equals(Fen.Parse(Fen.Format(game.Position)))).IsTrue();
     }
 
