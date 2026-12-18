@@ -32,23 +32,42 @@ internal struct PositionSetup
         FullmoveNumber = 1;
     }
 
-    internal static PositionSetup CreateInitial()
-    {
-        ReadOnlySpan<PieceKind> backRank =
-        [
-            PieceKind.Rook, PieceKind.Knight, PieceKind.Bishop, PieceKind.Queen,
-            PieceKind.King, PieceKind.Bishop, PieceKind.Knight, PieceKind.Rook,
-        ];
-        var setup = new PositionSetup { CastlingRights = CastlingLayout.AllRights };
-        for (var file = 0; file < backRank.Length; file++)
-        {
-            setup.Pieces[PieceType.Of(PlayerColor.White, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(0, file));
-            setup.Pieces[PieceType.Of(PlayerColor.Black, backRank[file])] |= Bitboard.Mask(SquareExtensions.FromRankFile(7, file));
-        }
+    private static ReadOnlySpan<PieceKind> StandardBackRank =>
+    [
+        PieceKind.Rook, PieceKind.Knight, PieceKind.Bishop, PieceKind.Queen,
+        PieceKind.King, PieceKind.Bishop, PieceKind.Knight, PieceKind.Rook,
+    ];
 
+    internal static PositionSetup CreateInitial() => CreateStart(StandardBackRank, StandardBackRank);
+
+    internal static PositionSetup CreateStart(ReadOnlySpan<PieceKind> whiteBackRank, ReadOnlySpan<PieceKind> blackBackRank)
+    {
+        var setup = new PositionSetup { CastlingRights = CastlingLayout.AllRights };
+        setup.PlaceBackRank(PlayerColor.White, whiteBackRank);
+        setup.PlaceBackRank(PlayerColor.Black, blackBackRank);
         setup.Pieces[PieceType.WhitePawn] = Constants.Rank2;
         setup.Pieces[PieceType.BlackPawn] = Constants.Rank7;
         return setup;
+    }
+
+    private void PlaceBackRank(PlayerColor color, ReadOnlySpan<PieceKind> backRank)
+    {
+        var rank = color == PlayerColor.White ? 0 : 7;
+        var kingside = color == PlayerColor.White ? CastlingRights.WhiteKingside : CastlingRights.BlackKingside;
+        var rookRight = color == PlayerColor.White ? CastlingRights.WhiteQueenside : CastlingRights.BlackQueenside;
+        for (var file = 0; file < backRank.Length; file++)
+        {
+            var square = SquareExtensions.FromRankFile(rank, file);
+            Pieces[PieceType.Of(color, backRank[file])] |= Bitboard.Mask(square);
+            if (backRank[file] == PieceKind.King)
+            {
+                rookRight = kingside;
+            }
+            else if (backRank[file] == PieceKind.Rook)
+            {
+                SetCastlingRook(rookRight, square);
+            }
+        }
     }
 
     internal void SetCastlingRook(CastlingRights right, Square rook)
