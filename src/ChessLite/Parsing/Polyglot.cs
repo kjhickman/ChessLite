@@ -8,6 +8,8 @@ namespace ChessLite.Parsing;
 /// </remarks>
 public static partial class Polyglot
 {
+    internal const int EntrySize = 16;
+
     private const int SquareCount = 64;
     private const int CastlingOffset = 768;
     private const int EnPassantOffset = 772;

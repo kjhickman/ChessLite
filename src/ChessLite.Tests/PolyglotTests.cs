@@ -1,4 +1,5 @@
 using ChessLite.Parsing;
+using static ChessLite.Tests.PolyglotBytes;
 
 namespace ChessLite.Tests;
 
@@ -145,13 +146,5 @@ public class PolyglotTests
         }
 
         return found;
-    }
-
-    private static ushort Encode(string uci)
-    {
-        var from = Enum.Parse<Square>(uci[..2]);
-        var to = Enum.Parse<Square>(uci[2..4]);
-        var promotion = uci.Length == 5 ? "nbrq".IndexOf(uci[4]) + 1 : 0;
-        return (ushort)(promotion << 12 | (int)from << 6 | (int)to);
     }
 }
