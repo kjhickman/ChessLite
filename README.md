@@ -123,7 +123,7 @@ if (tables.TryProbeRoot(game, useRule50: true, rootMoves, out var rootMoveCount,
 
 ## Polyglot Opening Books
 
-`PolyglotBook` reads the moves a Polyglot opening book (`.bin`) stores for a position.
+`PolyglotBook` reads the moves a Polyglot opening book (`.bin`) stores for a position. `PolyglotBook.Open` memory-maps the file and keeps it mapped until `Dispose`. `PolyglotBook.Load` reads a whole book from a stream, rejects one that is not sorted by key, and holds no file, so the file can be replaced while the book is in use and the book needs no disposal.
 
 ```csharp
 using ChessLite;
@@ -137,6 +137,13 @@ var entryCount = book.WriteEntries(new Game().Position, entries);
 foreach (var entry in entries[..entryCount])
 {
     Console.WriteLine($"{entry.Move} {entry.Weight}");
+}
+
+// Or read the whole book into memory
+PolyglotBook loaded;
+using (var stream = File.OpenRead("/path/to/book.bin"))
+{
+    loaded = PolyglotBook.Load(stream);
 }
 ```
 

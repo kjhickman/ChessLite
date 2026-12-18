@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using BenchmarkDotNet.Attributes;
 using ChessLite.Parsing;
 
@@ -6,10 +5,6 @@ namespace ChessLite.Benchmarks;
 
 public class PolyglotBookBenchmarks
 {
-    private const int EntrySize = 16;
-    private const int FillerEntryCount = 1 << 20;
-    private const int FillerSeed = 100;
-
     public static IEnumerable<BookScenario> BookScenarios =>
     [
         new BookScenario("StartingPosition", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", EntryCount: 5),
@@ -17,8 +12,17 @@ public class PolyglotBookBenchmarks
         new BookScenario("NotInBook", "rnbqkbnr/pppppppp/8/8/8/P7/1PPPPPPP/RNBQKBNR b KQkq - 0 1", EntryCount: 0),
     ];
 
+    public enum BookFactory
+    {
+        Open,
+        Load,
+    }
+
     [ParamsSource(nameof(BookScenarios))]
     public BookScenario Scenario { get; set; } = null!;
+
+    [Params(BookFactory.Open, BookFactory.Load)]
+    public BookFactory Factory { get; set; }
 
     private readonly PolyglotEntry[] _entries = new PolyglotEntry[Move.MaxLegalMoves];
     private string _bookPath = null!;
@@ -29,8 +33,8 @@ public class PolyglotBookBenchmarks
     public void Setup()
     {
         _bookPath = Path.GetTempFileName();
-        File.WriteAllBytes(_bookPath, ReferenceBookAmongFillerEntries());
-        _book = PolyglotBook.Open(_bookPath);
+        File.WriteAllBytes(_bookPath, SampleBooks.ReferenceBookAmongFillerEntries());
+        _book = Factory == BookFactory.Open ? PolyglotBook.Open(_bookPath) : LoadBook(_bookPath);
         _position = Fen.Parse(Scenario.Fen);
         var count = _book.WriteEntries(_position, _entries);
         if (count != Scenario.EntryCount)
@@ -52,17 +56,10 @@ public class PolyglotBookBenchmarks
         return _book.WriteEntries(_position, _entries);
     }
 
-    private static byte[] ReferenceBookAmongFillerEntries()
+    private static PolyglotBook LoadBook(string path)
     {
-        var reference = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestData", "Polyglot", "reference.bin"));
-        var book = new byte[reference.Length + FillerEntryCount * EntrySize];
-        reference.CopyTo(book, 0);
-        new Random(FillerSeed).NextBytes(book.AsSpan(reference.Length));
-        return book
-            .Chunk(EntrySize)
-            .OrderBy(entry => BinaryPrimitives.ReadUInt64BigEndian(entry))
-            .SelectMany(entry => entry)
-            .ToArray();
+        using var stream = File.OpenRead(path);
+        return PolyglotBook.Load(stream);
     }
 
     public sealed record BookScenario(string Label, string Fen, int EntryCount) : Scenario(Label);
