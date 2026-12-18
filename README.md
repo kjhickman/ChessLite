@@ -82,6 +82,14 @@ foreach (var move in chess960Game.Position.GetLegalMoves())
 {
     Console.WriteLine(Uci.Format(move, chess960: true));
 }
+
+// Start from a Chess960 position by Scharnagl number, where 518 is the standard position,
+// or give each side its own number for Double Chess960
+var numbered960Game = new Game(Chess960.CreatePosition(Random.Shared.Next(Chess960.PositionCount)));
+var double960Position = Chess960.CreatePosition(white: 0, black: 959);
+
+// Whether a castling right still held needs Chess960 notation, for example to set UCI_Chess960
+bool needsChess960Notation = numbered960Game.Position.HasChess960CastlingRights;
 ```
 
 ## Syzygy Tablebases
