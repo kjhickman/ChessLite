@@ -1,18 +1,18 @@
 ```
 
-BenchmarkDotNet v0.16.0-preview.2, Linux NixOS 27.05 (Axolotl)
-Intel Core i9-14900KF 3.19GHz, 1 CPU, 32 logical and 16 physical cores
-Memory: 62.65 GB Total, 55.94 GB Available
+BenchmarkDotNet v0.16.0-preview.2, macOS Tahoe 26.7.3 (25G342) [Darwin 25.6.0]
+Apple M1 Pro, 1 CPU, 8 logical and 8 physical cores
+Memory: 16 GB Total, 0.4 GB Available
 .NET SDK 11.0.100
-  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
-  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
+  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
+  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
 
 IterationTime=250ms  MaxIterationCount=30  
 
 ```
 | Method       | Scenario             | Mean     | Error     | StdDev    | Allocated |
 |------------- |--------------------- |---------:|----------:|----------:|----------:|
-| **IsSearchDraw** | **FiftyMoveClaimable**   | **4.385 ns** | **0.0408 ns** | **0.0361 ns** |         **-** |
-| **IsSearchDraw** | **InsufficientMaterial** | **1.944 ns** | **0.0151 ns** | **0.0141 ns** |         **-** |
-| **IsSearchDraw** | **Midgame**              | **1.721 ns** | **0.0169 ns** | **0.0158 ns** |         **-** |
-| **IsSearchDraw** | **ThreefoldRepetition**  | **3.412 ns** | **0.0287 ns** | **0.0255 ns** |         **-** |
+| **IsSearchDraw** | **FiftyMoveClaimable**   | **6.046 ns** | **0.0509 ns** | **0.0476 ns** |         **-** |
+| **IsSearchDraw** | **InsufficientMaterial** | **2.556 ns** | **0.0090 ns** | **0.0080 ns** |         **-** |
+| **IsSearchDraw** | **Midgame**              | **2.901 ns** | **0.0106 ns** | **0.0099 ns** |         **-** |
+| **IsSearchDraw** | **ThreefoldRepetition**  | **4.412 ns** | **0.0138 ns** | **0.0122 ns** |         **-** |

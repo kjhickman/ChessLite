@@ -1,20 +1,20 @@
 ```
 
-BenchmarkDotNet v0.16.0-preview.2, Linux NixOS 27.05 (Axolotl)
-Intel Core i9-14900KF 3.19GHz, 1 CPU, 32 logical and 16 physical cores
-Memory: 62.65 GB Total, 55.94 GB Available
+BenchmarkDotNet v0.16.0-preview.2, macOS Tahoe 26.7.3 (25G342) [Darwin 25.6.0]
+Apple M1 Pro, 1 CPU, 8 logical and 8 physical cores
+Memory: 16 GB Total, 0.4 GB Available
 .NET SDK 11.0.100
-  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
-  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
+  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
+  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
 
 IterationTime=250ms  MaxIterationCount=30  
 
 ```
 | Method   | Scenario          | Mean      | Error    | StdDev   | Gen0   | Allocated |
 |--------- |------------------ |----------:|---------:|---------:|-------:|----------:|
-| **ParseFen** | **ComplexMiddlegame** | **234.11 ns** | **5.499 ns** | **8.231 ns** | **0.0246** |     **472 B** |
-| **ParseFen** | **MalformedRank**     |  **68.21 ns** | **0.638 ns** | **0.565 ns** |      **-** |         **-** |
-| **ParseFen** | **MissingKing**       | **106.57 ns** | **1.278 ns** | **1.133 ns** |      **-** |         **-** |
-| **ParseFen** | **SimpleEndgame**     | **149.45 ns** | **2.088 ns** | **1.953 ns** | **0.0250** |     **472 B** |
-| **ParseFen** | **StartingPosition**  | **213.45 ns** | **3.659 ns** | **3.423 ns** | **0.0244** |     **472 B** |
-| **ParseFen** | **WithEnPassant**     | **221.48 ns** | **3.529 ns** | **3.301 ns** | **0.0243** |     **472 B** |
+| **ParseFen** | **ComplexMiddlegame** | **262.04 ns** | **2.547 ns** | **2.127 ns** | **0.0749** |     **472 B** |
+| **ParseFen** | **MalformedRank**     |  **92.54 ns** | **0.708 ns** | **0.662 ns** |      **-** |         **-** |
+| **ParseFen** | **MissingKing**       | **144.50 ns** | **1.611 ns** | **1.345 ns** |      **-** |         **-** |
+| **ParseFen** | **SimpleEndgame**     | **160.82 ns** | **1.897 ns** | **1.775 ns** | **0.0747** |     **472 B** |
+| **ParseFen** | **StartingPosition**  | **245.66 ns** | **1.717 ns** | **1.434 ns** | **0.0751** |     **472 B** |
+| **ParseFen** | **WithEnPassant**     | **277.58 ns** | **5.500 ns** | **6.755 ns** | **0.0743** |     **472 B** |

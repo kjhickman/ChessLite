@@ -1,17 +1,17 @@
 ```
 
-BenchmarkDotNet v0.16.0-preview.2, Linux NixOS 27.05 (Axolotl)
-Intel Core i9-14900KF 3.19GHz, 1 CPU, 32 logical and 16 physical cores
-Memory: 62.65 GB Total, 55.94 GB Available
+BenchmarkDotNet v0.16.0-preview.2, macOS Tahoe 26.7.3 (25G342) [Darwin 25.6.0]
+Apple M1 Pro, 1 CPU, 8 logical and 8 physical cores
+Memory: 16 GB Total, 0.4 GB Available
 .NET SDK 11.0.100
-  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
-  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v3
+  [Host]     : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
+  Job-DLCUZX : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
 
 IterationTime=250ms  MaxIterationCount=30  
 
 ```
 | Method   | Scenario          | Mean      | Error    | StdDev   | Gen0   | Allocated |
 |--------- |------------------ |----------:|---------:|---------:|-------:|----------:|
-| **WriteFen** | **ComplexMiddlegame** | **103.37 ns** | **1.902 ns** | **1.779 ns** | **0.0085** |     **160 B** |
-| **WriteFen** | **SimpleEndgame**     |  **62.97 ns** | **0.878 ns** | **0.821 ns** | **0.0055** |     **104 B** |
-| **WriteFen** | **StartingPosition**  |  **75.34 ns** | **0.896 ns** | **0.794 ns** | **0.0071** |     **136 B** |
+| **WriteFen** | **ComplexMiddlegame** | **101.18 ns** | **1.714 ns** | **1.604 ns** | **0.0255** |     **160 B** |
+| **WriteFen** | **SimpleEndgame**     |  **70.43 ns** | **0.601 ns** | **0.533 ns** | **0.0163** |     **104 B** |
+| **WriteFen** | **StartingPosition**  |  **90.13 ns** | **0.283 ns** | **0.251 ns** | **0.0214** |     **136 B** |
