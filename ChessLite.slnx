@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="src/ChessLite.Benchmarks/ChessLite.Benchmarks.csproj" />
   <Project Path="src/ChessLite.Tests/ChessLite.Tests.csproj" />
+  <Project Path="src/ChessLite.Uci.Tests/ChessLite.Uci.Tests.csproj" />
+  <Project Path="src/ChessLite.Uci/ChessLite.Uci.csproj" />
   <Project Path="src/ChessLite/ChessLite.csproj" />
 </Solution>
