@@ -25,7 +25,7 @@ public abstract record UciMessage
     /// </returns>
     /// <remarks>
     /// Only the first word can name the message, and names are read in lower case only. Engines also print banners and debug
-    /// text, and a <c>bestmove</c> inside a sentence is not a message.
+    /// text, so skipping words as <see cref="UciCommand.TryParse"/> does would find a <c>bestmove</c> inside a sentence.
     /// </remarks>
     public static bool TryParse(ReadOnlySpan<char> line, [NotNullWhen(true)] out UciMessage? message)
     {
@@ -85,7 +85,7 @@ public abstract record UciMessage
         private protected override string Write() => "uciok";
     }
 
-    /// <summary><c>readyok</c>: the answer to <c>isready</c>.</summary>
+    /// <summary><c>readyok</c>: the answer to <see cref="UciCommand.IsReady"/>.</summary>
     public sealed record ReadyOk : UciMessage
     {
         private protected override string Write() => "readyok";

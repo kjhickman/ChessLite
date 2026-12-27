@@ -17,7 +17,9 @@ public abstract record UciOption : UciMessage
     /// <summary>The option's name. It may hold spaces, and is read with one space between its words.</summary>
     public string Name { get; init; }
 
-    /// <summary>The default as <c>setoption</c> would set it, or <see langword="null"/> for a <see cref="Button"/>.</summary>
+    /// <summary>
+    /// The default as <see cref="UciCommand.SetOption"/> would set it, or <see langword="null"/> for a <see cref="Button"/>.
+    /// </summary>
     public abstract string? DefaultText { get; }
 
     /// <summary>Whether <paramref name="name"/> names this option. UCI compares option names in any case.</summary>
@@ -25,7 +27,7 @@ public abstract record UciOption : UciMessage
     /// <returns><see langword="true"/> if it names this option. Otherwise, <see langword="false"/>.</returns>
     public bool Matches(string name) => string.Equals(Name, name, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Checks a text a user gave for this option and returns it as <c>setoption</c> sets it.</summary>
+    /// <summary>Checks a text a user gave for this option and returns it as <see cref="UciCommand.SetOption"/> sets it.</summary>
     /// <param name="text">The text to check. Text with a line break is refused.</param>
     /// <param name="value">
     /// <c>true</c> or <c>false</c> for a <see cref="Check"/>, a number in invariant digits for a <see cref="Spin"/>, a choice
