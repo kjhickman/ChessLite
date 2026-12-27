@@ -69,12 +69,38 @@ public class PolyglotTests
     }
 
     [Test]
-    public async Task TryDecodeMove_KingOntoCastlingDestination_ReturnsFalseAndNullMove()
+    [Arguments("w", "e1g1", Square.e1, Square.h1)]
+    [Arguments("w", "e1c1", Square.e1, Square.a1)]
+    [Arguments("b", "e8g8", Square.e8, Square.h8)]
+    [Arguments("b", "e8c8", Square.e8, Square.a8)]
+    public async Task TryDecodeMove_KingOntoCastlingDestination_ReturnsCastle(string side, string bookMove, Square king, Square rook)
     {
-        var decoded = Polyglot.TryDecodeMove(Fen.Parse(OrthodoxRooks), Encode("e1g1"), out var move);
+        var position = Fen.Parse($"r3k2r/8/8/8/8/8/8/R3K2R {side} KQkq - 0 1");
+
+        var decoded = Polyglot.TryDecodeMove(position, Encode(bookMove), out var move);
+
+        await Assert.That(decoded).IsTrue();
+        await Assert.That(move).IsEqualTo(Move.CreateCastle(king, rook));
+    }
+
+    [Test]
+    [Arguments("NoCastlingRight", "4k3/8/8/8/8/8/8/4K2R w - - 0 1")]
+    [Arguments("ThroughCheck", "4kr2/8/8/8/8/8/8/4K2R w K - 0 1")]
+    public async Task TryDecodeMove_KingOntoDestinationOfIllegalCastle_ReturnsFalseAndNullMove(string _, string fen)
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse(fen), Encode("e1g1"), out var move);
 
         await Assert.That(decoded).IsFalse();
         await Assert.That(move).IsEqualTo(Move.NullMove);
+    }
+
+    [Test]
+    public async Task TryDecodeMove_KingOneSquareFromCastlingDestination_ReturnsKingMove()
+    {
+        var decoded = Polyglot.TryDecodeMove(Fen.Parse("1k6/8/8/8/8/8/8/5K1R w H - 0 1"), Encode("f1g1"), out var move);
+
+        await Assert.That(decoded).IsTrue();
+        await Assert.That(move.SpecialMoveType).IsEqualTo(SpecialMoveType.None);
     }
 
     [Test]
@@ -131,7 +157,7 @@ public class PolyglotTests
         var allocated = Allocations.FewestBytesPerRun(callsPerRun: 1_000, () => found = CountDecodedMoves(position, bookMoves));
 
         await Assert.That(allocated).IsEqualTo(0);
-        await Assert.That(found).IsEqualTo(2);
+        await Assert.That(found).IsEqualTo(3);
     }
 
     private static int CountDecodedMoves(Position position, ushort[] bookMoves)
