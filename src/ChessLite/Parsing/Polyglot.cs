@@ -103,10 +103,14 @@ public static partial class Polyglot
     /// Does not allocate and does not throw.
     /// </para>
     /// <para>
-    /// A castle is stored as the king moving onto its castling rook's square, for example <c>e1h1</c> for an orthodox
-    /// kingside castle or <c>b1a1</c> for a Chess960 king on b1 castling with the rook on a1, as
+    /// The format stores a castle as the king moving onto its castling rook's square, for example <c>e1h1</c> for an
+    /// orthodox kingside castle or <c>b1a1</c> for a Chess960 king on b1 castling with the rook on a1, as
     /// <see cref="Uci.Format(Move, bool)"/> writes it in Chess960 form. A castle stored as the king's destination, such as
-    /// <c>e1g1</c> with the rook on h1, does not match. Neither does a move with bit 15 set or a promotion field above 4.
+    /// <c>e1g1</c> with the rook on h1, matches too when the king moves at least two squares. A castle that moves the king
+    /// one square or none matches only as the king moving onto the rook's square.
+    /// </para>
+    /// <para>
+    /// A move with bit 15 set or a promotion field above 4 does not match.
     /// </para>
     /// </remarks>
     public static bool TryDecodeMove(Position position, ushort bookMove, out Move move)
@@ -121,7 +125,8 @@ public static partial class Polyglot
         var to = (Square)(bookMove & SquareMask);
         var from = (Square)((bookMove >> FromShift) & SquareMask);
         var promotion = promotionCode == 0 ? PromotedPieceType.None : (PromotedPieceType)(promotionCode + 1);
-        return MoveGeneration.TryGetLegalMoveWithRookCastle(position, from, to, promotion, out move);
+        return MoveGeneration.TryGetLegalMoveWithRookCastle(position, from, to, promotion, out move)
+            || position.TryGetLegalMove(from, to, promotion, out move);
     }
 
     internal static ushort EncodeMove(Move move)
