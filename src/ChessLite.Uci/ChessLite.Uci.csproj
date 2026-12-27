@@ -7,7 +7,23 @@
     <LangVersion>latest</LangVersion>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <Authors>Kyle Hickman</Authors>
+    <Description>Reads and writes the Universal Chess Interface (UCI), for chess engines and the programs that run them.</Description>
+    <PackageTags>chess;chess-engine;uci;chess960</PackageTags>
+    <Copyright>Copyright © Kyle Hickman</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/kjhickman/ChessLite</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/kjhickman/ChessLite.git</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <IncludeSymbols>true</IncludeSymbols>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../ChessLite/ChessLite.csproj" />

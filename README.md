@@ -175,6 +175,14 @@ using var file = File.Create("/path/to/book.bin");
 builder.WriteTo(file);
 ```
 
+## UCI Engines and GUIs
+
+The [ChessLite.Uci](https://www.nuget.org/packages/ChessLite.Uci) package reads and writes UCI commands and messages, such as `position`, `go`, `info` and `bestmove`. Its [README](https://github.com/kjhickman/ChessLite/blob/main/src/ChessLite.Uci/README.md) shows a GUI and an engine.
+
+```sh
+dotnet add package ChessLite.Uci --prerelease
+```
+
 ## Acknowledgments
 
 - For the inspiration to start this project, [this video](https://youtu.be/w4FFX_otR-4?si=gOWyYTxIoEBOXrBn) by [Bartek Spitza](https://github.com/bartekspitza)

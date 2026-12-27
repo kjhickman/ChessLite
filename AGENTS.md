@@ -16,8 +16,12 @@ src/
 │   ├── Primitives/         # Core types (Bitboard, Square, PieceType, etc.)
 │   └── State/              # Position and Zobrist hashing
 ├── ChessLite.Tests/        # TUnit test suite (.NET 10.0)
+├── ChessLite.Uci/          # UCI commands and messages, a second NuGet package that references ChessLite
+├── ChessLite.Uci.Tests/    # TUnit test suite for ChessLite.Uci
 └── ChessLite.Benchmarks/   # BenchmarkDotNet performance tests
 ```
+
+`publish.yml` packs `ChessLite` and `ChessLite.Uci` at the same version. Inside `namespace ChessLite.*`, the namespace `ChessLite.Uci` hides the class `ChessLite.Parsing.Uci`, so `ChessLite.Tests` and `ChessLite.Benchmarks` must not reference `ChessLite.Uci`.
 
 **Key architectural patterns**:
 
@@ -72,6 +76,7 @@ Tests run on Microsoft.Testing.Platform (see `global.json`), so VSTest's `--filt
 - A parameterized test matches by method name and runs every argument case. `/*/*/*/WriteLegalMoves_WhenSpanIsTooShort_ThrowsWithoutWritingPastEnd` runs all eight FENs.
 - In an OR group, give each alternative a `*`. `(FenTests)|(GenerateLegalMovesTests)` matches nothing on TUnit 1.12.
 - There is no way to exclude a class by path. The everything-except-Perft filter works only because `Perft` is the one class whose name does not end in `Tests`.
+- A filter that matches tests in only one of the two test projects passes, and the other project prints `Zero tests ran`. Add `--project src/ChessLite.Tests` or `--project src/ChessLite.Uci.Tests` to run one project.
 - A filter that matches nothing exits with code 8 and prints `Zero tests ran`. `--list-tests` ignores the filter, so check the `total:` line of a real run instead.
 
 ### Code Conventions
