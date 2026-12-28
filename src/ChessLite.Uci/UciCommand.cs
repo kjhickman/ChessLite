@@ -213,7 +213,7 @@ public abstract record UciCommand
             }
 
             var text = words.TextUntil(static word => Is(word, "moves"));
-            var setup = new LineWriter(hasFen ? $"fen {text}" : "startpos").Flag("moves", !words.IsAtEnd);
+            var setup = new LineWriter(hasFen ? $"fen {text}".TrimEnd() : "startpos").Flag("moves", !words.IsAtEnd);
             words.Next();
             while (!words.IsAtEnd)
             {

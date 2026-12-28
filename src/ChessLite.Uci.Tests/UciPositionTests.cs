@@ -65,6 +65,8 @@ public class UciPositionTests
     [Arguments("position  startpos please\tmoves  e2e4   e7e5", "position startpos moves e2e4 e7e5")]
     [Arguments("position FEN  " + KingsAndPawn + "  Moves e8d7", "position fen " + KingsAndPawn + " moves e8d7")]
     [Arguments("position startpos moves E7E9x", "position startpos moves E7E9x")]
+    [Arguments("position fen moves e2e4", "position fen moves e2e4")]
+    [Arguments("position fen moves", "position fen moves")]
     public async Task ToString_LineRead_WritesTheNamesAsUciDoesAndTheMovesAsSent(string line, string expected)
     {
         await Assert.That(Read(line).ToString()).IsEqualTo(expected);
