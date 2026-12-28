@@ -11,7 +11,7 @@ internal readonly struct LineWriter(string start)
 
     private readonly StringBuilder _line = new(start, UsualLength);
 
-    public LineWriter Word(string word)
+    public LineWriter Word(ReadOnlySpan<char> word)
     {
         _line.Append(' ').Append(word);
         return this;

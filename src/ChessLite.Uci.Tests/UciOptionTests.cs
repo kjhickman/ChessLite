@@ -37,6 +37,38 @@ public class UciOptionTests
     }
 
     [Test]
+    public async Task TryParse_ComboChoicesNamedLikeLimits_AreChoices()
+    {
+        var combo = (UciOption.Combo)Read("option name Depth Mode type combo default avg var min var avg var max depth")!;
+
+        await Assert.That(combo.Default).IsEqualTo("avg");
+        await Assert.That(combo.Choices).IsEquivalentTo(["min", "avg", "max depth"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task TryParse_ComboChoiceWithNoText_IsSkipped()
+    {
+        var combo = (UciOption.Combo)Read("option name Style type combo default Solid var var Solid var")!;
+
+        await Assert.That(combo.Choices).IsEquivalentTo(["Solid"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("option name Hash type spin default 16 default lots min 1 max 1024")]
+    [Arguments("option name Hash type spin default 16 min 1 max 1024 default 99999999999999999999")]
+    [Arguments("option name Hash type spin default 16 min 1 min low max 1024 max")]
+    public async Task TryParse_SpinNumberRepeatedUnreadably_KeepsTheEarlierNumber(string line)
+    {
+        await Assert.That(Read(line)).IsEqualTo(new UciOption.Spin("Hash", 16, 1, 1024));
+    }
+
+    [Test]
+    public async Task TryParse_CheckDefaultRepeatedUnreadably_KeepsTheEarlierDefault()
+    {
+        await Assert.That(Read("option name Ponder type check default true default maybe")).IsEqualTo(new UciOption.Check("Ponder", true));
+    }
+
+    [Test]
     [Arguments("option name Hash type spin default 2048 min 1 max 1024")]
     [Arguments("option name Hash type spin default 5 min 9 max 3")]
     [Arguments("option name Style type combo default Wild var Solid var Normal")]
@@ -59,6 +91,7 @@ public class UciOptionTests
     [Arguments("option name Ponder type check")]
     [Arguments("option name Style type combo var Solid")]
     [Arguments("option name Style type combo default Solid")]
+    [Arguments("option name Style type combo default Solid var")]
     public async Task TryParse_DeclarationThatLacksSomething_ReturnsFalse(string line)
     {
         await Assert.That(UciMessage.TryParse(line, out _)).IsFalse();
@@ -149,6 +182,12 @@ public class UciOptionTests
             await Assert.That(Accepted(Ponder, $"true{lineBreak}")).IsNull();
             await Assert.That(Accepted(broken, $"Very{lineBreak}Risky")).IsNull();
         }
+    }
+
+    [Test]
+    public async Task TryAccept_Null_Throws()
+    {
+        await Assert.That(() => Book.TryAccept(null!, out _)).Throws<ArgumentNullException>();
     }
 
     [Test]
