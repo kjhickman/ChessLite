@@ -8,7 +8,8 @@ namespace ChessLite.Uci;
 /// </summary>
 /// <remarks>
 /// The kinds are the sealed records nested here, one for each option type UCI defines. A <see cref="Spin"/> default outside
-/// the limits and a <see cref="Combo"/> default that is not among the choices are read as the engine declared them.
+/// the limits and a <see cref="Combo"/> default that is not among the choices are read as the engine declared them. In a
+/// <see cref="Check"/> or a <see cref="Spin"/>, words that are neither a field nor its value are skipped.
 /// </remarks>
 public abstract record UciOption : UciMessage
 {
@@ -167,7 +168,7 @@ public abstract record UciOption : UciMessage
     /// <param name="Name">The option's name.</param>
     /// <param name="Default">The choice it starts with. An engine may declare one that is not among <paramref name="Choices"/>.</param>
     /// <param name="Choices">The choices, in the order the engine declared them.</param>
-    /// <remarks>The default and the choices are read with one space between their words.</remarks>
+    /// <remarks>The default and the choices are read with one space between their words. A choice with no text is not read.</remarks>
     public sealed record Combo(string Name, string Default, IReadOnlyList<string> Choices) : UciOption(Name)
     {
         internal static Combo? Read(string name, LineReader words)

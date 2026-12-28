@@ -69,6 +69,16 @@ public class UciOptionTests
     }
 
     [Test]
+    public async Task TryParse_WordsAfterACheckOrSpinDefault_AreSkipped()
+    {
+        using (Assert.Multiple())
+        {
+            await Assert.That(Read("option name Ponder type check default true extra")).IsEqualTo(new UciOption.Check("Ponder", true));
+            await Assert.That(Read("option name Hash type spin default 16 MB min 1 max 1024")).IsEqualTo(new UciOption.Spin("Hash", 16, 1, 1024));
+        }
+    }
+
+    [Test]
     [Arguments("option name Hash type spin default 2048 min 1 max 1024")]
     [Arguments("option name Hash type spin default 5 min 9 max 3")]
     [Arguments("option name Style type combo default Wild var Solid var Normal")]
