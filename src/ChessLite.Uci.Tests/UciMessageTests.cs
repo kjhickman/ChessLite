@@ -44,6 +44,8 @@ public class UciMessageTests
     [Arguments("copyprotection ok")]
     [Arguments("registration checking")]
     [Arguments("joho uciok")]
+    [Arguments("uciok will follow")]
+    [Arguments("readyok not yet")]
     [Arguments("UCIOK")]
     [Arguments("INFO depth 3")]
     [Arguments("id")]

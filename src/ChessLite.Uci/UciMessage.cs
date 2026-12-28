@@ -25,7 +25,8 @@ public abstract record UciMessage
     /// </returns>
     /// <remarks>
     /// Only the first word can name the message, and names are read in lower case only. Engines also print banners and debug
-    /// text, so skipping words as <see cref="UciCommand.TryParse"/> does would find a <c>bestmove</c> inside a sentence.
+    /// text, so skipping words as <see cref="UciCommand.TryParse"/> does would find a <c>bestmove</c> inside a sentence. For the
+    /// same reason, <c>uciok</c> and <c>readyok</c> count only alone on their line.
     /// </remarks>
     public static bool TryParse(ReadOnlySpan<char> line, [NotNullWhen(true)] out UciMessage? message)
     {
@@ -34,8 +35,8 @@ public abstract record UciMessage
         {
             "info" => Info.Read(words),
             "bestmove" => BestMove.Read(words),
-            "readyok" => new ReadyOk(),
-            "uciok" => new UciOk(),
+            "readyok" when words.IsAtEnd => new ReadyOk(),
+            "uciok" when words.IsAtEnd => new UciOk(),
             "option" => UciOption.Read(words),
             "id" => ReadId(words),
             _ => null,
@@ -145,8 +146,8 @@ public abstract record UciMessage
         public int? SelectiveDepth { get; init; }
 
         /// <summary>
-        /// The rank of this line among those reported side by side, with 1 the best. Not checked, so it is zero when the engine
-        /// sends zero.
+        /// The rank of this line among those reported side by side, with 1 the best. Not checked, so it is below 1 when the engine
+        /// sends such a number.
         /// </summary>
         public int? MultiPv { get; init; }
 

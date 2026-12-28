@@ -20,6 +20,10 @@ public abstract record UciOption : UciMessage
     /// <summary>
     /// The default as <see cref="UciCommand.SetOption"/> would set it, or <see langword="null"/> for a <see cref="Button"/>.
     /// </summary>
+    /// <remarks>
+    /// <see cref="UciCommand.SetOption"/> with <see langword="null"/> presses a button, so leave buttons out when setting every
+    /// option back to its default.
+    /// </remarks>
     public abstract string? DefaultText { get; }
 
     /// <summary>Whether <paramref name="name"/> names this option. UCI compares option names in any case.</summary>
@@ -28,16 +32,20 @@ public abstract record UciOption : UciMessage
     public bool Matches(string name) => string.Equals(Name, name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Checks a text a user gave for this option and returns it as <see cref="UciCommand.SetOption"/> sets it.</summary>
-    /// <param name="text">The text to check. Text with a line break is refused.</param>
+    /// <param name="text">
+    /// The text to check. Text with a line break is refused, and so is text with a form feed, U+0085, U+2028 or U+2029.
+    /// </param>
     /// <param name="value">
     /// <c>true</c> or <c>false</c> for a <see cref="Check"/>, a number in invariant digits for a <see cref="Spin"/>, a choice
     /// spelled as the engine declared it for a <see cref="Combo"/>, or the text itself for a <see cref="Text"/>.
     /// <see langword="null"/> when the option does not take <paramref name="text"/>.
     /// </param>
     /// <returns><see langword="true"/> if the option takes the text. Always <see langword="false"/> for a <see cref="Button"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is <see langword="null"/>.</exception>
     /// <remarks>An accepted value is accepted again and comes back unchanged.</remarks>
     public bool TryAccept(string text, [NotNullWhen(true)] out string? value)
     {
+        ArgumentNullException.ThrowIfNull(text);
         value = text == text.ReplaceLineEndings(" ") ? Accept(text) : null;
         return value is not null;
     }
@@ -67,46 +75,35 @@ public abstract record UciOption : UciMessage
             return new Text(name, text is LineWriter.EmptyText ? "" : text);
         }
 
-        string? @default = null;
-        long? min = null, max = null;
-        var choices = new List<string>();
-        while (!words.IsAtEnd)
-        {
-            switch (words.Next())
-            {
-                case "default":
-                    @default = words.TextUntil(IsField);
-                    break;
-                case "min":
-                    min = words.Number() ?? min;
-                    break;
-                case "max":
-                    max = words.Number() ?? max;
-                    break;
-                case "var":
-                    choices.Add(words.TextUntil(IsField));
-                    break;
-            }
-        }
-
         return type switch
         {
-            "check" when bool.TryParse(@default, out var isOn) => new Check(name, isOn),
-            "spin" when new LineReader(@default).Number() is { } value && min is { } low && max is { } high =>
-                new Spin(name, value, low, high),
-            "combo" when @default is not null && choices.Count > 0 => new Combo(name, @default, choices),
+            "check" => Check.Read(name, words),
+            "spin" => Spin.Read(name, words),
+            "combo" => Combo.Read(name, words),
             "button" => new Button(name),
             _ => null,
         };
     }
-
-    private static bool IsField(ReadOnlySpan<char> word) => word is "default" or "min" or "max" or "var";
 
     /// <summary><c>check</c>: on or off.</summary>
     /// <param name="Name">The option's name.</param>
     /// <param name="Default">Whether it starts on.</param>
     public sealed record Check(string Name, bool Default) : UciOption(Name)
     {
+        internal static Check? Read(string name, LineReader words)
+        {
+            bool? @default = null;
+            while (!words.IsAtEnd)
+            {
+                if (words.Next() is "default" && bool.TryParse(words.Peek(), out var isOn))
+                {
+                    @default = isOn;
+                }
+            }
+
+            return @default is { } value ? new Check(name, value) : null;
+        }
+
         /// <inheritdoc/>
         public override string DefaultText => TextOf(Default);
 
@@ -124,6 +121,28 @@ public abstract record UciOption : UciMessage
     /// <param name="Max">The greatest value it takes.</param>
     public sealed record Spin(string Name, long Default, long Min, long Max) : UciOption(Name)
     {
+        internal static Spin? Read(string name, LineReader words)
+        {
+            long? @default = null, min = null, max = null;
+            while (!words.IsAtEnd)
+            {
+                switch (words.Next())
+                {
+                    case "default":
+                        @default = words.Number() ?? @default;
+                        break;
+                    case "min":
+                        min = words.Number() ?? min;
+                        break;
+                    case "max":
+                        max = words.Number() ?? max;
+                        break;
+                }
+            }
+
+            return @default is { } value && min is { } low && max is { } high ? new Spin(name, value, low, high) : null;
+        }
+
         /// <inheritdoc/>
         public override string DefaultText => Default.ToString(CultureInfo.InvariantCulture);
 
@@ -151,6 +170,32 @@ public abstract record UciOption : UciMessage
     /// <remarks>The default and the choices are read with one space between their words.</remarks>
     public sealed record Combo(string Name, string Default, IReadOnlyList<string> Choices) : UciOption(Name)
     {
+        internal static Combo? Read(string name, LineReader words)
+        {
+            string? @default = null;
+            var choices = new List<string>();
+            while (!words.IsAtEnd)
+            {
+                switch (words.Next())
+                {
+                    case "default":
+                        @default = words.TextUntil(IsField);
+                        break;
+                    case "var":
+                        if (words.TextUntil(IsField) is not "" and var choice)
+                        {
+                            choices.Add(choice);
+                        }
+
+                        break;
+                }
+            }
+
+            return @default is not null && choices.Count > 0 ? new Combo(name, @default, choices) : null;
+        }
+
+        private static bool IsField(ReadOnlySpan<char> word) => word is "default" or "var";
+
         /// <inheritdoc/>
         public override string DefaultText => Default;
 

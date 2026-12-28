@@ -61,6 +61,16 @@ public class UciPositionTests
     }
 
     [Test]
+    [Arguments("POSITION STARTPOS MOVES e2e4", "position startpos moves e2e4")]
+    [Arguments("position  startpos please\tmoves  e2e4   e7e5", "position startpos moves e2e4 e7e5")]
+    [Arguments("position FEN  " + KingsAndPawn + "  Moves e8d7", "position fen " + KingsAndPawn + " moves e8d7")]
+    [Arguments("position startpos moves E7E9x", "position startpos moves E7E9x")]
+    public async Task ToString_LineRead_WritesTheNamesAsUciDoesAndTheMovesAsSent(string line, string expected)
+    {
+        await Assert.That(Read(line).ToString()).IsEqualTo(expected);
+    }
+
+    [Test]
     [Arguments("position startpos", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 0)]
     [Arguments("position startpos moves", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 0)]
     [Arguments("position\tstartpos  moves\te2e4", AfterE4, 1)]

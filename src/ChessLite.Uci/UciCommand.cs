@@ -168,7 +168,8 @@ public abstract record UciCommand
     /// <summary><c>position</c>: the position to search, as a start and the moves played from it.</summary>
     /// <remarks>
     /// A GUI creates one from a position and its moves. An engine sets up its game with <see cref="TrySetUp"/>. The FEN and
-    /// the text of the moves have no property.
+    /// the text of the moves have no property. A line is read without the words between <c>startpos</c> and <c>moves</c>, and
+    /// its moves are written back as they were sent.
     /// </remarks>
     public sealed record Position : UciCommand
     {
@@ -179,7 +180,10 @@ public abstract record UciCommand
         private Position(string setup) => _setup = setup;
 
         /// <summary>Creates the command that sends <paramref name="start"/> and the moves played from it.</summary>
-        /// <param name="start">The first position. The standard starting position is written as <c>startpos</c>, any other as its FEN.</param>
+        /// <param name="start">
+        /// The position before the first of <paramref name="moves"/>, not the one they lead to. The standard starting position is
+        /// written as <c>startpos</c>, any other as its FEN.
+        /// </param>
         /// <param name="moves">The moves played from <paramref name="start"/>, first to last. They are not checked.</param>
         /// <param name="chess960">
         /// Whether the engine's <c>UCI_Chess960</c> option is on, so each castle is written as the king taking its own rook.
@@ -201,9 +205,22 @@ public abstract record UciCommand
 
         internal static Position? Read(LineReader words)
         {
-            var setup = words.Rest;
             var start = words.Next();
-            return Is(start, "startpos") || (Is(start, "fen") && !words.IsAtEnd) ? new Position(setup.ToString()) : null;
+            var hasFen = Is(start, "fen");
+            if (hasFen ? words.IsAtEnd : !Is(start, "startpos"))
+            {
+                return null;
+            }
+
+            var text = words.TextUntil(static word => Is(word, "moves"));
+            var setup = new LineWriter(hasFen ? $"fen {text}" : "startpos").Flag("moves", !words.IsAtEnd);
+            words.Next();
+            while (!words.IsAtEnd)
+            {
+                setup.Word(words.Next());
+            }
+
+            return new Position(setup.ToString());
         }
 
         /// <summary>Resets a game to the start this command holds and plays its moves.</summary>
@@ -219,15 +236,14 @@ public abstract record UciCommand
         /// <returns><see langword="true"/> if the start and every move were applied. Otherwise, <see langword="false"/>.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="game"/> is <see langword="null"/>.</exception>
         /// <remarks>
-        /// Moves are read in any case, and words between <c>startpos</c> and <c>moves</c> are skipped. Calling it again gives the
-        /// same game, whatever was played on it in between.
+        /// Moves are read in any case. Calling it again gives the same game, whatever was played on it in between.
         /// </remarks>
         public bool TrySetUp(Game game, bool chess960, [NotNullWhen(false)] out string? problem)
         {
             ArgumentNullException.ThrowIfNull(game);
             var words = new LineReader(_setup);
-            var hasFen = Is(words.Next(), "fen");
-            var text = words.TextUntil(static word => Is(word, "moves"));
+            var hasFen = words.Next() is "fen";
+            var text = words.TextUntil(static word => word is "moves");
             words.Next();
             var fen = hasFen ? text : StandardFen;
             if (!game.TryResetPosition(fen))
